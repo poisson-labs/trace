@@ -1,9 +1,9 @@
 """TF5-90 to TF5-97: ``.github/workflows/ci.yml`` and the packaging.
 
 Frozen here: what ``ci.yml`` must run, on which Pythons, and when. Left open: which
-runner each job uses (``runs-on``, hosted or not, and which systems the
-full matrix covers), how the jobs are cut into shards, and how the socket guard is made.
-Nothing here reads ``runs-on`` but for the one job whose point is its system, ``portable``.
+runner each job uses (``runs-on``, hosted or not), how the jobs are cut into shards, and how
+the socket guard is made. Nothing here reads ``runs-on`` but for the jobs whose point is their
+system: ``portable``, and the full matrix, which runs on Linux and on macOS.
 ``ci.yml`` is read as text, by its indentation, since the suite carries no YAML reader.
 
 - TF5-90: the workflow runs on every pull request, on every push to ``main`` and on a
@@ -45,6 +45,11 @@ Nothing here reads ``runs-on`` but for the one job whose point is its system, ``
   same bits on every platform, each named by its file. A pull request's other lanes run on
   Linux, so this is the job that shows a number that differs between the two systems before a
   merge.
+- The full matrix on both systems: the pull-request lane, the slow lane and the math lane on
+  Python 3.11, 3.12 and 3.13 run on Linux (``ubuntu-latest``) and on macOS (``macos-latest``),
+  each Python on each system, on a push to ``main``, on the schedule and on a hand start, never
+  on a pull request. A pull request's lanes run on the one Python, so this is where the whole
+  suite meets Linux on every Python the package declares.
 """
 
 from __future__ import annotations
@@ -430,3 +435,33 @@ def test_the_portable_job_runs_the_portability_tests_by_file() -> None:
         assert (REPO / path).is_file(), path
     for line in lines:
         assert " -m " not in line.split("pytest", 1)[1], f"no mark leaves a test of the file out: {line}"
+
+
+# ---------- the full matrix on both systems ----------
+
+SYSTEMS = {"ubuntu-latest", "macos-latest"}
+
+
+def _systems(text: str) -> set[str]:
+    """The systems a job runs on: its ``runs-on`` as written, or, when that names the matrix's
+    ``os``, each value of the matrix's ``os`` list."""
+    found = re.search(r"(?m)^    runs-on:\s*(.+?)\s*$", text)
+    assert found, "a job with no runs-on"
+    runs_on = found.group(1)
+    if not re.fullmatch(r"\$\{\{\s*matrix\.os\s*\}\}", runs_on):
+        return {runs_on}
+    listed = re.search(r"(?m)^        os:\s*\[([^\]]*)\]\s*$", text)
+    assert listed, "runs-on names matrix.os, and the matrix lists no os"
+    return {word.strip().strip("\"'") for word in listed.group(1).split(",") if word.strip()}
+
+
+def test_the_full_matrix_runs_on_linux_and_on_macos() -> None:
+    full = {name: text for name, text in _with(re.escape(PR_LANE)).items()
+            if re.search(r"-m slow\b", text) and re.search(r"-m math\b", text)}
+    assert full, "no job runs the pull-request lane, the slow lane and the math lane"
+    cells = {(system, python) for text in full.values() for system in _systems(text) for python in _pythons(text)}
+    wanted = {(system, python) for system in SYSTEMS for python in ("3.11", "3.12", "3.13")}
+    assert wanted <= cells, f"missing: {sorted(wanted - cells)}"
+    for name, text in full.items():
+        assert _never_on_a_pull_request(text), f"{name} runs on a pull request"
+    assert re.search(r"(?m)^  schedule:", triggers()) and re.search(r"(?m)^  workflow_dispatch:", triggers())
