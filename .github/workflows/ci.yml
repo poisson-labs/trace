@@ -18,7 +18,8 @@
 #   dependencies, or a numpy, scipy, pandas or lifelines other than the lanes were green with).
 # - full: on main and every night, never on a pull request: the pull-request lane, the slow
 #   lane and the math lane on Python 3.11, 3.12 and 3.13, with ruff and mypy --strict on each,
-#   which is what a release runs on each of them.
+#   which is what a release runs on each of them. Each Python runs on macOS and on Linux, so
+#   the whole suite meets both systems the package declares on every Python it declares.
 # - floors: on main and every night, never on a pull request: the pull-request lane, the slow
 #   lane, the math lane and lane J on Python 3.11 with numpy and scipy installed at exactly
 #   the oldest versions pyproject.toml declares, each read from the one line that declares
@@ -53,8 +54,8 @@
 #
 # Where the jobs run. Every runner is one GitHub hosts; none is self-hosted. A pull request's
 # jobs run on Linux (ubuntu-latest). A push to main, the night and a run started by hand run
-# every job on macOS (macos-latest), where a release runs its lanes too, so both systems the
-# package declares are run before a release. No job is cut into shards: a lane is one pytest
+# every job on macOS (macos-latest), where a release runs its lanes too, and the full job on
+# Linux as well, so both systems the package declares are run before a release. No job is cut into shards: a lane is one pytest
 # run over every core of its runner. The socket guard is .github/lanes/socket_guard.py, put
 # on PYTHONPATH as sitecustomize.py.
 #
@@ -189,8 +190,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        os: [macos-latest, ubuntu-latest]
         python: ["3.11", "3.12", "3.13"]
-    runs-on: macos-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

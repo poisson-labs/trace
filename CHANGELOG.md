@@ -121,6 +121,9 @@ and sends nothing. It runs on Python 3.11 to 3.13, on macOS and Linux.
 - Sixteen recipes under `docs/recipes/`, and `docs/commands.md`, `docs/config.md`,
   `docs/how-it-decides.md`, `docs/handover.md` and `docs/app.md`. Every command a page shows
   is run, and what the page says it printed is checked.
+- The recipe that runs Poisson Tasks, Prove and Trace together runs as written on Prove 0.4.0
+  and on Prove 0.5.0. Its two sweeps take 265 tries of each task, the fewest Prove 0.5.0
+  accepts for a sweep and for the paired sweep that may follow it.
 
 ### Installing
 

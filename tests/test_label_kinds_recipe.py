@@ -5,7 +5,8 @@ files under ``examples/three-tools/``).
   answer the page gives, ``fix-check`` as the page asks it), the lost-token failures read as the
   kind their label ``wrong_state`` gives, ``wrong_answer``: ``fix-check``'s ``Failures by kind``
   prints ``FROZEN``, which is what main printed with that one word in place of
-  ``unclassified_error``, and no note.
+  ``unclassified_error``, its counts taken again when the spec files' replicates rose from 260
+  to 265, and no note.
 - PL-41 (its fast twin): Prove's wrapper, called for every committed task on a few seeds of both
   versions and stored through Prove's own store: every failed try is labelled ``wrong_state``
   and reads ``wrong_answer``, with no signal; ``fix-check`` counts them under that kind alone,
@@ -35,10 +36,10 @@ FROZEN = [
     "",
     "| kind | old | old share | new | new share | change |",
     "|---|---|---|---|---|---|",
-    "| wrong_answer | 1,320 | 25.4% | 0 | 0.0% | -25.4 points |",
-    "| all failures | 1,320 | 25.4% | 0 | 0.0% | -25.4 points |",
+    "| wrong_answer | 1,346 | 25.4% | 0 | 0.0% | -25.4 points |",
+    "| all failures | 1,346 | 25.4% | 0 | 0.0% | -25.4 points |",
     "",
-    "of 5,200 tries of the old version and 5,200 of the new; a try has one kind",
+    "of 5,300 tries of the old version and 5,300 of the new; a try has one kind",
 ]
 
 

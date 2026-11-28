@@ -48,8 +48,10 @@ link (TF5-25, TF5-69). TF20-46 holds that those tests read this page.
 - TF20-40: every figure the page writes in prose is one its commands printed, or one of its
   commands holds.
 - TF20-41: each claim of the recipe's story the page makes is backed by a block it runs and
-  shows: the 20 tasks, the files byte for byte, no model and the cost ($0, from Prove's plan),
-  fewer failures, the step the old version dies at, the same answer from JUnit.
+  shows: the 20 tasks, the files byte for byte, no model, fewer failures, the step the old
+  version dies at, the same answer from JUnit; and a cost, if the page states one, as Prove's
+  plan prints it. The page need not state a cost: from Prove 0.5.0 the plan prints ``$0`` only
+  for a spec with a ``[cost]`` table, which Prove 0.4.0 refuses.
 - TF20-42: every link to another of the lab's tools is absolute; the page names
   ``examples/three-tools/`` and links nothing outside the repository but by ``https://``.
 - TF20-43: the stand-in is said plainly to be one, and to call no model.
@@ -419,7 +421,6 @@ def test_tf20_41_each_claim_is_backed_by_a_block_that_shows_it(said: str, printe
 def test_tf20_41_the_page_says_the_story_s_claims() -> None:
     said = page_prose()
     assert re.search(r"(?i)no model", said), "no model call"
-    assert re.search(r"(?i)\$0\b|costs? nothing", said), "and $0"
     assert re.search(r"(?i)fails? less|failed less|fewer failures", said)
     assert re.search(r"(?i)byte for byte", said)
 

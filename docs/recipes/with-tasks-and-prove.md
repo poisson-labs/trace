@@ -6,7 +6,7 @@ three tools. [Poisson Tasks](https://github.com/poisson-labs/tasks) makes tasks 
 answer is known, [Prove](https://github.com/poisson-labs/prove) runs the old and the new version
 on them, and Trace says whether the new one fails less and at which step the old one died. It
 runs on the files in `examples/three-tools/` of a clone, each block from the clone's root, with
-no model and no key, and it costs nothing. The install's second line fetches a file Tasks needs.
+no model and no key. The install's second line fetches a file Tasks needs.
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```
@@ -67,7 +67,7 @@ cd examples/three-tools && poisson-prove sweep prove-before.toml --name "agent b
 
 <!-- excerpt exit=0 -->
 ```
-plan  5,200 rollouts of agent: 20 cells x 260 replicates on local, $0 (local)
+  Sweep: 1 axes · 20 cells · N=265 → 5,300 rollouts
 ```
 
 <!-- command -->
@@ -77,7 +77,7 @@ cd examples/three-tools && poisson-prove sweep prove-after.toml --name "agent af
 
 <!-- excerpt exit=0 varies -->
 ```
-done  5,200 rollouts in run "agent after" (complete) in …
+done  5,300 rollouts in run "agent after" (complete) in …
 ```
 
 ## 3. Trace reads Prove's runs
@@ -115,8 +115,8 @@ cd examples/three-tools && poisson-trace where "agent before"
 ```
 | step | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
-| 2 | 2,600 | 779 | 0.850 | 0.787 – 0.912 |
-| 3 | 1,821 | 541 | 0.746 | 0.643 – 0.852 |
+| 2 | 2,650 | 794 | 0.850 | 0.787 – 0.912 |
+| 3 | 1,856 | 552 | 0.746 | 0.642 – 0.851 |
 ```
 
 The new version fails less. `where` places each failed try of the old version at the step it
