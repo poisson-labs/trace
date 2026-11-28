@@ -68,7 +68,6 @@ cd examples/three-tools && poisson-prove sweep prove-before.toml --name "agent b
 <!-- excerpt exit=0 -->
 ```
   Sweep: 1 axes · 20 cells · N=265 → 5,300 rollouts
-  Backend: local · target: agent · t_unit: steps
 ```
 
 <!-- command -->
