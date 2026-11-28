@@ -5,7 +5,8 @@ on (spaced by decade in the tails), except where the reference is below 1e-300.
 ``fisher_two_sided`` equals the correctly rounded exact rational on every 2x2 table with at most
 30 tries in each arm. ``isum`` adds integers exactly and refuses a float. The Student t quantile
 at the levels Trace uses and the normal quantile at 0.025 also agree with scipy's to 1e-13
-(scipy as a reference in this test only).
+(scipy as a reference in this test only; the t quantile from scipy 1.17.0, the first whose own
+is that accurate).
 
 The references here are written from the functions' definitions and share no code with
 ``poisson_trace.stats.portable``.
@@ -381,6 +382,9 @@ def test_isum_adds_integers_exactly_and_refuses_a_float() -> None:
 
 @pytest.mark.parametrize("df", [1, 2, 3, 10, 30, 100, 1000])
 def test_the_t_quantile_agrees_with_scipy(df: int) -> None:
+    # scipy's own t quantile is accurate to 1e-13 from 1.17.0; before it, it is off by up to
+    # 4e-11 (at df 1 and 2 against the closed forms), so an older scipy is no reference here
+    pytest.importorskip("scipy", minversion="1.17.0")
     from scipy import stats
 
     t_ppf = _portable().t_ppf  # type: ignore[attr-defined]
