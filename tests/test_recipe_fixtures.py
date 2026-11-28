@@ -43,7 +43,9 @@ the wrapper's contract is written once, in ``recipe_support``'s opening.
   agent's calls, ``t`` the number of calls, the case the axis value, and each call a ``tool``
   span of the trace, in order.
 - TF20-34: the replicates are what Prove's power gate asks of the page's sweeps: run as the page
-  runs them, a dry run passes at the spec's replicates and is refused one below.
+  runs them, a dry run passes at the spec's replicates. From Prove 0.5.0 the gate sizes a sweep
+  for the paired sweep that may follow it, and a dry run is refused one below; Prove 0.4.0 reads
+  the sweep alone, asks fewer, and so only passes.
 - TF20-35: run whole, the page's two runs are complete and as declared: every task at the
   replicates, every outcome a checker's label, the old version failing and the new never.
 - TF20-36: the episode's horizon is the number of model calls a Tasks run allows, 32
@@ -401,8 +403,12 @@ def test_tf20_34_the_replicates_are_what_the_power_gate_asks(ran: Ran, tmp_path:
     dry = re.sub(r"\s--yes\b", "", dry) + " --dry-run"
     home = ran.own_home(tmp_path)
     at = ran.run(f"{dry} --replicates {replicates}", home)
-    below = ran.run(f"{dry} --replicates {replicates - 1}", home)
     assert at.returncode == 0, at.stdout + at.stderr
+    from pin_support import installed, release
+
+    if release(installed()) < (0, 5, 0):
+        return
+    below = ran.run(f"{dry} --replicates {replicates - 1}", home)
     assert below.returncode == 1 and re.search(r"(?m)^error: (underpowered design|no single condition)", below.stdout + below.stderr), \
         below.stdout + below.stderr
     assert re.search(rf"--replicates {replicates}\b", below.stdout + below.stderr), "the gate names the spec's replicates as the ones it needs"
