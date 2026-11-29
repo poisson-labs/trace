@@ -81,6 +81,10 @@ of them, as `--json` prints it and as a bundle's `result.json` holds it:
 - a public key is any key that does not start with an underscore;
 - keys that start with an underscore are internal and may change in any release.
 
+`poisson-trace.where/1`, `poisson-trace.compare/1` and `poisson-trace.fix-check/2` are stable
+under this promise: `where/1` and `compare/1` with `steps` and `timings`, and with
+`--timings-of`, which asks for the timings of named tries alone.
+
 What the main keys of `result.json` mean:
 
 | key | what it is |

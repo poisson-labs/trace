@@ -153,13 +153,18 @@ check on such a store, with exit code 4 and that sentence after the config's nam
 | `4` | a check you asked for did not pass: `doctor` not ready, `handover --check` not whole |
 | `130` | stopped with Ctrl-C |
 
+Codes `0` and `2` are stable: a script may rely on `0` for any printed result, *too small to
+tell* included, and on `2` for a command line that is wrong.
+
 ## What the JSON promises
 
 Every document `--json` prints, and the `result.json` of a bundle, opens with its schema id,
 such as `poisson-trace.where/1`. Within one number no public key is renamed or removed, and
 keys are only added. A public key is any key that does not start with an underscore; one that
-does is internal and may change in any release. The whole promise, and what the main keys
-mean, are on [the handover page](handover.md#what-resultjson-promises).
+does is internal and may change in any release. `poisson-trace.where/1`,
+`poisson-trace.compare/1` and `poisson-trace.fix-check/2` are stable under this promise:
+`where/1` and `compare/1` with `steps`, `timings` and `--timings-of`. The whole promise, and
+what the main keys mean, are on [the handover page](handover.md#what-resultjson-promises).
 
 ## `poisson-trace init`
 

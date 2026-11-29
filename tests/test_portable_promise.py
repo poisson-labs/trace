@@ -133,11 +133,12 @@ def test_the_handover_page_promises_the_same_bytes_on_macos_and_linux() -> None:
 
 def test_the_changelog_says_the_last_digits_moved() -> None:
     log = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
-    found = re.search(r"^## [^\n]*unreleased[^\n]*\n(.*?)(?=^## |\Z)", log, re.S | re.M | re.I)
-    assert found, "CHANGELOG.md has no unreleased section"
+    # the release that made the numbers portable is 0.1.0, dated in its heading once released
+    found = re.search(r"^## 0\.1\.0 — [^\n]*\n(.*?)(?=^## |\Z)", log, re.S | re.M)
+    assert found, "CHANGELOG.md has no 0.1.0 section"
     entries = [_flat(e) for e in re.split(r"^- ", found.group(1), flags=re.M)[1:]]
     wanted = ("--json", "result.json", "last digits", "macOS", "Linux")
     assert any(all(word in entry for word in wanted) for entry in entries), (
-        f"no entry under the unreleased heading names all of {wanted}"
+        f"no entry under the 0.1.0 heading names all of {wanted}"
     )
 

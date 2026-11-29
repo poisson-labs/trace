@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-11-29
 
 The first release of Poisson Trace. Trace reads results you already have and says where in
 the workflow an agent's runs die, and whether a change made them fail less, each with a stated
@@ -109,8 +109,13 @@ and sends nothing. It runs on Python 3.11 to 3.13, on macOS and Linux.
 - Each JSON document, on `--json` and in a bundle's `result.json`, opens with its schema id.
   Within one schema number no public key, one that does not start with an underscore, is
   renamed or removed, and keys are only added (`docs/handover.md`).
+- `poisson-trace.where/1`, `poisson-trace.compare/1` and `poisson-trace.fix-check/2` are
+  stable under that promise: `where/1` and `compare/1` with `steps`, `timings` and
+  `--timings-of`.
 - A refusal is one line that opens `error:`, with the command that moves you on under it.
-  The exit codes are the same on every command.
+  The exit codes are the same on every command, and two of them are stable: `0` when a result
+  is printed, *too small to tell* included, and `2` when the command line is wrong
+  (`docs/commands.md`).
 - A store whose `.poisson/store.json` is not a store descriptor is refused by every command
   that opens the store, in the one line `--save` gives, where reading it, `ui`, `name` and
   `init` used to go on. `doctor` fails its config check on such a store with the same

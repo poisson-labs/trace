@@ -63,37 +63,28 @@ cd trace
 Every command shown on these pages is run, and what a page says it printed is checked
 against what it printed, each time the pages change.
 
-## This is a pre-release
-
-The package on PyPI today is Poisson Trace `0.1.0a1`, a pre-release, and this section stands
-only until 0.1.0 is released. pip takes a pre-release only when you name its version. The
-plain line above still gets `0.0.1`, a placeholder that does not run. Name the version:
+Trace needs Python 3.11, 3.12 or 3.13, and the `python3` that macOS ships is older. If
+`python3 --version` prints a version below Python 3.11, make an environment with
+`python3.11`, `python3.12` or `python3.13`, whichever your machine has, and install Trace in it:
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```
-python3 -m venv trace-env
+python3.12 -m venv trace-env
 . trace-env/bin/activate
-pip install poisson-trace==0.1.0a1
+pip install poisson-trace
 ```
 
-`poisson-trace --version` then prints the version it installed.
-
-Trace needs Python 3.11, 3.12 or 3.13, and the `python3` that macOS ships is older. If
-`python3 --version` prints a version below Python 3.11, type `python3.11`, `python3.12` or
-`python3.13` in the first line, whichever your machine has.
-
 The example files and every page this one names are also in the source archive, which is on
-PyPI beside the package. To work inside it in place of a clone, fetch it:
+PyPI beside the package. To work inside it in place of a clone, fetch it and unpack it:
 
 <!-- skip reason="fetches from the package index, which the docs check does not reach" -->
 ```
-pip download --no-deps --no-binary poisson-trace poisson-trace==0.1.0a1
-tar -xzf poisson_trace-0.1.0a1.tar.gz
-cd poisson_trace-0.1.0a1
+pip download --no-deps --no-binary poisson-trace poisson-trace
+tar -xzf poisson_trace-*.tar.gz
+cd poisson_trace-*/
 ```
 
-Commands, flags and what they print may still change before 0.1.0. Send problems to
-work@poissonlabs.ai, with the command you typed, what it printed, and what
+Send problems to work@poissonlabs.ai, with the command you typed, what it printed, and what
 `poisson-trace --version` prints.
 
 ## What a first run looks like
