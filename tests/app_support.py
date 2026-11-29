@@ -162,8 +162,8 @@ import hashlib
 import json
 import os
 import re
-import select
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -177,7 +177,7 @@ from typing import Any
 
 from conftest import FIXTURES
 from look_support import REPO, Ran, chdir, trace
-from terminal_support import open_terminal
+from terminal_support import open_terminal, read_to_end
 
 APP_FIXTURES = FIXTURES / "app"
 PINS = APP_FIXTURES / "main-pins.json"
@@ -988,7 +988,9 @@ def run_pty(
     """``python -m poisson_trace ARGV…`` with stdin, stdout and stderr each on a terminal or not
     (Prove's ``pf6_support.run_pty``): ``stdin`` is ``pty`` or ``null``; ``stdout`` ``pty`` or
     ``pipe``; ``stderr`` ``pty`` (stdout's terminal) or ``pipe``. Each terminal is ``cols`` ×
-    ``rows``. ``steps`` are typed in turn into stdin's terminal."""
+    ``rows``. ``steps`` are typed in turn into stdin's terminal while the command runs. Every
+    stream is read to its end by ``terminal_support.read_to_end``, within ``timeout`` seconds for
+    the whole run."""
     import pyte
 
     terminals: dict[str, tuple[int, int]] = {}
@@ -1014,8 +1016,7 @@ def run_pty(
         [sys.executable, "-m", "poisson_trace", *argv], cwd=cwd, env=env,
         stdin=in_fd, stdout=out_fd, stderr=err_fd, close_fds=True, start_new_session=True,
     )
-    for _, user in terminals.values():
-        os.close(user)
+    held = {name: user for name, (_, user) in terminals.items()}
     readers: dict[int, str] = {controller: name for name, (controller, _) in terminals.items()}
     if proc.stdout is not None:
         readers[proc.stdout.fileno()] = "out-pipe"
@@ -1028,55 +1029,34 @@ def run_pty(
     pending = list(steps)
     seen: list[list[str]] = []
     step_started = time.monotonic()
-    deadline = time.monotonic() + timeout
-    open_fds = set(readers)
     shown_name = "main" if "main" in screens else next(iter(screens), None)
+
+    def type_step() -> None:
+        """Type the next step once the screen shows what it waits for; called while the child
+        runs."""
+        nonlocal step_started
+        if pending and typed_into is not None and shown_name is not None:
+            step = pending[0]
+            shown = "\n".join(screens[shown_name].display)
+            wanted = (step.until,) if isinstance(step.until, str) else step.until or ()
+            if all(w in shown for w in wanted) and time.monotonic() - step_started >= step.delay:
+                seen.append(list(screens[shown_name].display))
+                os.write(typed_into, step.send)
+                pending.pop(0)
+                step_started = time.monotonic()
+
     try:
-        while open_fds:
-            if time.monotonic() > deadline:
-                shown = screens[shown_name].display if shown_name else raw
-                raise AssertionError(f"timed out after {timeout} s; screen: {shown}")
-            ready, _, _ = select.select(list(open_fds), [], [], 0.05)
-            for fd in ready:
-                try:
-                    chunk = os.read(fd, 65536)
-                except OSError:
-                    chunk = b""
-                if not chunk:
-                    open_fds.discard(fd)
-                    continue
-                name = readers[fd]
-                raw[name] += chunk
-                if name in streams:
-                    streams[name].feed(chunk)
-            if pending and typed_into is not None and shown_name is not None:
-                step = pending[0]
-                shown = "\n".join(screens[shown_name].display)
-                wanted = (step.until,) if isinstance(step.until, str) else step.until or ()
-                if all(w in shown for w in wanted) and time.monotonic() - step_started >= step.delay:
-                    seen.append(list(screens[shown_name].display))
-                    os.write(typed_into, step.send)
-                    pending.pop(0)
-                    step_started = time.monotonic()
-            if proc.poll() is not None and not ready:
-                for fd in list(open_fds):
-                    with contextlib.suppress(OSError):
-                        while True:
-                            r, _, _ = select.select([fd], [], [], 0.05)
-                            if not r:
-                                break
-                            chunk = os.read(fd, 65536)
-                            if not chunk:
-                                break
-                            raw[readers[fd]] += chunk
-                            if readers[fd] in streams:
-                                streams[readers[fd]].feed(chunk)
-                    open_fds.discard(fd)
-        code = proc.wait(timeout=10)
+        read_to_end(proc, argv, readers=readers, held=held, raw=raw, screens=screens, streams=streams,
+                    timeout=timeout, while_running=type_step)
+        code = proc.wait()
     finally:
         if proc.poll() is None:
-            proc.kill()
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()
+        for user in held.values():
+            with contextlib.suppress(OSError):
+                os.close(user)
         for controller, _ in terminals.values():
             with contextlib.suppress(OSError):
                 os.close(controller)
