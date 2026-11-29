@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-11-29
 
 The first release of Poisson Trace. Trace reads results you already have and says where in
 the workflow an agent's runs die, and whether a change made them fail less, each with a stated
