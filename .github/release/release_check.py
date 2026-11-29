@@ -55,8 +55,11 @@ KEYS = re.compile(
     rb"|gh[pousr]_[A-Za-z0-9]{30,}|pyp[i]-[A-Za-z0-9_-]{50,}"
     rb"|(?:OPENAI|LANGSMITH|LANGCHAIN|BRAINTRUST|WANDB)_API_KE[Y]\s*=\s*['\"]?[A-Za-z0-9_-]{8,}"
 )
-# The tests' fake keys say so in their own text; a match holding one of these is not a key.
-FAKES = (b"placeholder", b"sk-not-", b"sk-tf1", b"sk-ant-tf1")
+# The tests' fake keys say so in their own text; a match holding one of these is not a key. The
+# readers' tests plant a key to show it never reaches a file ("...PlantedKey00", "..._planted00"),
+# and set another to show it is not the one read ("..._another_key_entirely_0000").
+FAKES = (b"placeholder", b"sk-not-", b"sk-tf1", b"sk-ant-tf1", b"PlantedKey00", b"_planted00",
+         b"another_key_entirely_", b"another-key-entirely-")
 
 
 def pyproject() -> dict:
