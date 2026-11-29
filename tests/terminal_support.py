@@ -24,6 +24,7 @@ the user would see when the command has ended, after every cursor movement and e
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import hashlib
 import json
@@ -31,12 +32,13 @@ import os
 import re
 import select
 import shutil
+import signal
 import struct
 import subprocess
 import sys
 import termios
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -322,6 +324,113 @@ def open_terminal(tries: int = 50) -> tuple[int, int]:
     raise AssertionError("unreachable")
 
 
+#: How long one wait on the streams lasts while none is ready. A wait that ends with nothing ready
+#: ends no stream.
+_TICK = 0.05
+
+
+def read_to_end(
+    proc: subprocess.Popen[bytes],
+    argv: Sequence[str],
+    *,
+    readers: Mapping[int, str],
+    held: dict[str, int],
+    raw: Mapping[str, bytearray],
+    screens: Mapping[str, Any],
+    streams: Mapping[str, Any],
+    timeout: float,
+    while_running: Callable[[], None] | None = None,
+) -> None:
+    """Read everything the child writes to its terminals and pipes, until each stream has ended.
+
+    ``readers`` maps each descriptor this process reads (a terminal's controlling end, or a pipe)
+    to its stream's name. A name in ``screens`` is a terminal, and what it gives is fed to its
+    emulator in ``streams`` as well as kept in ``raw``. ``held`` is this process's own copy of each
+    terminal's far end, by the terminal's name, kept open from before the child started until it
+    has exited, so that the child's exit is never the far end's last close. On macOS that last
+    close waits about 0.6 s for output not yet read and then throws it away, and the controlling
+    end reads as ended, so a reader that a loaded machine held back that long would lose the tail
+    of what the child wrote last.
+
+    While the child runs, every stream is waited on with a short ``select`` and read when ready,
+    and ``while_running`` is called after each wait. Once the child has exited, each terminal is
+    read until a read would block, while its far end is still held: everything the child wrote
+    there is queued by then. The held far ends are then closed (and taken out of ``held``), and
+    every stream is read to its end. A terminal ends at ``b""``, or at ``EIO``, which is how Linux
+    ends one whose far end is closed, after the bytes still on their way. A pipe ends at ``b""``.
+    A wait with nothing ready ends nothing, and any other ``OSError`` is raised.
+
+    One deadline, ``timeout`` seconds from the call, covers all of it. Past it, the child's whole
+    process group is killed (the child is started in a session of its own, so a process it started
+    goes too) and ``AssertionError`` is raised, with the arguments, the streams that had not ended,
+    each terminal's screen and the text each pipe gave."""
+    deadline = time.monotonic() + timeout
+    open_fds = set(readers)
+
+    def check_deadline() -> None:
+        if time.monotonic() <= deadline:
+            return
+        running = proc.poll() is None
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(proc.pid, signal.SIGKILL)
+        parts = [f"timed out after {timeout} s: {list(argv)}",
+                 "not ended: " + ", ".join(sorted(readers[fd] for fd in open_fds))]
+        if running:
+            parts.append("the command had not exited")
+        for name in sorted(set(readers.values())):
+            if name in screens:
+                rows = [line.rstrip() for line in screens[name].display]
+                while rows and not rows[-1]:
+                    rows.pop()
+                parts.append(f"screen {name}:\n" + "\n".join(rows))
+            else:
+                parts.append(f"pipe {name}: {raw[name].decode('utf-8', 'replace')!r}")
+        raise AssertionError("\n".join(parts))
+
+    def read(fd: int) -> bool:
+        """Read one chunk from ``fd`` into its stream; False once the stream has ended."""
+        try:
+            chunk = os.read(fd, 65536)
+        except BlockingIOError:
+            raise
+        except OSError as e:
+            if e.errno != errno.EIO or readers[fd] not in screens:
+                raise
+            chunk = b""
+        if not chunk:
+            open_fds.discard(fd)
+            return False
+        raw[readers[fd]].extend(chunk)
+        if readers[fd] in streams:
+            streams[readers[fd]].feed(chunk)
+        return True
+
+    def wait_and_read() -> None:
+        check_deadline()
+        ready, _, _ = select.select(sorted(open_fds), [], [], _TICK)
+        for fd in ready:
+            read(fd)
+
+    while proc.poll() is None:
+        wait_and_read()
+        if while_running is not None:
+            while_running()
+    for fd, name in readers.items():
+        if fd in open_fds and name in held:
+            os.set_blocking(fd, False)
+            try:
+                while read(fd):
+                    check_deadline()
+            except BlockingIOError:
+                pass
+            finally:
+                os.set_blocking(fd, True)
+    for name in list(held):
+        os.close(held.pop(name))
+    while open_fds:
+        wait_and_read()
+
+
 def run(
     argv: Sequence[str],
     *,
@@ -338,7 +447,8 @@ def run(
 ) -> Run:
     """The command with stdout ``pty`` or ``pipe`` and stderr ``own`` (a terminal of its own),
     ``pty`` (stdout's terminal) or ``pipe``; stdin is the null device. Each terminal is ``cols``
-    wide. ``prelude`` is Python run before the console script's body."""
+    wide. ``prelude`` is Python run before the console script's body. Every stream is read to its
+    end by ``read_to_end``, within ``timeout`` seconds for the whole run."""
     import pyte
 
     terminals: dict[str, tuple[int, int]] = {}
@@ -363,8 +473,7 @@ def run(
         cwd=cwd, env=child_env(home, env), stdin=subprocess.DEVNULL, stdout=out_fd, stderr=err_fd,
         close_fds=True, start_new_session=True,
     )
-    for _, user in terminals.values():
-        os.close(user)
+    held = {name: user for name, (_, user) in terminals.items()}
     readers = {controller: name for name, (controller, _) in terminals.items()}
     if proc.stdout is not None:
         readers[proc.stdout.fileno()] = "out-pipe"
@@ -375,29 +484,18 @@ def run(
     streams = {name: pyte.ByteStream(screens[name]) for name in terminals}
     for screen in screens.values():
         screen.set_mode(pyte.modes.LNM)  # a line feed returns the carriage, as the tty's onlcr does
-    open_fds = set(readers)
-    deadline = time.monotonic() + timeout
     try:
-        while open_fds:
-            if time.monotonic() > deadline:
-                raise AssertionError(f"timed out after {timeout} s: {list(argv)}")
-            ready, _, _ = select.select(list(open_fds), [], [], 0.05)
-            for fd in ready:
-                try:
-                    chunk = os.read(fd, 65536)
-                except OSError:  # a terminal whose other end has closed reads as an error
-                    chunk = b""
-                if not chunk:
-                    open_fds.discard(fd)
-                    continue
-                raw[readers[fd]] += chunk
-                if readers[fd] in streams:
-                    streams[readers[fd]].feed(chunk)
-        code = proc.wait(timeout=30)
+        read_to_end(proc, argv, readers=readers, held=held, raw=raw, screens=screens, streams=streams,
+                    timeout=timeout)
+        code = proc.wait()
     finally:
         if proc.poll() is None:
-            proc.kill()
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(proc.pid, signal.SIGKILL)
             proc.wait()
+        for user in held.values():
+            with contextlib.suppress(OSError):
+                os.close(user)
         for controller, _ in terminals.values():
             with contextlib.suppress(OSError):
                 os.close(controller)
