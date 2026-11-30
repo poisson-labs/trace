@@ -62,10 +62,21 @@ SUCCESS_WORDS: tuple[str, ...] = (
 # most 10,000 entries read in all, files and folders alike
 DEPTH = 6
 ENTRIES = 10_000
-# the most candidate result files (.csv, .tsv, .jsonl, .json, .xml, .eval) opened to see
-# whether a reader reads them
+# the most candidate result files (.csv, .tsv, .jsonl, .json, .xml, .eval, and the protobuf and
+# Zstandard files a Collector writes) opened to see whether a reader reads them
 CANDIDATES = 200
-RESULT_FILES = (".csv", ".tsv", ".jsonl", ".json", ".xml", ".eval")
+RESULT_FILES = (
+    ".csv",
+    ".tsv",
+    ".jsonl",
+    ".json",
+    ".xml",
+    ".eval",
+    ".binpb",
+    ".pb",
+    ".proto",
+    ".zst",
+)
 # the runs whose outcomes the failure question reads, newest first
 NEWEST = 20
 # the folders never searched; every other folder whose name opens with a dot is skipped too,
@@ -528,6 +539,7 @@ _FLAG = {
     "case_column": "--case-column",
     "outcome_column": "--outcome-column",
     "failed": "--failed",
+    "episode_from": "--episode-from",
     "case_from": "--case-from",
     "outcome_from": "--outcome-from",
 }
@@ -680,7 +692,8 @@ def answers_fit(readers: Sequence[str], answers: Answers) -> None:
 def run_name(path: str) -> str:
     """A run named after its file, without the extensions that say its format."""
     name = Path(path).name.lstrip(".")
-    for suffix in (".gz", ".csv", ".tsv", ".jsonl", ".json", ".xml", ".eval"):
+    formats = (".csv", ".tsv", ".jsonl", ".json", ".xml", ".eval", ".binpb", ".pb", ".proto")
+    for suffix in (".gz", ".zst", *formats):
         if name.lower().endswith(suffix):
             name = name[: -len(suffix)]
     return name
@@ -908,6 +921,17 @@ def _guessed(found: FoundFile) -> dict[str, Any]:
         # input, which the page's table holds; what says a case failed is the user's to name
         held = weave.found_runs(path)
         return {"case_from": held[0].case_from if held else "CASE", "outcome_from": "OUTCOME"}
+    if found.reader == "otel":
+        from poisson_trace.ingest import otel
+
+        # one trace is the only grouping there is where no span carries a conversation's id;
+        # the case and what says a conversation failed are the user's to name
+        several = otel.carries_conversation_ids(path)
+        return {
+            "episode_from": "EPISODE" if several else "trace",
+            "case_from": "CASE",
+            "outcome_from": "OUTCOME",
+        }
     if found.reader in ("ragas", "table"):
         try:
             head = _columns(path)
@@ -1088,7 +1112,7 @@ def _lines(
                 words += _pair(_FLAG[dest], str(guess[dest]))
         for value in guess.get("failed", ()):
             words += _pair("--failed", str(value))
-        for dest in ("case_from", "outcome_from"):
+        for dest in ("episode_from", "case_from", "outcome_from"):
             if dest in guess:
                 words += _pair(_FLAG[dest], str(guess[dest]))
         out.append((f, [" ".join(_shell_word(w) for w in words)]))
@@ -1130,6 +1154,11 @@ def _runs_and_beside(files: Sequence[FoundFile]) -> tuple[list[FoundFile], dict[
         from poisson_trace.ingest import weave
 
         files = [f for f in files if f.reader != "weave" or weave.found_runs(f.path)]
+    if any(f.reader == "otel" for f in files):
+        from poisson_trace.ingest import otel
+
+        # a file of logs is no run of its own: it is read beside the traces it was written with
+        files = [f for f in files if f.reader != "otel" or f.said != otel.LOGS_SAID]
     if not any(f.reader == "langsmith" for f in files):
         return list(files), {}
     from poisson_trace.ingest import langsmith
