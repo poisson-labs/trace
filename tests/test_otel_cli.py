@@ -183,7 +183,7 @@ def test_or_46_doctor_setup_reads_a_pending_entry(tmp_path: Path) -> None:
     entry = import_entry("traces/old.jsonl", "otel", "old", episode_from="trace", case_from=f"attr:{CASE_KEY}", outcome_from="status")
     write_toml(folder, config_text(entry, store=None, events=("missed",)))
     checked = setup_check(folder)
-    assert "  import  traces/old.jsonl: otel, 16 rows, not imported yet" in checked.out, checked.text
+    assert "  import    traces/old.jsonl: otel, 16 rows, not imported yet" in checked.out, checked.text
     as_json = setup_check(folder, "--json")
     lines = [c["line"] for c in as_json.json()["checks"] if c["name"] == "import"]
     assert lines == ["traces/old.jsonl: otel, 16 rows, not imported yet"], lines
