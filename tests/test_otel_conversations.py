@@ -159,7 +159,7 @@ def test_or_11_each_rule_for_the_root(tmp_path: Path) -> None:
 
 
 def test_or_11_with_no_flags_a_top_span_with_no_end_is_no_root(tmp_path: Path) -> None:
-    path = _one(tmp_path / "in" / "a.jsonl", _top(1, flags=None, end=NO_END))
+    path = _one(tmp_path / "in" / "a.jsonl", _top(1, flags=None, end=NO_END), conversation(2, "c02"))
     data = _import(path, tmp_path / "s")
     assert data["counts"]["never ended"] == 1 and data["counts"]["roots whose parent is not in the files"] == 0
 
