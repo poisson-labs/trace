@@ -219,7 +219,9 @@ def test_or_5_without_the_extra_a_built_body_is_refused_and_the_helps_run(tmp_pa
         assert "poisson-trace[otel]" in line, line
         assert run_import(["otel", "--help"]).code == 0
         assert run_import(["--help"]).code == 0
-        assert run_cli(["import", "otel", "--help"]).code == 0
+        with pytest.raises(SystemExit) as stopped:
+            run_cli(["import", "otel", "--help"])
+        assert stopped.value.code == 0
     assert nothing_written(tmp_path / "s")
 
 
