@@ -670,6 +670,51 @@ def input_text(spans: Sequence[Flat]) -> str | None:
     return None
 
 
+def output_text(spans: Sequence[Flat]) -> str | None:
+    """The conversation's output text, the first source that holds one: the root's
+    ``output.value`` (the root not a model call), the text parts of its
+    ``gen_ai.output.messages``, its ``traceloop.entity.output``, its ``mlflow.spanOutputs``, its
+    older GenAI completion entries or ``gen_ai.choice`` events, then the last model call's."""
+    root = root_of(spans)
+    if root is not None:
+        a = root.attrs
+        if kind_word(root) != "llm" and isinstance(a.get("output.value"), str):
+            return str(a["output.value"])
+        got = _parts(a.get("gen_ai.output.messages"), None) if "gen_ai.output.messages" in a else None
+        if got is not None:
+            return "\n".join(got)
+        if isinstance(a.get("traceloop.entity.output"), str):
+            return str(a["traceloop.entity.output"])
+        if "mlflow.spanOutputs" in a:
+            decoded = _json(a["mlflow.spanOutputs"])
+            return decoded if isinstance(decoded, str) else json.dumps(decoded)
+        got = _indexed(a, "gen_ai.completion.", "role", "content", None) or _event_texts(root, "gen_ai.choice", "message")
+        if got is not None:
+            return "\n".join(got)
+    calls = by_start(s for s in spans if kind_word(s) == "llm")
+    if calls:
+        last = calls[-1]
+        a = last.attrs
+        got = _parts(a.get("gen_ai.output.messages"), None) if "gen_ai.output.messages" in a else None
+        if got is None:
+            got = _indexed(a, "gen_ai.completion.", "role", "content", None)
+        if got is None:
+            got = _event_texts(last, "gen_ai.choice", "message")
+        if got is None:
+            got = _indexed(a, "llm.output_messages.", "message.role", "message.content", None)
+        if got is not None:
+            return "\n".join(got)
+    return None
+
+
+def stored_name(text: str) -> str:
+    """A span, tool or agent name as the store keeps it: as written when it is printable, at most
+    80 characters and at most two words; else ``sha256:`` and 16 hex of it."""
+    if text.isprintable() and len(text) <= 80 and text.count(" ") <= 1 and text == text.strip():
+        return text
+    return digest(text)
+
+
 #: The kinds each convention's words give (Prove's ladder; OpenLLMetry's old ``completion`` and
 #: ``embedding`` are written as the current words first).
 GENAI_KINDS: dict[str, str] = {
@@ -1150,15 +1195,21 @@ def rows(root: Path, run: str) -> list[dict[str, Any]]:
     return sorted(out, key=lambda r: (r["meta"]["trace_signals"]["case"], r["meta"]["trace_signals"]["repeat"]))
 
 
+def stored_trace(row: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored row's trace, as ``meta["trace"]`` holds it."""
+    trace = row["meta"]["trace"]
+    return dict(trace if isinstance(trace, dict) else json.loads(trace))
+
+
 def stored_spans(row: Mapping[str, Any]) -> list[dict[str, Any]]:
-    trace = row["trace"]
-    held: list[dict[str, Any]] = (trace if isinstance(trace, dict) else json.loads(trace))["spans"]
+    held: list[dict[str, Any]] = stored_trace(row)["spans"]
     return held
 
 
-def stored_trace(row: Mapping[str, Any]) -> dict[str, Any]:
-    trace = row["trace"]
-    return dict(trace if isinstance(trace, dict) else json.loads(trace))
+def detail(row: Mapping[str, Any]) -> dict[str, Any]:
+    """What the reader says of a row beside its record (``meta["import"]``): ``tokens_from``,
+    ``cost_from`` and the like."""
+    return dict(row["meta"].get("import") or {})
 
 
 def stored_bytes(root: Path) -> bytes:
