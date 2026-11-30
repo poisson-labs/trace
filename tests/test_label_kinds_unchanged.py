@@ -6,12 +6,17 @@ what each section holds).
 - PL-51: every invocation of the corpus that the rule does not move prints, piped, what main
   printed, byte for byte: every verb's plain and ``--json`` output, every help, import, refusal,
   pull, name, save, ``ui`` and ``report``. The larger cases are slow; each kind has a fast case.
+  The two helps the OpenTelemetry reader adds words of its own to (``otel_pins.PIPED``: the top
+  help and the import's) are held by ``test_otel_unchanged.py`` as main's text with those words
+  added, and here their pins are held to be main's text.
 - PL-52: every case the rule moves (``label_kinds_pins.CHANGED``) prints main's output with the note
   after its tries line in plain and ``labels_without_kind`` last in its ``failure_taxonomy_diff``
   in ``--json``, and nothing else moved; the counts are those the committed stores' labels give.
 - PL-53: ``init`` on the files it finds and on a folder of every tool, as main prints it.
 - PL-54: ``doctor`` and ``init`` on a store (the machine's own words written out), and the setup
-  skill, as main prints them.
+  skill, as main prints them; ``doctor``'s readers line names the OpenTelemetry reader last. The
+  skill, to which that reader adds words of its own, is held by ``test_otel_unchanged.py`` as
+  main's text with those words added, and here its pin is held to be main's text.
 - PL-55: the pages ``ui`` writes, and the terminal app's screens, as main gives them.
 - PL-57: ``unmoved``, which other families' unchanged tests use, takes out what the rule adds
   and nothing else.
@@ -29,9 +34,11 @@ from label_kinds_support import note
 from docs_pins import app_pins, machine, ran_case, ran_every_tool, ran_init
 from app_support import make_world, pages_pins
 from recipe_pins import EVERY_LABEL, INIT, SETUP, SKILL, digest_text_steps
+from otel_pins import CHANGED as OTEL_CHANGED, PINS as OTEL_PINS, PIPED as OTEL_PIPED
 
 PINNED: dict[str, Any] = json.loads(PINS.read_text(encoding="utf-8"))
 CORPUS = pin_corpus()
+OTEL_PINNED: dict[str, Any] = json.loads(OTEL_PINS.read_text(encoding="utf-8"))
 SLOW = pin_slow()
 
 
@@ -72,10 +79,16 @@ def test_pl_50_the_texts_are_the_pinned_outputs() -> None:
 # ---------- PL-51 ----------
 
 
-@pytest.mark.parametrize("label", [_param(k) for k in CORPUS if k not in CHANGED])
+@pytest.mark.parametrize("label", [_param(k) for k in CORPUS if k not in CHANGED and k not in OTEL_PIPED])
 def test_pl_51_as_main_prints_it(tmp_path: Any, label: str) -> None:
     place, kind, steps = CORPUS[label]
     assert digest_text_steps(ran_case(tmp_path, place, kind, steps)) == PINNED["piped"][label], label
+
+
+def test_pl_51_the_helps_the_otel_reader_adds_to_are_main_s_text() -> None:
+    for label in OTEL_PIPED:
+        assert CORPUS[label] == OTEL_CHANGED[label], label
+        assert digest_text_steps([tuple(s) for s in OTEL_PINNED["changed"][label]]) == PINNED["piped"][label], label
 
 
 def test_pl_51_a_fast_case_stands_for_each_slow_one() -> None:
@@ -167,8 +180,9 @@ def test_pl_54_doctor_and_init_on_a_store(tmp_path: Any, label: str) -> None:
     assert digest_text_steps(got) == PINNED["setup"][label], label
 
 
-def test_pl_54_the_setup_skill(tmp_path: Any) -> None:
-    assert digest_text_steps(ran_case(tmp_path, *SKILL)) == PINNED["skill"]
+def test_pl_54_the_setup_skill() -> None:
+    assert SKILL == OTEL_CHANGED["skill"]
+    assert digest_text_steps([tuple(s) for s in OTEL_PINNED["changed"]["skill"]]) == PINNED["skill"]
 
 
 # ---------- PL-55 ----------
