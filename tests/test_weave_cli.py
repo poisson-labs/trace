@@ -70,7 +70,7 @@ from weave_support import (
     pulling, raw_folder, recs, refused, snapshot, tally, write_calls, wrong_line, wv_argv,
 )
 
-PRESENT = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals", "langsmith", "braintrust", "weave")
+PRESENT = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals", "langsmith", "braintrust", "weave", "otel")
 FLAGS = ("--case-from", "--outcome-from", "--cut", "--below", "--above", "--evaluation", "--keep-raw-text", "--page-size")
 OPTIONS = {"case_from": "example", "outcome_from": "score:exact", "cut": 0.5, "below": True}
 
