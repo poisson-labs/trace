@@ -16,12 +16,8 @@ pip install poisson-trace
 ```
 
 That reads OTLP JSON and JSON Lines, plain or under gzip. A Collector's protobuf files and its
-Zstandard-compressed files need two more packages, which the `otel` extra brings:
-
-<!-- skip reason="installs from the package index, which the docs check does not reach" -->
-```
-pip install 'poisson-trace[otel]'
-```
+Zstandard-compressed files need two more packages, which the `otel` extra brings: the next
+section has its line.
 
 Tested on traces written by arize-phoenix 22.1.0 with openinference-instrumentation-openai
 0.1.77, opentelemetry-instrumentation-openai-v2 2.4b0 and
@@ -56,11 +52,17 @@ service:
 ```
 
 - `format: proto` writes OTLP protobuf instead, and `compression: zstd` compresses what is
-  written. Both are read, with the `otel` extra.
+  written. Both are read, with the `otel` extra, which is installed with the line under this
+  list.
 - `rotation` starts a new file when one is full. Give the folder in place of the files: its
   files are read together as one run, so a trace split across two files is whole.
 - An exporter that serves a logs pipeline too writes log records into the same file. They are
   skipped and counted.
+
+<!-- skip reason="installs from the package index, which the docs check does not reach" -->
+```
+pip install 'poisson-trace[otel]'
+```
 
 **From the SDK.** The Python SDK writes the same JSON Lines with no Collector: install
 `opentelemetry-exporter-otlp-json-file` and set `OTEL_TRACES_EXPORTER=otlp_json_file`, or add
