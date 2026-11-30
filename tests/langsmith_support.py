@@ -589,7 +589,7 @@ def tally(data: Mapping[str, Any]) -> dict[str, int]:
 
 #: The readers main has, whose helps stay as main prints them.
 EARLIER = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals")
-ABSENT = ["otel", "files/old.jsonl", "--store", "new-store", "--run", "x"]
+ABSENT = ["lemma", "files/old.jsonl", "--store", "new-store", "--run", "x"]
 
 #: The invocations whose output this reader changes, pinned from main as text to say exactly how:
 #: the import's help gains the reader and its example; the refusal of a tool the install lacks

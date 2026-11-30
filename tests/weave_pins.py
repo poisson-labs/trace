@@ -26,7 +26,7 @@ PINS = WEAVE_READER_FIXTURES / "main-pins.json"
 MAIN = "93b6568"
 #: The readers main has, whose helps stay as main prints them.
 EARLIER = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals", "langsmith", "braintrust")
-ABSENT = ["otel", "files/old.jsonl", "--store", "new-store", "--run", "x"]
+ABSENT = ["lemma", "files/old.jsonl", "--store", "new-store", "--run", "x"]
 
 _BT = ["--case-from", "input", "--outcome-from", "score:exact", "--cut", "0.5", "--below"]
 _BY_ERROR = ["--case-from", "record", "--outcome-from", "error"]

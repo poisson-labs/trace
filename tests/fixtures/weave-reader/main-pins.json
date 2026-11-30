@@ -2105,12 +2105,12 @@
    [
     1,
     "",
-    "error: unknown tool otel; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust\n  next: poisson-trace import --help\n"
+    "error: unknown tool lemma; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust\n  next: poisson-trace import --help\n"
    ],
    [
     1,
     "",
-    "error: unknown tool otel; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust\n  next: poisson-trace import --help\n"
+    "error: unknown tool lemma; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust\n  next: poisson-trace import --help\n"
    ]
   ],
   "import refusal: weave": [

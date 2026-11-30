@@ -42,7 +42,7 @@ PINS = DOCS_FIXTURES / "main-pins.json"
 MAIN = "a688e14"
 #: The ten tools main reads beside Prove's own stores, in the order every listing gives them.
 TOOLS = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals", "langsmith", "braintrust", "weave")
-ABSENT = ["otel", "files/old.jsonl", "--store", "new-store", "--run", "x"]
+ABSENT = ["lemma", "files/old.jsonl", "--store", "new-store", "--run", "x"]
 OLD_STORE, NEW_STORE = "proofload-runs", "prove-runs"
 
 _WV = ["--case-from", "example", "--outcome-from", "score:exact", "--cut", "0.5", "--below"]
