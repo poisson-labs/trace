@@ -191,12 +191,16 @@ case = "name"
 ```
 
 - `file` is the file, relative to `trace.toml`.
-- `tool` is the reader that reads it, one of the ten in the install: `deepeval`, `ragas`,
-  `table`, `junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust` or
-  `weave`.
+- `tool` is the reader that reads it, one of the eleven in the install: `deepeval`, `ragas`,
+  `table`, `junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust`, `weave`
+  or `otel`.
 - `name` is the name the imported run gets.
 - Every other key is one of that reader's own flags, by the flag's name without its dashes and
   with `_` for `-`: `case = "name"` is `--case name`.
+  A flag that may be given more than once is a list. An OpenTelemetry entry names what a
+  conversation is, its case and its outcome, as its import does: `episode_from = "trace"`,
+  `case_from = "attr:case.id"`, `outcome_from = "status"`, and where it applies
+  `never_ended = "failed"` or `select = ["attr:service.version=1.4.0"]`.
 
 [Set up Trace with your coding agent](setup-with-your-agent.md) shows a config with four of
 these, checked and imported.

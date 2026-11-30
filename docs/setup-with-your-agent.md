@@ -62,8 +62,8 @@ Use the poisson-trace-setup skill in this repository: set Poisson Trace up for m
 The skill tells the agent to read and run nothing, in seven steps: find the results on disk
 (Prove stores, and every file a reader in the install reads: DeepEval's saved test runs, Ragas
 tables, tables of results, JUnit reports, promptfoo results, Inspect logs, OpenAI Evals records,
-and LangSmith, Braintrust and Weave exports; the readers are `deepeval`, `ragas`, `table`,
-`junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust` and `weave`); work out which tool wrote each from the repository's dependencies and the
+LangSmith, Braintrust and Weave exports, and OpenTelemetry trace files; the readers are `deepeval`, `ragas`, `table`,
+`junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust`, `weave` and `otel`); work out which tool wrote each from the repository's dependencies and the
 tools' own configuration; find the outcomes that count as a failure, and for a scored file the
 metric and the cut, in the code that scores (the agent never chooses a cut: a file whose cut
 the code does not name is left out, and the hand-over says so); work out which results are old
@@ -129,7 +129,7 @@ one line for each thing checked, with one line per pending file:
   prove     poisson-prove … (Trace reads version 0.4.0 or later)
   config    trace.toml: store store (2 runs, 2 complete, 0 partial), failures forbidden_action, unresolved, max_turns, app_error
   names     store: no names of yours yet
-  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave
+  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave, otel
   import    evals/results/rag-base.jsonl: ragas, 150 rows, faithfulness at 0.5, not imported yet
   import    evals/results/rag-raft.jsonl: ragas, 150 rows, faithfulness at 0.5, not imported yet
   import    reports/junit-old.xml: junit, 656 rows, not imported yet

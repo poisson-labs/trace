@@ -17,10 +17,10 @@ poisson-trace --help
 usage: poisson-trace [-h] [--version] [--plain] [--store PATH] [--config PATH]
                      VERB ...
 
-Poisson Trace reads the runs Prove has stored and the results ten other tools wrote, and says
-where in the workflow their episodes died, and whether a change made them fail less. A store is
-the folder Prove writes its runs into; a run is one stored sweep, and its episodes are its rows.
-Every number prints with what the runs could not have detected.
+Poisson Trace reads the runs Prove has stored and the results eleven other tools wrote, and
+says where in the workflow their episodes died, and whether a change made them fail less. A
+store is the folder Prove writes its runs into; a run is one stored sweep, and its episodes are
+its rows. Every number prints with what the runs could not have detected.
 
 A run is named by a name you gave it with poisson-trace name; by the name it has from its
 manifest, the record Prove keeps of it (its target, the day it started in UTC and a letter, such
@@ -29,11 +29,11 @@ latest:TARGET and previous:TARGET, a target's ("latest:tau2-airline"); by its nu
 runs listing ("#3"); or by its full id.
 
 Results another tool wrote (DeepEval, Ragas, a table of results, JUnit reports, promptfoo,
-Inspect, OpenAI Evals, LangSmith, Braintrust, Weave) are read in with poisson-trace import.
-where, compare, fix-check and changes also take a folder in a run's place, when no stored run
-answers to the word: a run Prove stored, a store of one run, or one tool's result files, read
-with the flags poisson-trace import takes for that tool. Nothing is written; the folder's name
-is the run's name in the report.
+Inspect, OpenAI Evals, LangSmith, Braintrust, Weave, OpenTelemetry traces) are read in
+with poisson-trace import. where, compare, fix-check and changes also take a folder in a
+run's place, when no stored run answers to the word: a run Prove stored, a store of one run,
+or one tool's result files, read with the flags poisson-trace import takes for that tool.
+Nothing is written; the folder's name is the run's name in the report.
 
 To begin, run poisson-trace init: it finds the results already here, asks what counts as a
 failure and writes trace.toml, from which every verb then takes its store and its failures.
@@ -732,6 +732,8 @@ tools:
                   CSV an experiment's page downloads.
     weave         W&B Weave evaluations: the calls Weave's service answers
                   with, and the files its Traces page
+    otel          OpenTelemetry traces: OTLP JSON, JSON Lines or protobuf, in
+                  GenAI or OpenInference conventions.
 
 examples:
   poisson-trace import deepeval results/test_run_20260905_185407.json \
@@ -747,6 +749,7 @@ examples:
   poisson-trace import langsmith old.json --store trace-store --run old --case-from example --outcome-from feedback:exact --cut 0.5 --below
   poisson-trace import braintrust old.json --store trace-store --run old --case-from input --outcome-from score:exact --cut 0.5 --below
   poisson-trace import weave old.jsonl --store trace-store --run old --case-from example --outcome-from score:exact --cut 0.5 --below
+  poisson-trace import otel traces/old.jsonl --store trace-store --run old --episode-from trace --case-from attr:case.id --outcome-from status
 ```
 
 Each tool has flags of its own, which `poisson-trace import TOOL --help` lists and its page
@@ -762,6 +765,7 @@ explains:
 - [LangSmith](integrations/langsmith.md): `poisson-trace import langsmith`
 - [Braintrust](integrations/braintrust.md): `poisson-trace import braintrust`
 - [Weave](integrations/weave.md): `poisson-trace import weave`
+- [OpenTelemetry](integrations/otel.md): `poisson-trace import otel`
 
 LangSmith, Braintrust and Weave can also be pulled with your key, by an address in place of
 the files. Each of the three pages says how.

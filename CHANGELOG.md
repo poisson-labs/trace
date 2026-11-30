@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0 — unreleased
+
+### Results from other tools
+
+- **OpenTelemetry traces.** A new reader, `otel`, reads the OpenTelemetry traces an agent's
+  instrumentation writes: OTLP JSON and JSON Lines, a Collector's protobuf and Zstandard files
+  with the `otel` extra (`pip install 'poisson-trace[otel]'`), and a folder of rotated files,
+  in OpenTelemetry's GenAI semantic conventions or OpenInference. You say what one
+  conversation is (`--episode-from`), what identifies a case (`--case-from`) and what counts
+  as a failure (`--outcome-from`: the root span's status, an attribute, an evaluation result,
+  or a verdicts file). It reads tokens, cost, tool calls, error types and step times, and
+  keeps no prompt, message, tool argument, tool result or error text. Tested on traces from
+  Phoenix, Logfire, OpenLLMetry, OpenLIT, MLflow, CrewAI, Microsoft Agent Framework and
+  Strands, and on the OpenTelemetry spans an app sends to Datadog LLM Observability. Its page
+  is [docs/integrations/otel.md](https://github.com/poisson-labs/trace/blob/main/docs/integrations/otel.md),
+  and its recipe [docs/recipes/from-opentelemetry.md](https://github.com/poisson-labs/trace/blob/main/docs/recipes/from-opentelemetry.md).
+- `poisson-trace init` finds OpenTelemetry trace files, and a Collector's `.binpb`, `.pb`,
+  `.proto` and `.zst` files, among the results on disk, and prints the import line for each.
+
 ## 0.1.0 — 2026-11-29
 
 The first release of Poisson Trace. Trace reads results you already have and says where in

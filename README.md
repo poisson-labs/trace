@@ -542,9 +542,9 @@ help of every one, the options they share and the exit codes.
 
 ## Results from other tools
 
-Trace reads eleven sources: the runs Prove stored, and the results of ten other tools, which
-are DeepEval, Ragas, tables, JUnit, promptfoo, Inspect, OpenAI Evals, LangSmith, Braintrust
-and Weave. `poisson-trace import` reads one version's results and writes them as one run, and
+Trace reads twelve sources: the runs Prove stored, and the results of eleven other tools, which
+are DeepEval, Ragas, tables, JUnit, promptfoo, Inspect, OpenAI Evals, LangSmith, Braintrust,
+Weave and OpenTelemetry. `poisson-trace import` reads one version's results and writes them as one run, and
 every command then reads that run like any other. You say what counts as a failure and what
 identifies a case, where the tool's files do not. No prompt and no answer text is kept.
 
@@ -558,6 +558,7 @@ identifies a case, where the tool's files do not. No prompt and no answer text i
 - [LangSmith](https://github.com/poisson-labs/trace/blob/main/docs/integrations/langsmith.md): an experiment pulled with your key, or its exported runs. Recipe: [From LangSmith](https://github.com/poisson-labs/trace/blob/main/docs/recipes/from-langsmith.md).
 - [Braintrust](https://github.com/poisson-labs/trace/blob/main/docs/integrations/braintrust.md): an experiment pulled with your key, or its exported events. Recipe: [From Braintrust](https://github.com/poisson-labs/trace/blob/main/docs/recipes/from-braintrust.md).
 - [Weave](https://github.com/poisson-labs/trace/blob/main/docs/integrations/weave.md): an evaluation pulled with your key, or its exported calls. Recipe: [From Weave](https://github.com/poisson-labs/trace/blob/main/docs/recipes/from-weave.md).
+- [OpenTelemetry](https://github.com/poisson-labs/trace/blob/main/docs/integrations/otel.md): the traces your agent's instrumentation writes, in the GenAI conventions or OpenInference, from Phoenix, Datadog, Logfire, OpenLLMetry, OpenLIT, MLflow, CrewAI, Microsoft Agent Framework or Strands. Recipe: [From OpenTelemetry](https://github.com/poisson-labs/trace/blob/main/docs/recipes/from-opentelemetry.md).
 
 A tool is listed here only when a real export of it is among the example files committed to
 the repository, and its page shows a command run on that file with what Trace printed.
