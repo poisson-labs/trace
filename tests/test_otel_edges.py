@@ -131,7 +131,7 @@ def test_or_43_a_child_that_starts_before_its_parent(tmp_path: Path) -> None:
     ran = run_cli(["where", RUN, "--store", str(tmp_path / "s"), "--event", "missed", "--json", "--timings"])
     assert ran.code == 0, ran.err
     timings = json.loads(ran.out)["timings"]
-    offsets = [item["offset_ns"] for c in timings["conversations"] for item in [*c["steps"], *(c["parents"] or [])]]
+    offsets = [item["offset_ns"] for c in timings["items"] for item in [*c["steps"], *(c["parents"] or [])]]
     assert offsets and min(offsets) == 0 and all(o >= 0 for o in offsets)
 
 

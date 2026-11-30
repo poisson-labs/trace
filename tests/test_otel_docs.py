@@ -64,7 +64,7 @@ def test_or_48_where_s_steps_and_timings_name_no_span_tool_or_case_text(tmp_path
     doc = json.loads(ran.out)
     assert isinstance(doc["steps"], list) and doc["steps"]
     timings = doc["timings"]
-    assert timings["conversations"] and all(c["parents"] is not None for c in timings["conversations"])
+    assert timings["items"] and all(c["parents"] is not None for c in timings["items"])
     spans = otlp(primary(tool, version))
     names = {s.name for s in spans} | {stored_name(s.name) for s in spans}
     names |= {tool_name(s) for s in spans} | {stored_name(tool_name(s)) for s in spans}
