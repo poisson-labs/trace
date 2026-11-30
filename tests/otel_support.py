@@ -138,7 +138,7 @@ def data_files() -> list[Path]:
     the scripts, their requirements or the pricing file a capture read."""
     out = []
     for path in sorted(OTEL.rglob("*")):
-        if not path.is_file():
+        if not path.is_file() or "__pycache__" in path.parts:
             continue
         if path.suffix in (".py", ".txt", ".yaml") or path.name == "pricing.json":
             continue
