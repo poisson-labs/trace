@@ -44,7 +44,12 @@
 #   refused, runs every marked block of the README and the docs through tools/docs_check.py.
 #   Every block the docs check skipped is listed in the job's summary. Plain pip brings the
 #   newest Prove, so a third cell installs the wheel with the oldest Prove Trace reads named
-#   beside it, the floor pyproject.toml declares, and checks that is the one installed.
+#   beside it, the floor pyproject.toml declares, and checks that is the one installed. A
+#   fourth cell installs the wheel with the `otel` extra alone, in place of `inspect` (it
+#   brings Zstandard too, which the Inspect pages need), so the extra's newest protobuf
+#   packages are installed as a user's pip resolves them and not at the lanes' pins; it runs
+#   the docs check as the others do, then reads the Collector's protobuf and Zstandard files
+#   and holds what each import found to the same Collector's JSON Lines file.
 #
 # - history: on every event. Every commit is authored and committed under the work identity
 #   and none names an assistant: the check a release runs, .github/release/history.py, over
@@ -343,6 +348,9 @@ jobs:
           # plain pip brings the newest Prove; this cell names the oldest one Trace reads
           - install: wheel
             prove: floor
+          # the otel extra alone, as a user installs it to read protobuf and Zstandard files
+          - install: wheel
+            extra: otel
     runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
     timeout-minutes: 60
     steps:
@@ -361,10 +369,12 @@ jobs:
           ls -l "$RUNNER_TEMP/dist"
       # The `inspect` extra is what the two Inspect pages tell a reader to install, so their
       # blocks run here. In the floor's cell the oldest Prove Trace reads is named beside the
-      # wheel, read from the one line of pyproject.toml that declares it.
-      - name: Install it with plain pip into a fresh environment, with the inspect extra
+      # wheel, read from the one line of pyproject.toml that declares it. The otel cell installs
+      # the `otel` extra in its place.
+      - name: Install it with plain pip into a fresh environment, with the inspect extra (otel in its own cell)
         run: |
           python -m venv "$RUNNER_TEMP/clean"
+          extra="${{ matrix.extra || 'inspect' }}"
           prove=""
           if [ "${{ matrix.prove }}" = "floor" ]; then
             floor=$(sed -n 's/^dependencies = .*"poisson-prove>=\([0-9][0-9.]*\)".*$/\1/p' pyproject.toml)
@@ -373,9 +383,9 @@ jobs:
             echo "PROVE_FLOOR=$floor" >> "$GITHUB_ENV"
           fi
           if [ "${{ matrix.install }}" = "wheel" ]; then
-            "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "$(echo "$RUNNER_TEMP"/dist/*.whl)[inspect]" ${prove:+"$prove"}
+            "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "$(echo "$RUNNER_TEMP"/dist/*.whl)[$extra]" ${prove:+"$prove"}
           else
-            "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "$(echo "$RUNNER_TEMP"/dist/*.tar.gz)[inspect]"
+            "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "$(echo "$RUNNER_TEMP"/dist/*.tar.gz)[$extra]"
           fi
           "$RUNNER_TEMP/clean/bin/python" -m pip check
       # The three-tools recipe runs Poisson Tasks and the team's own pytest file. Neither Trace
@@ -410,6 +420,29 @@ jobs:
           export HOME="$RUNNER_TEMP/home"
           export PATH="$RUNNER_TEMP/clean/bin:$PATH"
           python "$GITHUB_WORKSPACE/tools/docs_check.py" --summary "$GITHUB_STEP_SUMMARY"
+      # The Collector's three files hold the same batches: JSON Lines, protobuf, and JSON Lines
+      # under Zstandard. The last two need the extra; each must find what the first finds.
+      - name: With the otel extra, the Collector's protobuf and Zstandard files are read
+        if: matrix.extra == 'otel'
+        run: |
+          cd "$RUNNER_TEMP/empty"
+          export HOME="$RUNNER_TEMP/home"
+          collector="$GITHUB_WORKSPACE/tests/fixtures/ingest/otel/collector"
+          for file in traces.jsonl traces.binpb traces.jsonl.zst; do
+            "$RUNNER_TEMP/clean/bin/poisson-trace" import otel "$collector/$file" --store "$RUNNER_TEMP/otel-$file" --run collector \
+              --episode-from trace --case-from attr:case.id --outcome-from status --select attr:service.version=1.0.0 \
+              --json > "$RUNNER_TEMP/otel-$file.json"
+          done
+          cd "$RUNNER_TEMP"
+          python - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json
+          keys = ("rows", "cases", "repeats", "outcomes", "declared")
+          read = {f: json.load(open(f"otel-{f}.json")) for f in ("traces.jsonl", "traces.binpb", "traces.jsonl.zst")}
+          want = {k: read["traces.jsonl"][k] for k in keys}
+          for name, doc in read.items():
+              assert {k: doc[k] for k in keys} == want, (name, {k: doc[k] for k in keys}, want)
+              print(f"{name}: {doc['rows']} rows, {doc['cases']} cases, as the JSON Lines file")
+          EOF
       - name: Nothing reached for the network, and nothing was left in the empty folder
         run: |
           if [ -e "$RUNNER_TEMP/refused.log" ]; then cat "$RUNNER_TEMP/refused.log"; exit 1; fi
