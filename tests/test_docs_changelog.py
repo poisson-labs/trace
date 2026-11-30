@@ -1,22 +1,28 @@
 """TF5-50 to TF5-54: the CHANGELOG, including the failure breakdown, the tries with no outcome
-and the three readers merged after 0.1.0a1's entry was written.
+and the three readers merged after 0.1.0a1's entry was written; and OR-54's entry for the
+OpenTelemetry reader, the first build after 0.1.0.
 
-The shape frozen for 0.1.0: one entry for 0.1.0 at the top, written for a reader who saw no
-pre-release, holding a line for every build of the release; under it the three pre-release
-entries, as they were published, unchanged.
+The shape: an entry for 0.2.0 at the top, holding the OpenTelemetry reader; under it 0.1.0's
+entry as it was released, written for a reader who saw no pre-release, holding a line for
+every build of that release; under it the three pre-release entries, as they were published,
+unchanged.
 
 - TF5-50: the file opens ``# Changelog``; every entry is headed ``## VERSION — `` and a date,
-  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.1.0,
-  0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; 0.1.0's reads ``unreleased`` until the package's
-  version is 0.1.0, and a date from then.
+  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.2.0,
+  0.1.0, 0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; 0.2.0's reads ``unreleased`` until the
+  package's version is 0.2.0, and a date from then; 0.1.0's carries its date.
 - TF5-51: the three pre-release entries are byte for byte main's.
 - TF5-52: 0.1.0's entry holds a line (one item of a list) for every build: each of ``BUILDS``,
   by the commands, flags, files and names that line must carry, not by its wording.
-- TF5-53: it stands alone: it is sorted under headings, lists the readers as every page does
-  (all ten, in order), names the eleven sources' pages, and sends no reader to a pre-release's
+- TF5-53: it stands alone: it is sorted under headings, lists the readers 0.1.0 has as every
+  page did then (all ten, in order), names their pages, and sends no reader to a pre-release's
   entry to learn what 0.1.0 holds.
 - TF5-54: it says what moved for someone who used a pre-release: the examples' store folder,
   and nothing else a command prints.
+- OR-54: 0.2.0's entry has a line for the ``otel`` reader: the files it reads (JSON and JSON
+  Lines, and protobuf and Zstandard with the ``otel`` extra, a folder of rotated files), the two
+  conventions, what the user declares, that no prompt, message, tool argument, tool result or
+  error text is kept, and the tools its traces were tested from.
 """
 
 from __future__ import annotations
@@ -33,6 +39,9 @@ VERSION = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["
 HEAD = re.compile(r"^## (\S+) — (\S+)$", re.M)
 PRE_RELEASES = "## 0.1.0a1 — pre-release"
 PRE_RELEASES_SHA256 = "5baf008c5026052ff31dc661aaed2552df48480379cf9147d4cdb8ad012530f0"
+#: The release the OpenTelemetry reader is first in, and the readers 0.1.0 has.
+NEXT = "0.2.0"
+RELEASED_WORDS = tuple(word for word in WORDS if word != "otel")
 
 #: Every build of 0.1.0 that must have a line: what it is, and the patterns one list item must
 #: all hold. The first seven are the builds that came after 0.1.0a1.
@@ -76,7 +85,13 @@ def _entries() -> list[tuple[str, str, str]]:
 
 def _release() -> str:
     entries = _entries()
-    assert entries and entries[0][0] == "0.1.0", "the first entry is 0.1.0's"
+    assert len(entries) >= 2 and entries[1][0] == "0.1.0", "the second entry is 0.1.0's"
+    return entries[1][2]
+
+
+def _next() -> str:
+    entries = _entries()
+    assert entries and entries[0][0] == NEXT, f"the first entry is {NEXT}'s"
     return entries[0][2]
 
 
@@ -102,13 +117,14 @@ def test_tf5_50_the_shape() -> None:
     heads = [line for line in text.split("\n") if line.startswith("## ")]
     assert all(HEAD.fullmatch(line) for line in heads), [line for line in heads if not HEAD.fullmatch(line)]
     entries = _entries()
-    assert [version for version, _, _ in entries] == ["0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
-    assert [when for _, when, _ in entries[1:]] == ["pre-release"] * 3
+    assert [version for version, _, _ in entries] == [NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
+    assert [when for _, when, _ in entries[2:]] == ["pre-release"] * 3
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", entries[1][1]), "0.1.0 is released and its entry dated"
     when = entries[0][1]
-    if VERSION == "0.1.0":
+    if VERSION == NEXT:
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", when), "the release dates its entry"
     else:
-        assert when == "unreleased", f"the package is {VERSION}: 0.1.0's entry is not dated yet"
+        assert when == "unreleased", f"the package is {VERSION}: {NEXT}'s entry is not dated yet"
 
 
 # ---------- TF5-51 ----------
@@ -140,7 +156,7 @@ def test_tf5_53_the_entry_stands_alone() -> None:
     assert len(_items(entry)) >= 30
     assert not re.search(r"(?i)\bsee (?:the entry|0\.1\.0(?:a|rc)\d|below)\b|as (?:in|under) 0\.1\.0(?:a|rc)\d|everything (?:under|below)", entry), \
         "0.1.0's entry says what the release holds itself"
-    for word in WORDS:
+    for word in RELEASED_WORDS:
         assert f"docs/integrations/{word}.md" in entry, word
     assert re.search(r"\bProve\b", entry)
 
@@ -151,9 +167,9 @@ def test_tf5_53_the_entry_lists_the_readers_as_every_page_does() -> None:
     assert listed, "0.1.0's entry lists the readers"
     for line, passage in listed:
         tools = [word for word in named(passage)]
-        assert set(tools) == set(WORDS), f"line {line} of the entry lists {tools}"
+        assert set(tools) == set(RELEASED_WORDS), f"line {line} of the entry lists {tools}"
         kept = [word for word in tools if word != "table"]
-        assert kept == [word for word in WORDS if word in kept], kept
+        assert kept == [word for word in RELEASED_WORDS if word in kept], kept
 
 
 # ---------- TF5-54 ----------
@@ -163,3 +179,21 @@ def test_tf5_54_what_moved_for_someone_who_used_a_pre_release() -> None:
     items = [item for item in _items(_release()) if "prove-runs" in item]
     assert items and any("proofload-runs" in item and re.search(r"(?i)\bhelp\b|\bexamples?\b", item) for item in items), \
         "the line says the help examples' store folder was proofload-runs and is prove-runs"
+
+
+# ---------- OR-54: the next release's entry ----------
+
+#: What the OpenTelemetry reader's line must carry, each a pattern one list item holds.
+OTEL_LINE: tuple[str, ...] = (
+    r"`otel`", r"OpenTelemetry", r"(?i)\bJSON Lines\b", r"(?i)protobuf", r"(?i)Zstandard", r"`otel` extra|poisson-trace\[otel\]",
+    r"(?i)\bfolder\b", r"\bGenAI\b", r"\bOpenInference\b", r"(?i)no prompt, message, tool argument, tool result or error text",
+    r"Phoenix", r"Logfire", r"OpenLLMetry", r"OpenLIT", r"MLflow", r"CrewAI", r"Microsoft Agent Framework", r"Strands",
+    r"Datadog LLM Observability",
+)
+
+
+def test_or_54_the_next_entry_has_a_line_for_the_otel_reader() -> None:
+    entry = _next()
+    found = [item for item in _items(entry) if all(re.search(pattern, item) for pattern in OTEL_LINE)]
+    assert found, f"{NEXT}'s entry has no line holding all of {OTEL_LINE}"
+    assert not re.search(r"(?i)\bsee (?:the entry|0\.1\.0)\b", entry), "the entry says what it holds itself"
