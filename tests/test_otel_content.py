@@ -196,7 +196,7 @@ def test_or_38_every_attribute_prove_reads_into_a_field_survives(tmp_path: Path)
     tool = held[built.ids["tool"]]
     assert tool["code"] and tool["step_name"] == "lookup" and tool["outcome"] == "ok" and tool["outcome_by"] == "code" and tool["attempt"] == 2
     assert held[built.ids["llm1"]]["tokens"] == {"in": 10, "out": 5}
-    assert held[built.ids["llm1"]]["attrs"]["gen_ai.request.model"] == "gpt-4o-mini"
+    assert held[built.ids["llm1"]]["name"] == "gpt-4o-mini" and held[built.ids["llm1"]]["attrs"]["gen_ai.response.model"] == "gpt-4o-mini"
 
 
 # ---------- OR-39 ----------
@@ -247,7 +247,7 @@ def test_or_55_long_unprintable_and_many_worded_names_are_digests(tmp_path: Path
     imported([*otel_argv(path, tmp_path / "s", RUN), "--started", STARTED])
     by_case = {r["config"]["case"]: r for r in rows(tmp_path / "s", RUN)}
     held = {s["span_id"]: s for s in stored_spans(by_case["c01"])}
-    assert held[built.ids["tool"]]["name"] == digest(long_tool) and held[built.ids["tool"]]["attrs"]["gen_ai.tool.name"] == digest(long_tool)
+    assert held[built.ids["tool"]]["name"] == digest(long_tool) and "gen_ai.tool.name" not in held[built.ids["tool"]]["attrs"]
     agent = held[built.ids["agent"]]
     assert agent["name"] == digest("PLANTED-ROLE stock desk agent._execute_core")
     assert agent["attrs"]["gen_ai.agent.name"] == digest("PLANTED-ROLE stock desk agent")
