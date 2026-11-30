@@ -346,7 +346,7 @@ def test_or_9_a_document_over_256_mb_is_refused_from_its_length(tmp_path: Path) 
 
 def test_or_9_a_line_with_no_end_in_its_first_256_mb_is_refused(tmp_path: Path) -> None:
     head = jsonl(_built(1)) + b'{"resourceSpans": [{"resource": {}, "scopeSpans": [{"spans": ['
-    path = sparse(tmp_path / "traces" / "long.jsonl", head, MOST + 4096)
+    path = sparse(tmp_path / "traces" / "long.jsonl", head, MOST + 8192)
     root = tmp_path / "s"
     line = refused(run_import(otel_argv(path, root, RUN)))
     assert "long.jsonl" in line and "256 MB" in line, line

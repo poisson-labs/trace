@@ -1112,6 +1112,7 @@ def sparse(path: Path, head: bytes, size: int, tail: bytes = b"") -> Path:
         f.write(head)
         f.seek(size - len(tail))
         f.write(tail)
+        f.truncate(size)
     return path
 
 
