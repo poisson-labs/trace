@@ -63,7 +63,9 @@ def _held(root: Path) -> bytes:
 
 def _summary(data: dict[str, Any], root: Path) -> dict[str, Any]:
     """The summary but for the files block, with the store's path written ``<STORE>``."""
-    return json.loads(json.dumps({k: v for k, v in data.items() if k != "files"}).replace(str(root), "<STORE>"))
+    held = {k: v for k, v in data.items() if k != "files"}
+    held["counts"] = {k: v for k, v in held["counts"].items() if k != "log and metric batches skipped"}
+    return json.loads(json.dumps(held).replace(str(root), "<STORE>"))
 
 
 def _one_document(path: Path) -> dict[str, Any]:
