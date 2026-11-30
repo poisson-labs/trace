@@ -408,6 +408,9 @@ class Run:
     # what a pull did, when the run was pulled from a service's API and read from the raw copy
     # it saved: the address, the raw copy's folder, what it holds
     pull: Mapping[str, Any] | None = None
+    # what the reader found that the summary says before a user acts on the run and that is
+    # not one of its counts: each a name and whether it holds
+    noted: Mapping[str, bool] = field(default_factory=dict)
 
 
 def digest_id(text: str) -> str:

@@ -142,6 +142,16 @@ def _leaves(trace: Trace) -> int:
     return sum(1 for span in trace.spans if span.span_id not in parents)
 
 
+def read_back(spans: Sequence[Mapping[str, Any]]) -> tuple[list[tuple[str, str | None, str]], int]:
+    """What Prove makes of the spans a reader hands the writer, before any is written: each
+    span Prove keeps, as its id, its parent's id and its kind, in the order kept, and how many
+    it dropped. A reader that counts model calls, tool calls and steps reads them from here,
+    so its counts and the stored trace are one reading of the spans; here so that this module
+    stays the one under ``ingest/`` that imports ``poisson_prove``."""
+    trace = from_otel([_without_content(span) for span in spans])
+    return [(span.span_id, span.parent_id, span.kind) for span in trace.spans], trace.dropped
+
+
 def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
     """The ``poisson.trace-signals/1`` record of ``row`` as the repeat ``repeat`` of its case:
     every key of ``RECORD_KEYS`` in order, ``None`` kept where the source recorded nothing. Its
