@@ -1,0 +1,27 @@
+# The second Collector of collector/capture.py, started as
+#   otelcol-contrib --config collector-native.yaml --feature-gates=exporter.file.nativeCompression
+# with OTELCOL_OUT and OTELCOL_NATIVE_PORT set. It receives what collector.yaml forwards and writes
+# it as one Zstandard stream (the feature gate applies to every file exporter of the process,
+# which is why it runs apart from the per-batch one).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:OTELCOL_NATIVE_PORT}
+
+exporters:
+  file/native:
+    path: ${env:OTELCOL_OUT}/native.jsonl.zst
+    format: json
+    compression: zstd
+
+service:
+  telemetry:
+    metrics:
+      level: none
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [file/native]

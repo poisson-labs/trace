@@ -2426,7 +2426,7 @@
   "doctor": [
    [
     0,
-    "  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave\n",
+    "  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave, otel\n",
     ""
    ]
   ],
@@ -2441,7 +2441,7 @@
    [
     1,
     "",
-    "error: unknown tool otel; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave\n  next: poisson-trace import --help\n"
+    "error: unknown tool lemma; this install reads: deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave, otel\n  next: poisson-trace import --help\n"
    ]
   ]
  },

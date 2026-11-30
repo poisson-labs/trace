@@ -1,0 +1,2306 @@
+"""OpenTelemetry traces: OTLP JSON, JSON Lines or protobuf, in GenAI or OpenInference conventions.
+
+What is read (``ingest/otel_files.py`` reads the files): OTLP JSON as one document or a document
+a line, OTLP protobuf as one body or the Collector's stream, each also under gzip or Zstandard,
+a folder of them, and Phoenix's span export. Protobuf and Zstandard need the ``otel`` extra. The
+files given are read together as one set of spans, joined by trace id, so a trace split across
+a Collector's rotated files is whole. Lines of logs and metrics are skipped and counted; a log
+record is read only when it is an evaluation result and the outcome is read from one.
+
+A conversation is one row: the spans of one trace (``--episode-from trace``), or of every trace
+whose spans carry one value of a key (``attr:KEY``). Its root is its one span with no parent;
+else the top span whose flags say its parent is in another process; else, where no flags say
+anything, its one top span that ended. A trace with none of these never ended, and one with two
+spans without a parent is left out. The root says the case (``--case-from``) and, by its status,
+an attribute or an evaluation result, the outcome (``--outcome-from``), written ``met`` or
+``missed``; ``verdicts`` leaves the outcome to the ``--verdicts`` file. ``attr:KEY`` is read on
+a span, then its scope, then its resource.
+
+Span kinds are Prove's: each span is handed to Prove with the attributes that say what it is,
+and the kinds are read back from what Prove made of them, so a row's counts and the stored trace
+cannot disagree. Tokens and cost are summed over the model calls, the innermost ``llm`` spans,
+each with its own figures or its nearest ``llm`` ancestor's, else the root's own. Tool calls are
+the ``tool`` spans in start order; a call after a failed call of the same name made from the
+same agent is the next try.
+
+What is kept of a span is a fixed list: what it is, its model, tool and agent names, its
+numbers, its finish reason, its error's type, what it talked to (a URL cut to scheme, host and
+port) and the keys the command line names. Every other attribute, every event, link and status
+message, and every resource and scope attribute is dropped as the span is read. Input and
+output text is measured, keyed and dropped in the function that reads the span. A name of more
+than two words or 80 characters is stored as a digest. No prompt, message, tool argument, tool
+result, document or error text is kept.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import math
+import re
+from collections import Counter
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from poisson_trace.ingest import otel_files
+from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, digest_id
+from poisson_trace.look import option, why, word
+
+DESCRIPTION = """\
+Read OpenTelemetry traces of an agent and write them as one new run: OTLP JSON or JSON Lines
+(what a Collector's file exporter and the SDK's JSON file exporter write), OTLP protobuf and
+Zstandard files with the otel extra, a folder of rotated files, or Phoenix's span export, in
+OpenTelemetry's GenAI semantic conventions or OpenInference. Each conversation is one row:
+--episode-from says what a conversation is, --case-from what identifies its case and
+--outcome-from what says it failed. Tokens, cost, tool calls, error types and step times are
+read; no prompt, message, tool argument, tool result or error text is kept.
+"""
+EXAMPLE = (
+    "poisson-trace import otel traces/old.jsonl --store trace-store --run old "
+    "--episode-from trace --case-from attr:case.id --outcome-from status"
+)
+
+TOOL = "otel"
+#: The files of one import are read together, joined by trace id: a folder's files are one set
+#: of spans, never checked one file at a time.
+JOINS_FILES = True
+
+#: Why a row has no outcome.
+NEVER_ENDED = "never ended"
+NO_OUTCOME = "no outcome recorded"
+NO_SCORE = "no score"
+#: The case every row shares under ``--case-from none``.
+UNPAIRED = "unpaired"
+
+#: What the detector says of each form.
+JSON_LINES_SAID = "OpenTelemetry traces (OTLP JSON Lines)"
+JSON_SAID = "OpenTelemetry traces (OTLP JSON)"
+PROTOBUF_SAID = "OpenTelemetry traces (OTLP protobuf)"
+PHOENIX_SAID = "OpenTelemetry traces (Phoenix's span export)"
+#: What it says of a file of logs alone, which is no run of its own.
+LOGS_SAID = "OpenTelemetry logs, read beside the traces"
+
+#: The attributes the conventions and the tools carry a conversation's id in.
+CONVERSATION_IDS: tuple[str, ...] = (
+    "gen_ai.conversation.id",
+    "session.id",
+    "gen_ai.session.id",
+    "traceloop.association.properties.session_id",
+)
+#: The resource attribute that says which build of the service ran.
+VERSION = "service.version"
+
+#: The reader's counts, every one printed, in this order.
+COUNTS: tuple[str, ...] = (
+    "spans",
+    "traces",
+    "conversations",
+    "selected",
+    "never ended",
+    "several roots",
+    "roots with a remote parent",
+    "roots whose parent is not in the files",
+    "no episode",
+    "two episodes in one trace",
+    "no case",
+    "orphan spans",
+    "duplicate spans",
+    "spans Prove dropped",
+    "spans with no end",
+    "spans with an end before their start",
+    "spans with no start",
+    "spans whose conventions disagree on the kind",
+    "pending spans",
+    "attribute keys left out",
+    "values not read",
+    "log and metric batches skipped",
+    "evaluation results read",
+)
+_ONE_INPUT = (
+    "conversations read as one input, which is right only if both versions saw the same mix of "
+    "inputs"
+)
+
+# ---------- what is kept of a span ----------
+
+#: Kept as a word: what the span is, the model, the provider and the names an instrumentation
+#: gives a tool, an agent or a graph node, each under the name rule.
+_WORDS = frozenset(
+    (
+        "gen_ai.operation.name",
+        "openinference.span.kind",
+        "traceloop.span.kind",
+        "llm.request.type",
+        "gen_ai.request.model",
+        "llm.request.model",
+        "gen_ai.response.model",
+        "gen_ai.provider.name",
+        "gen_ai.system",
+        "llm.model_name",
+        "llm.request.model_name",
+        "llm.response.model_name",
+        "llm.provider",
+        "llm.system",
+        "gen_ai.tool.name",
+        "gen_ai.tool.type",
+        "tool.name",
+        "gen_ai.agent.name",
+        "agent.name",
+        "graph.node.id",
+        "graph.node.name",
+        "graph.node.parent_id",
+        "llm.finish_reason",
+        "db.system",
+        "http.request.method",
+        "poisson_prove.step_name",
+        "poisson_prove.outcome",
+        "poisson_prove.outcome_by",
+        "poisson_prove.gate",
+    )
+)
+#: Kept when the value is a number: every key under these, and the keys named.
+_NUMBER_PREFIXES = (
+    "gen_ai.usage.",
+    "gen_ai.aggregated_usage.",
+    "llm.usage.",
+    "llm.token_count.",
+    "decision.token_count.",
+    "llm.cost.",
+    "gen_ai.cost.",
+)
+_NUMBERS = frozenset(
+    (
+        "operation.cost",
+        "gen_ai.response.time_to_first_chunk",
+        "code.line.number",
+        "code.lineno",
+        "poisson_prove.attempt",
+    )
+)
+#: Kept as written: an error's type and where the code is, never a message.
+_TYPES = frozenset(
+    (
+        "error.type",
+        "exception.type",
+        "code.file.path",
+        "code.function.name",
+        "code.filepath",
+        "code.function",
+    )
+)
+#: The most of an error's type or a code location that is its own text.
+_TYPE_MAX = 240
+
+# the keys that hold content, which never name a conversation, a case, an outcome or a selection
+_CONTENT = frozenset(
+    (
+        "gen_ai.input.messages",
+        "gen_ai.output.messages",
+        "gen_ai.system_instructions",
+        "gen_ai.tool.call.arguments",
+        "gen_ai.tool.call.result",
+        "gen_ai.tool.definitions",
+        "gen_ai.retrieval.query.text",
+        "gen_ai.retrieval.documents",
+        "gen_ai.prompt.variables",
+        "gen_ai.memory.query.text",
+        "gen_ai.memory.records",
+        "gen_ai.evaluation.explanation",
+        "gen_ai.input.messages_ref",
+        "gen_ai.output.messages_ref",
+        "gen_ai.system_instructions_ref",
+        "gen_ai.tool.definitions_ref",
+        "gen_ai.prompt",
+        "gen_ai.completion",
+        "input.value",
+        "output.value",
+        "input.images",
+        "output.images",
+        "input.documents",
+        "output.documents",
+        "llm.invocation_parameters",
+        "llm.function_call",
+        "tool.parameters",
+        "tool.description",
+        "tool.json_schema",
+        "embedding.invocation_parameters",
+        "prompt.id",
+        "prompt.url",
+        "prompt.vendor",
+        "traceloop.entity.input",
+        "traceloop.entity.output",
+        "logfire.msg",
+        "logfire.msg_template",
+        "logfire.json_schema",
+        "logfire.tags",
+        "pydantic_ai.all_messages",
+        "final_result",
+        "model_request_parameters",
+        "tool_arguments",
+        "tool_response",
+        "request_data",
+        "response_data",
+        "mlflow.spanInputs",
+        "mlflow.spanOutputs",
+        "mlflow.chat.tools",
+        "gen_ai.content.reasoning",
+        "gen_ai.content.revised_prompt",
+        "gen_ai.tool.args",
+    )
+)
+_CONTENT_PREFIXES = (
+    "gen_ai.prompt.",
+    "gen_ai.completion.",
+    "llm.input_messages.",
+    "llm.output_messages.",
+    "llm.prompts.",
+    "llm.choices.",
+    "llm.prompt_template.",
+    "llm.tools.",
+    "retrieval.documents.",
+    "reranker.",
+    "embedding.embeddings.",
+    "message.",
+    "message_content.",
+    "tool_call.",
+    "llm.request.functions.",
+    "mlflow.traceTag.",
+    "crewai.crew.",
+    "crewai.agent.",
+    "crewai.task.",
+    "annotations.",
+    "evaluations.",
+)
+
+# which keys fill which number, the first a span holds: OpenTelemetry's own spelling, its older
+# one, OpenInference's, OpenLLMetry's, then the tools' own
+_INPUT_TOKENS = (
+    "gen_ai.usage.input_tokens",
+    "gen_ai.usage.prompt_tokens",
+    "llm.token_count.prompt",
+    "llm.usage.prompt_tokens",
+    "gen_ai.aggregated_usage.input_tokens",
+)
+_OUTPUT_TOKENS = (
+    "gen_ai.usage.output_tokens",
+    "gen_ai.usage.completion_tokens",
+    "llm.token_count.completion",
+    "llm.usage.completion_tokens",
+    "gen_ai.aggregated_usage.output_tokens",
+)
+_CACHED_TOKENS = (
+    "gen_ai.usage.cache_read.input_tokens",
+    "llm.token_count.prompt_details.cache_read",
+    "gen_ai.usage.cache_read_input_tokens",
+)
+_REASONING_TOKENS = (
+    "gen_ai.usage.reasoning.output_tokens",
+    "llm.token_count.completion_details.reasoning",
+    "gen_ai.usage.reasoning_tokens",
+    "gen_ai.usage.details.reasoning_tokens",
+    "gen_ai.usage.reasoning_output_tokens",
+)
+_TOTAL_TOKENS = ("llm.token_count.total", "llm.usage.total_tokens", "gen_ai.usage.total_tokens")
+# MLflow's own token usage, a JSON text: its key for each number above, in the same order
+_MLFLOW_TOKENS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_read_input_tokens",
+    None,
+    "total_tokens",
+)
+_COSTS = ("llm.cost.total", "gen_ai.usage.cost", "operation.cost")
+_COSTS_AFTER = ("gen_ai.cost.total_cost",)
+
+# MLflow's span types as the operation Prove reads; a type not here is no operation Prove knows
+_MLFLOW_OPERATION = {
+    "CHAT_MODEL": "chat",
+    "LLM": "chat",
+    "EMBEDDING": "embeddings",
+    "RETRIEVER": "retrieval",
+    "RERANKER": "retrieval",
+    "TOOL": "execute_tool",
+    "AGENT": "invoke_agent",
+    "WORKFLOW": "invoke_workflow",
+    "TASK": "execute_task",
+}
+# OpenLLMetry's older request types, as the words in use now
+_REQUEST_TYPE = {"completion": "text_completion", "embedding": "embeddings"}
+# the kind of the step that failed, where it is a word Prove's kinds do not have
+_STEP_KIND = {"GUARDRAIL": "gate", "EVALUATOR": "grader", "PARSER": "parser"}
+# a model call's finish reason as the error type it gives a failed conversation with none
+_FINISH_WORD = {"content_filter": "content_filter", "length": "max_tokens"}
+
+_GEN_AI, _OPENINFERENCE, _TRACELOOP = 1, 2, 4
+_CONVENTIONS = ((_GEN_AI, "gen_ai"), (_OPENINFERENCE, "openinference"), (_TRACELOOP, "traceloop"))
+
+_EVALUATION = "gen_ai.evaluation.result"
+_ENTRY = re.compile(
+    r"^(?:trace\.)?(evaluations|annotations)\.(\d+)\.(?:evaluation|annotation)\.(name|score|label)$"
+)
+_HEX = re.compile(r"[0-9a-fA-F]+")
+_SCOPES_SHOWN = 10
+
+
+# ---------- the command line ----------
+
+
+def add_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--episode-from",
+        required=True,
+        metavar="WHERE",
+        help="what one conversation is: trace (the spans of one trace), or attr:KEY (the traces "
+        "whose spans share a value of KEY, such as gen_ai.conversation.id or session.id) "
+        "(no default)",
+    )
+    parser.add_argument(
+        "--case-from",
+        required=True,
+        metavar="WHERE",
+        help="what identifies a case across the two versions: attr:KEY (an attribute on the "
+        "conversation's root span), input (a key of its input, never its text) or none "
+        "(no default)",
+    )
+    parser.add_argument(
+        "--outcome-from",
+        required=True,
+        metavar="WHERE",
+        help="what says a conversation failed: status (its root span ended in error), attr:KEY "
+        "(an attribute, with --failed, or --cut), evaluation:NAME (an evaluation result of that "
+        "name, with --cut, or --failed) or verdicts (the --verdicts file alone) (no default)",
+    )
+    parser.add_argument(
+        "--failed",
+        action="append",
+        metavar="VALUE",
+        help="a value of the attribute, or an evaluation's label, that means failed, repeatable "
+        "(no default)",
+    )
+    parser.add_argument(
+        "--cut",
+        metavar="X",
+        help="the cut a score is read at, with --below or --above (no default)",
+    )
+    parser.add_argument("--below", action="store_true", help="a score below the cut missed it")
+    parser.add_argument("--above", action="store_true", help="a score above the cut missed it")
+    parser.add_argument(
+        "--never-ended",
+        choices=("no-outcome", "failed"),
+        default="no-outcome",
+        help="what a conversation whose root span never ended counts as: no-outcome (it is "
+        "counted and left out of every comparison) or failed (default: no-outcome)",
+    )
+    parser.add_argument(
+        "--select",
+        action="append",
+        metavar="attr:KEY=VALUE",
+        help="keep only the conversations whose root span holds this, repeatable (default: "
+        "every conversation)",
+    )
+
+
+def _keyed(value: Any, prefix: str) -> bool:
+    """Whether ``value`` is ``PREFIX:KEY`` with a key."""
+    return (
+        isinstance(value, str) and value.startswith(prefix + ":") and len(value) > len(prefix) + 1
+    )
+
+
+def _key(value: str) -> str:
+    return value.split(":", 1)[1]
+
+
+def _finite(text: Any) -> float | None:
+    """The word as a finite number, or None."""
+    try:
+        value = float(text)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def reads_a_score(outcome_from: Any, failed: bool) -> bool:
+    """Whether the outcome is read at a cut: an attribute or an evaluation with no failing
+    value named."""
+    return (_keyed(outcome_from, "attr") or _keyed(outcome_from, "evaluation")) and not failed
+
+
+def stand_ins(signals: Mapping[str, Any], said: Mapping[str, Any]) -> dict[str, Any]:
+    """The flags ``[signals]`` stands in for, by dest: ``case_field`` for ``--case-from`` (a
+    bare key is ``attr:KEY``), ``outcome_field`` for ``--outcome-from`` (a bare key is
+    ``attr:KEY``), ``score_field`` an evaluation's name (a bare name is ``evaluation:NAME``),
+    which an ``outcome_field`` beside it wins over, and ``cut`` for ``--cut`` only where a score
+    is read. Nothing stands in for ``--episode-from``. ``said`` holds what the call itself gave,
+    by dest."""
+    found: dict[str, Any] = {}
+    case = signals.get("case_field")
+    if case is not None:
+        plain = case in ("input", "none") or _keyed(case, "attr")
+        found["case_from"] = case if plain else f"attr:{case}"
+    outcome, score = signals.get("outcome_field"), signals.get("score_field")
+    if outcome is not None:
+        plain = outcome in ("status", "verdicts") or any(
+            _keyed(outcome, prefix) for prefix in ("attr", "evaluation")
+        )
+        found["outcome_from"] = outcome if plain else f"attr:{outcome}"
+    elif score is not None:
+        found["outcome_from"] = score if _keyed(score, "evaluation") else f"evaluation:{score}"
+    read = said.get("outcome_from") or found.get("outcome_from")
+    if signals.get("cut") is not None and reads_a_score(read, bool(said.get("failed"))):
+        found["cut"] = signals["cut"]
+    return found
+
+
+def usage(ns: argparse.Namespace) -> str | None:
+    """Why a command line the parser takes is still wrong, or None; nothing here opens a
+    file."""
+    episode = ns.episode_from
+    if episode != "trace" and not _keyed(episode, "attr"):
+        return "--episode-from takes trace or attr:KEY"
+    case = ns.case_from
+    if case not in ("input", "none") and not _keyed(case, "attr"):
+        return "--case-from takes attr:KEY, input or none"
+    out, cut, failed = ns.outcome_from, ns.cut, list(ns.failed or ())
+    sides = [side for side in ("below", "above") if getattr(ns, side, False)]
+    if out in ("status", "verdicts"):
+        if cut is not None or sides or failed:
+            return f"--outcome-from {out} reads no score and no value: leave out --cut and --failed"
+        if out == "verdicts" and getattr(ns, "verdicts", None) is None:
+            return (
+                "--outcome-from verdicts needs --verdicts FILE, which says each conversation's "
+                "outcome"
+            )
+    elif _keyed(out, "attr"):
+        if (cut is None) == (not failed):
+            return "--outcome-from attr:KEY needs --failed VALUE, or --cut X with its side"
+    elif _keyed(out, "evaluation"):
+        if (cut is None) == (not failed):
+            return (
+                "--outcome-from evaluation:NAME reads a score or a label: give --cut X with "
+                "--below or --above, or --failed LABEL"
+            )
+    else:
+        return "--outcome-from takes status, attr:KEY, evaluation:NAME or verdicts"
+    if cut is None and sides:
+        return "--below and --above go with --cut"
+    if cut is not None:
+        if len(sides) != 1:
+            return "--cut needs one of --below and --above"
+        if _finite(cut) is None:
+            return f"--cut takes a number, not {cut}"
+    for chosen in ns.select or ():
+        left, equals, _ = str(chosen).partition("=")
+        if not equals or not _keyed(left, "attr"):
+            return "--select takes attr:KEY=VALUE"
+    if getattr(ns, "never_ended", "no-outcome") == "failed" and out == "verdicts":
+        return (
+            "--never-ended failed records an outcome the verdicts file would then have to agree "
+            "with; with --outcome-from verdicts, conversations that never ended are left out"
+        )
+    return None
+
+
+@dataclass(frozen=True)
+class _How:
+    """How the files are read: what the flags said."""
+
+    episode_from: str
+    case_from: str
+    outcome_from: str
+    cut: Cut | None
+    failed: tuple[str, ...]
+    never_ended: str
+    selects: tuple[tuple[str, str], ...]
+    cost_field: str | None
+
+    @property
+    def episode_key(self) -> str | None:
+        return _key(self.episode_from) if self.episode_from != "trace" else None
+
+    @property
+    def case_key(self) -> str | None:
+        return _key(self.case_from) if _keyed(self.case_from, "attr") else None
+
+    @property
+    def outcome_key(self) -> str | None:
+        return _key(self.outcome_from) if _keyed(self.outcome_from, "attr") else None
+
+    @property
+    def evaluation(self) -> str | None:
+        return _key(self.outcome_from) if _keyed(self.outcome_from, "evaluation") else None
+
+    @property
+    def declared(self) -> tuple[str, ...]:
+        """The keys the command line names, which are kept on a stored span that holds them."""
+        named = [self.episode_key, self.case_key, self.outcome_key, *(k for k, _ in self.selects)]
+        return tuple(dict.fromkeys(key for key in named if key is not None))
+
+
+def _how(ns: argparse.Namespace) -> _How:
+    cut = None
+    if ns.cut is not None:
+        cut = Cut(float(ns.cut), "below" if ns.below else "above")
+    selects = []
+    for chosen in ns.select or ():
+        left, _, value = str(chosen).partition("=")
+        selects.append((_key(left), value))
+    signals = getattr(ns, "signals", None) or {}
+    cost_field = signals.get("cost_field")
+    return _How(
+        episode_from=str(ns.episode_from),
+        case_from=str(ns.case_from),
+        outcome_from=str(ns.outcome_from),
+        cut=cut,
+        failed=tuple(str(v) for v in ns.failed or ()),
+        never_ended=str(getattr(ns, "never_ended", None) or "no-outcome"),
+        selects=tuple(selects),
+        cost_field=str(cost_field) if cost_field else None,
+    )
+
+
+def _flags(ns: argparse.Namespace) -> list[str]:
+    """The flags that read the files as this call reads them, for a command to run next."""
+    words = [
+        option("--episode-from", str(ns.episode_from)),
+        option("--case-from", str(ns.case_from)),
+        option("--outcome-from", str(ns.outcome_from)),
+    ]
+    if ns.cut is not None:
+        words += [option("--cut", str(ns.cut)), "--below" if ns.below else "--above"]
+    words += [option("--failed", str(value)) for value in ns.failed or ()]
+    if getattr(ns, "never_ended", "no-outcome") != "no-outcome":
+        words.append(option("--never-ended", str(ns.never_ended)))
+    words += [option("--select", str(chosen)) for chosen in ns.select or ()]
+    return words
+
+
+def holds_content(key: str) -> bool:
+    """Whether an attribute key is one a convention or a tool carries content in."""
+    return key in _CONTENT or key.startswith(_CONTENT_PREFIXES)
+
+
+# ---------- OTLP's values ----------
+
+
+def _get(raw: Mapping[str, Any], *names: str) -> Any:
+    """The first of the names the mapping holds a value under: OTLP's JSON keys are read in
+    lowerCamelCase and in snake_case."""
+    for name in names:
+        value = raw.get(name)
+        if value is not None:
+            return value
+    return None
+
+
+def _any_value(held: Any) -> Any:
+    """An OTLP ``AnyValue`` as a plain value; a member written as null is not the value."""
+    if not isinstance(held, Mapping):
+        return None
+    value = _get(held, "stringValue", "string_value")
+    if value is not None:
+        return value if isinstance(value, str) else str(value)
+    value = _get(held, "intValue", "int_value")
+    if value is not None:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+    value = _get(held, "doubleValue", "double_value")
+    if value is not None:
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+    value = _get(held, "boolValue", "bool_value")
+    if value is not None:
+        return bool(value)
+    value = _get(held, "arrayValue", "array_value")
+    if isinstance(value, Mapping):
+        return [_any_value(item) for item in value.get("values") or ()]
+    value = _get(held, "kvlistValue", "kvlist_value")
+    if isinstance(value, Mapping):
+        return _attributes(value.get("values"))
+    return None
+
+
+def _attributes(items: Any) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if not isinstance(items, (list, tuple)):
+        return out
+    for item in items:
+        if isinstance(item, Mapping) and isinstance(item.get("key"), str):
+            out[item["key"]] = _any_value(item.get("value"))
+    return out
+
+
+def _hex_id(value: Any, width: int) -> str | None:
+    """An id as its own lower-case hex: hex in either case as written, or base64 (what
+    protobuf's JSON writes). None for no id, and for all zeros, which is OTLP's "unset"."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if len(text) == width and _HEX.fullmatch(text):
+        out = text.lower()
+    else:
+        padded = text.replace("-", "+").replace("_", "/")
+        padded += "=" * (-len(padded) % 4)
+        try:
+            out = base64.b64decode(padded, validate=True).hex()
+        except ValueError:
+            return None
+    return out if out.strip("0") else None
+
+
+def _nanos(value: Any) -> int | None:
+    """A time in nanoseconds since the epoch, written as a number or as its digits."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value) if value.is_integer() else None
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def _status(raw: Mapping[str, Any]) -> int:
+    """The span's status code: 0 unset, 1 ok, 2 error, written as a number or as its name."""
+    held = raw.get("status")
+    code = held.get("code") if isinstance(held, Mapping) else None
+    if isinstance(code, str):
+        if code.strip().isdigit():
+            code = int(code.strip())
+        else:
+            return 2 if "ERROR" in code.upper() else 1 if "OK" in code.upper() else 0
+    if isinstance(code, bool) or not isinstance(code, int):
+        return 0
+    return code if code in (1, 2) else 0
+
+
+def _spelt(value: Any) -> str:
+    """A value as ``--select``, ``--failed`` and a case write it."""
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def _is_number(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return math.isfinite(value)
+
+
+def _float(value: Any) -> float | None:
+    """A finite number as a float, or None."""
+    return float(value) if _is_number(value) else None
+
+
+def _decoded(value: Any) -> Any:
+    """A value that may be JSON text, as the value it encodes; None when it is text that is
+    not JSON."""
+    if isinstance(value, str):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return None
+    return value
+
+
+# ---------- names ----------
+
+
+def stored_name(text: str) -> str:
+    """A span, tool, agent or model name as it is stored: as written when it is printable, at
+    most 80 characters and at most two words; else ``sha256:`` and 16 hex of it, since an
+    instrumentation can put a person's words in a name."""
+    if text.isprintable() and len(text) <= 80 and text.count(" ") <= 1 and text == text.strip():
+        return text
+    return digest_id(text)
+
+
+def _typed(text: str) -> str:
+    """An error's type or a code location: as written, or its digest when it is longer than a
+    type is or not printable."""
+    return text if text.isprintable() and len(text) <= _TYPE_MAX else digest_id(text)
+
+
+def _own(text: str) -> str:
+    """A value of a key the command line names: as written up to 80 printable characters."""
+    return text if text.isprintable() and len(text) <= 80 else digest_id(text)
+
+
+def _origin(url: str) -> str | None:
+    """A URL cut to its scheme, host and port: no user, password, path, query or fragment."""
+    try:
+        parts = urlsplit(url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return None
+    if not parts.scheme or not host:
+        return None
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
+
+
+# ---------- what is measured of a text, and then left out ----------
+
+
+def _measured(text: str) -> tuple[int, str]:
+    """A text's characters and its input key (``input:`` and 12 hex): all that is kept of it."""
+    from poisson_trace.ingest.verdicts import input_case
+
+    return len(text), input_case(text)
+
+
+def _parts(value: Any, roles: tuple[str, ...] | None) -> list[str] | None:
+    """The text parts of the messages a GenAI message key holds (JSON text, or a structured
+    value) whose role is one of ``roles`` (any when None); None when it holds no messages."""
+    messages = _decoded(value)
+    if isinstance(messages, Mapping):
+        messages = [messages]
+    if not isinstance(messages, list):
+        return None
+    out: list[str] = []
+    for message in messages:
+        if not isinstance(message, Mapping):
+            continue
+        if roles is not None and message.get("role") not in roles:
+            continue
+        parts = message.get("parts")
+        if isinstance(parts, list):
+            out += [
+                str(part["content"])
+                for part in parts
+                if isinstance(part, Mapping)
+                and part.get("type", "text") == "text"
+                and isinstance(part.get("content"), str)
+            ]
+        elif isinstance(message.get("content"), str):
+            out.append(message["content"])
+    return out
+
+
+def _indexed(
+    attrs: Mapping[str, Any], prefix: str, role_key: str, content_key: str, role: str | None
+) -> list[str] | None:
+    """The contents of the messages flattened under ``prefix`` (``PREFIX.N.KEY``), in order,
+    whose role is ``role`` (any when None); None when no key is under the prefix."""
+    found: dict[int, dict[str, Any]] = {}
+    for key, value in attrs.items():
+        if not key.startswith(prefix):
+            continue
+        number, dot, rest = key[len(prefix) :].partition(".")
+        if dot and rest and number.isdigit():
+            found.setdefault(int(number), {})[rest] = value
+    if not found:
+        return None
+    out: list[str] = []
+    for _, entry in sorted(found.items()):
+        if role is not None and entry.get(role_key) != role:
+            continue
+        if isinstance(entry.get(content_key), str):
+            out.append(str(entry[content_key]))
+        elif content_key == "message.content":
+            # OpenInference writes a message of several parts under message.contents.N
+            parts = [
+                (int(at), value)
+                for key, value in entry.items()
+                if key.startswith("message.contents.")
+                and key.endswith(".message_content.text")
+                and (at := key[len("message.contents.") : -len(".message_content.text")]).isdigit()
+            ]
+            out += [str(value) for _, value in sorted(parts) if isinstance(value, str)]
+    return out
+
+
+def _event_texts(
+    events: Sequence[tuple[str, Mapping[str, Any]]], name: str, key: str
+) -> list[str] | None:
+    """The texts the span events named ``name`` hold under ``key``: the value as written, or
+    the text parts of the JSON list it is. None when no such event holds the key."""
+    found = [
+        attrs.get(key) for said, attrs in events if said == name and attrs.get(key) is not None
+    ]
+    if not found:
+        return None
+    out: list[str] = []
+    for value in found:
+        parsed = _decoded(value)
+        if isinstance(parsed, list):
+            out += [
+                str(part["text"])
+                for part in parsed
+                if isinstance(part, Mapping) and isinstance(part.get("text"), str)
+            ]
+        elif isinstance(value, str):
+            out.append(value)
+    return out
+
+
+def _detail_texts(
+    events: Sequence[tuple[str, Mapping[str, Any]]], key: str, roles: tuple[str, ...] | None
+) -> list[str] | None:
+    """The message texts of an operation-details span event, which carries the GenAI message
+    keys where an instrumentation writes them on an event and not on the span."""
+    for said, attrs in events:
+        if said == "gen_ai.client.inference.operation.details" and key in attrs:
+            found = _parts(attrs[key], roles)
+            if found is not None:
+                return found
+    return None
+
+
+def _joined(found: list[str] | None) -> tuple[int, str] | None:
+    return None if found is None else _measured("\n".join(found))
+
+
+def _text_of(value: Any) -> tuple[int, str] | None:
+    return _measured(value) if isinstance(value, str) else None
+
+
+def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
+    """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
+    the JSON of any other value."""
+    if key not in attrs:
+        return None
+    decoded = _decoded(attrs[key])
+    return _measured(decoded if isinstance(decoded, str) else json.dumps(decoded))
+
+
+_Measure = tuple[int, str] | None
+
+
+def _measure_input(
+    attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
+) -> tuple[_Measure, _Measure, _Measure]:
+    """A span's input text, measured three ways and dropped: its ``input.value``; what it
+    holds as a conversation's root; and what it holds as a model call (the user's messages
+    alone, so that a changed system prompt does not change the case)."""
+    user = ("user",)
+    messages = (
+        _parts(attrs["gen_ai.input.messages"], user) if "gen_ai.input.messages" in attrs else None
+    )
+    as_root = _joined(messages)
+    if as_root is None:
+        as_root = _text_of(attrs.get("traceloop.entity.input"))
+    if as_root is None:
+        as_root = _mlflow_text(attrs, "mlflow.spanInputs")
+    if as_root is None:
+        older = _indexed(attrs, "gen_ai.prompt.", "role", "content", "user") or _event_texts(
+            events, "gen_ai.user.message", "content"
+        )
+        as_root = _joined(older)
+    if as_root is None:
+        as_root = _joined(_detail_texts(events, "gen_ai.input.messages", user))
+    found = messages
+    if found is None:
+        found = _indexed(attrs, "gen_ai.prompt.", "role", "content", "user")
+    if found is None:
+        found = _event_texts(events, "gen_ai.user.message", "content")
+    if found is None:
+        found = _indexed(attrs, "llm.input_messages.", "message.role", "message.content", "user")
+    if found is None:
+        found = _detail_texts(events, "gen_ai.input.messages", user)
+    return _text_of(attrs.get("input.value")), as_root, _joined(found)
+
+
+def _measure_output(
+    attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
+) -> tuple[_Measure, _Measure, _Measure]:
+    """A span's output text, measured as ``_measure_input`` measures its input."""
+    messages = (
+        _parts(attrs["gen_ai.output.messages"], None) if "gen_ai.output.messages" in attrs else None
+    )
+    as_root = _joined(messages)
+    if as_root is None:
+        as_root = _text_of(attrs.get("traceloop.entity.output"))
+    if as_root is None:
+        as_root = _mlflow_text(attrs, "mlflow.spanOutputs")
+    if as_root is None:
+        older = _indexed(attrs, "gen_ai.completion.", "role", "content", None) or _event_texts(
+            events, "gen_ai.choice", "message"
+        )
+        as_root = _joined(older)
+    if as_root is None:
+        as_root = _joined(_detail_texts(events, "gen_ai.output.messages", None))
+    found = messages
+    if found is None:
+        found = _indexed(attrs, "gen_ai.completion.", "role", "content", None)
+    if found is None:
+        found = _event_texts(events, "gen_ai.choice", "message")
+    if found is None:
+        found = _indexed(attrs, "llm.output_messages.", "message.role", "message.content", None)
+    if found is None:
+        found = _detail_texts(events, "gen_ai.output.messages", None)
+    return _text_of(attrs.get("output.value")), as_root, _joined(found)
+
+
+# ---------- one span ----------
+
+
+@dataclass(slots=True)
+class _Span:
+    """One span as it is held: its identity and times, the attributes kept, and what was read
+    of it before the rest was dropped. No content."""
+
+    trace: str
+    id: str
+    parent: str | None
+    name: str
+    start: int
+    end: int | None
+    status: int
+    flags: int | None
+    kept: dict[str, Any]
+    #: the keys the command line names and the service's version, read on the span, then its
+    #: scope, then its resource
+    named: dict[str, Any]
+    #: (input, output, cached, reasoning, total) tokens, each None where not recorded
+    tokens: tuple[int | None, ...] | None
+    cost: float | None
+    first_chunk: float | None
+    error_type: str | None
+    finish: str | None
+    tool: str
+    attempt: int | None
+    #: the kind of step this is where Prove's kinds do not say: gate, grader or parser
+    step_kind: str | None
+    #: (the span's input.value, its input as a root, its input as a model call), then the same
+    #: three for its output: each a text's characters and its key, or None
+    measured: tuple[_Measure, ...]
+    #: each evaluation result on the span: its name, score, label, time and the trace it judges
+    evaluations: tuple[tuple[str, float | None, str | None, int, str], ...]
+    conventions: int
+    #: the kind words of the conventions the span carries, for the count of those that disagree
+    kind_words: tuple[tuple[str, str], ...]
+    no_end: bool
+    backwards: bool
+    not_read: int
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.trace, self.id
+
+    @property
+    def remote_parent(self) -> bool | None:
+        """Whether the span's flags say its parent is in another process; None when they say
+        nothing either way."""
+        if self.flags is None or not self.flags & 0x100:
+            return None
+        return bool(self.flags & 0x200)
+
+    def shed(self) -> None:
+        """Let go of what was read of the span for its row, once the row is made: what is
+        stored of it stays. A run's spans are all held until the run is written."""
+        self.named = {}
+        self.measured = ()
+        self.evaluations = ()
+        self.kind_words = ()
+        self.tokens = None
+
+    def stored(self) -> dict[str, Any]:
+        """The span as the writer hands it to Prove: an OTLP-shaped mapping of what is kept."""
+        out: dict[str, Any] = {
+            "traceId": self.trace,
+            "spanId": self.id,
+            "parentSpanId": self.parent,
+            "name": self.name,
+            "startTimeUnixNano": self.start,
+        }
+        if self.end is not None:
+            out["endTimeUnixNano"] = self.end
+        out["attributes"] = [{"key": k, "value": _otlp(v)} for k, v in self.kept.items()]
+        out["status"] = {"code": self.status}
+        return out
+
+
+class _Stored(Mapping[str, Any]):
+    """A span's stored form, made when the writer reads it and not before: a run's rows are
+    all held until they are written, and holding every span's OTLP-shaped mapping beside the
+    span itself would double what a large import holds."""
+
+    __slots__ = ("_span",)
+
+    def __init__(self, span: _Span) -> None:
+        self._span = span
+
+    def __getitem__(self, key: str) -> Any:
+        span = self._span
+        if key == "attributes":
+            return [{"key": k, "value": _otlp(v)} for k, v in span.kept.items()]
+        if key == "endTimeUnixNano" and span.end is None:
+            raise KeyError(key)
+        return span.stored()[key]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._span.stored())
+
+    def __len__(self) -> int:
+        return 7 if self._span.end is None else 8
+
+
+def _otlp(value: Any) -> dict[str, Any]:
+    if isinstance(value, bool):
+        return {"boolValue": value}
+    if isinstance(value, int):
+        return {"intValue": value}
+    if isinstance(value, float):
+        return {"doubleValue": value}
+    if isinstance(value, list):
+        return {"arrayValue": {"values": [_otlp(item) for item in value]}}
+    return {"stringValue": str(value)}
+
+
+@dataclass
+class _Reading:
+    """What is gathered as the files are read, beside the spans: the counts, the keys left
+    out, the evaluation results of log records and what the files said of themselves."""
+
+    how: _How
+    spans: dict[tuple[str, str], _Span]
+    seen: set[tuple[str, str]]
+    counts: Counter[str]
+    left_out: set[str]
+    no_start: set[tuple[str, str]]
+    pending: set[tuple[str, str]]
+    #: evaluation results of log records: (name, score, label, time, trace)
+    results: list[tuple[str, float | None, str | None, int, str]]
+    #: a model's response id and the trace it is in, for an evaluation result that names one
+    responses: dict[str, str]
+    #: an evaluation result that names a response and no trace: the result, and the response
+    by_response: list[tuple[tuple[str, float | None, str | None, int], str]]
+    schema_urls: set[str]
+    scopes: set[str]
+    #: the keys some span of the files carries, of those the command line names
+    carried: set[str]
+
+
+def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
+    """The first of the keys the span holds a count under; a value that is not a whole number
+    from zero is not read, and is counted."""
+    found = None
+    for key in keys:
+        if key not in attrs or attrs[key] is None:
+            continue
+        value = attrs[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            missed[0] += 1
+        elif found is None:
+            found = value
+    return found
+
+
+def _amount_of(attrs: Mapping[str, Any], key: str, missed: list[int]) -> float | None:
+    if key not in attrs or attrs[key] is None:
+        return None
+    value = attrs[key]
+    if not _is_number(value) or value < 0:
+        missed[0] += 1
+        return None
+    return float(value)
+
+
+def _tokens(attrs: Mapping[str, Any], missed: list[int]) -> tuple[int | None, ...] | None:
+    usage = (
+        _decoded(attrs.get("mlflow.chat.tokenUsage")) if "mlflow.chat.tokenUsage" in attrs else {}
+    )
+    if not isinstance(usage, Mapping):
+        usage = {}
+    out: list[int | None] = []
+    for keys, own in zip(
+        (_INPUT_TOKENS, _OUTPUT_TOKENS, _CACHED_TOKENS, _REASONING_TOKENS, _TOTAL_TOKENS),
+        _MLFLOW_TOKENS,
+        strict=True,
+    ):
+        found = _count_of(attrs, keys, missed)
+        if found is None and own is not None:
+            found = _count_of(usage, (own,), missed)
+        out.append(found)
+    return tuple(out) if any(n is not None for n in out) else None
+
+
+def _cost(attrs: Mapping[str, Any], cost_field: str | None, missed: list[int]) -> float | None:
+    """The span's cost in US dollars, from the first cost key it holds. Nothing is priced."""
+    keys = ((cost_field,) if cost_field else ()) + _COSTS
+    for key in keys:
+        found = _amount_of(attrs, key, missed)
+        if found is not None:
+            return found
+    currency = attrs.get("gen_ai.usage.cost.currency")
+    if isinstance(currency, str) and currency.upper() == "USD":
+        found = _amount_of(attrs, "gen_ai.usage.cost.amount", missed)
+        if found is not None:
+            return found
+    for key in _COSTS_AFTER:
+        found = _amount_of(attrs, key, missed)
+        if found is not None:
+            return found
+    if "mlflow.llm.cost" in attrs:
+        held = _decoded(attrs["mlflow.llm.cost"])
+        if isinstance(held, Mapping):
+            return _amount_of(held, "total_cost", missed)
+    return None
+
+
+def _finish(
+    attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
+) -> str | None:
+    """Why a model call stopped, as the first reason it gives: the GenAI key (a list, or the
+    JSON text of one), OpenInference's, else the reason on a ``gen_ai.choice`` span event."""
+    held = attrs.get("gen_ai.response.finish_reasons")
+    reasons = _decoded(held) if isinstance(held, str) else held
+    if isinstance(held, str) and reasons is None:
+        reasons = held
+    if isinstance(reasons, list) and reasons and isinstance(reasons[0], str):
+        return reasons[0]
+    if isinstance(reasons, str) and reasons:
+        return reasons
+    other = attrs.get("llm.finish_reason")
+    if isinstance(other, str) and other:
+        return other
+    for name, event in events:
+        reason = event.get("finish_reason")
+        if name == "gen_ai.choice" and isinstance(reason, str):
+            return "content_filter" if reason == "content_filtered" else reason
+    return None
+
+
+def _error_type(
+    attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
+) -> str | None:
+    """The error's type: ``error.type``, else the last ``exception`` event's type. Never a
+    message, never a stack trace."""
+    held = attrs.get("error.type")
+    if held is not None and not isinstance(held, (list, Mapping)):
+        return _typed(_spelt(held))
+    found = [event.get("exception.type") for name, event in events if name == "exception"]
+    if found and found[-1] is not None and not isinstance(found[-1], (list, Mapping)):
+        return _typed(_spelt(found[-1]))
+    held = attrs.get("exception.type")
+    return _typed(held) if isinstance(held, str) else None
+
+
+def _words(value: Any) -> list[str] | None:
+    """Finish reasons as the words kept: a list of them, or the JSON text of one."""
+    held = _decoded(value) if isinstance(value, str) else value
+    if isinstance(value, str) and held is None:
+        held = [value]
+    if isinstance(held, str):
+        held = [held]
+    if not isinstance(held, list):
+        return None
+    return [stored_name(item) for item in held if isinstance(item, str)]
+
+
+def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str]) -> dict[str, Any]:
+    """The attributes kept of a span, each cut to what it may hold; the keys of the rest are
+    counted and nothing of their values is."""
+    kept: dict[str, Any] = {}
+    for key, value in attrs.items():
+        found: Any = None
+        if key in _WORDS:
+            if isinstance(value, str):
+                found = stored_name(value)
+            elif _is_number(value):
+                found = value
+        elif key in _NUMBERS or key.startswith(_NUMBER_PREFIXES):
+            found = value if _is_number(value) else None
+        elif key in _TYPES:
+            found = _typed(value) if isinstance(value, str) else None
+        elif key == "gen_ai.request.stream":
+            found = value if isinstance(value, bool) else None
+        elif key == "gen_ai.response.finish_reasons":
+            found = _words(value)
+        elif key == "url.full":
+            found = _origin(value) if isinstance(value, str) else None
+        elif key == "db.system.name":
+            if "db.system" not in attrs and isinstance(value, str):
+                kept["db.system"] = stored_name(value)
+            continue
+        elif key in declared:
+            if isinstance(value, str):
+                found = _own(value)
+            elif isinstance(value, bool) or _is_number(value):
+                found = value
+        if found is None:
+            left_out.add(key)
+        else:
+            kept[key] = found
+    return kept
+
+
+def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
+    """The kept attributes with what Prove needs to read the span as its conventions mean it,
+    and MLflow's own type where the span carries one."""
+    own_type = None
+    if "gen_ai.operation.name" not in kept:
+        request = kept.get("llm.request.type")
+        if isinstance(request, str) and request.lower() in _REQUEST_TYPE:
+            kept["gen_ai.operation.name"] = _REQUEST_TYPE[request.lower()]
+    if "mlflow.spanType" in attrs:
+        decoded = _decoded(attrs["mlflow.spanType"])
+        own = decoded if isinstance(decoded, str) else attrs["mlflow.spanType"]
+        if isinstance(own, str) and own:
+            own_type = own.upper()
+            kept["source.type"] = stored_name(own)
+            if "gen_ai.operation.name" not in kept and own_type in _MLFLOW_OPERATION:
+                kept["gen_ai.operation.name"] = _MLFLOW_OPERATION[own_type]
+    # OpenInference's counts, under the key Prove reads into the stored span's tokens, on a
+    # span that carries neither of OpenTelemetry's own spellings
+    for theirs, ours, older in (
+        ("llm.token_count.prompt", "gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens"),
+        (
+            "llm.token_count.completion",
+            "gen_ai.usage.output_tokens",
+            "gen_ai.usage.completion_tokens",
+        ),
+    ):
+        value = kept.get(theirs)
+        if ours in kept or older in kept:
+            continue
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            kept[ours] = value
+    return kept, own_type
+
+
+def _events(raw: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    out = []
+    for event in raw.get("events") or ():
+        if isinstance(event, Mapping):
+            out.append((str(event.get("name") or ""), _attributes(event.get("attributes"))))
+    return out
+
+
+def _result(
+    attrs: Mapping[str, Any], name_key: str, score_key: str, label_key: str
+) -> tuple[str, float | None, str | None] | None:
+    """An evaluation result's name, score and label, and nothing else of it."""
+    name = attrs.get(name_key)
+    if not isinstance(name, str) or not name:
+        return None
+    score = attrs.get(score_key)
+    label = attrs.get(label_key)
+    return (
+        name,
+        _float(score),
+        label if isinstance(label, str) else None if label is None else _spelt(label),
+    )
+
+
+def _evaluations(
+    trace: str,
+    attrs: Mapping[str, Any],
+    raw: Mapping[str, Any],
+    at: int,
+) -> tuple[tuple[str, float | None, str | None, int, str], ...]:
+    """The evaluation results a span carries: OpenInference's entries among its attributes
+    (on an ``EVALUATOR`` span, of the trace its link names), and a GenAI evaluation result
+    written as a span event."""
+    out: list[tuple[str, float | None, str | None, int, str]] = []
+    entries: dict[tuple[str, int], dict[str, Any]] = {}
+    for key, value in attrs.items():
+        found = (
+            _ENTRY.match(key)
+            if key.startswith(("evaluations.", "annotations.", "trace."))
+            else None
+        )
+        if found is not None:
+            entries.setdefault((found.group(1), int(found.group(2))), {})[found.group(3)] = value
+    if entries:
+        judged = trace
+        kind = attrs.get("openinference.span.kind")
+        if isinstance(kind, str) and kind.upper() == "EVALUATOR":
+            for link in raw.get("links") or ():
+                target = (
+                    _hex_id(_get(link, "traceId", "trace_id"), 32)
+                    if isinstance(link, Mapping)
+                    else None
+                )
+                if target is not None:
+                    judged = target
+                    break
+        for _, entry in sorted(entries.items()):
+            result = _result(entry, "name", "score", "label")
+            if result is not None:
+                out.append((*result, at, judged))
+    for event in raw.get("events") or ():
+        if not isinstance(event, Mapping) or event.get("name") != _EVALUATION:
+            continue
+        result = _result(
+            _attributes(event.get("attributes")),
+            "gen_ai.evaluation.name",
+            "gen_ai.evaluation.score.value",
+            "gen_ai.evaluation.score.label",
+        )
+        if result is not None:
+            when = _nanos(_get(event, "timeUnixNano", "time_unix_nano"))
+            out.append((*result, at if when is None else when, trace))
+    return tuple(out)
+
+
+def _lookup(key: str, *held: Mapping[str, Any]) -> Any:
+    """``attr:KEY``'s value: the span's own, then its scope's, then its resource's."""
+    for attrs in held:
+        value = attrs.get(key)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def _read_span(
+    raw: Mapping[str, Any],
+    resource: Mapping[str, Any],
+    scope: Mapping[str, Any],
+    reading: _Reading,
+) -> None:
+    """Read one span into what is held of it. Everything the span carries that is not kept or
+    measured here goes no further than this function."""
+    how = reading.how
+    trace = _hex_id(_get(raw, "traceId", "trace_id"), 32) or ""
+    span_id = _hex_id(_get(raw, "spanId", "span_id"), 16)
+    if span_id is None:
+        return
+    key = (trace, span_id)
+    reading.seen.add(key)
+    attrs = _attributes(raw.get("attributes"))
+    for named in how.declared:
+        if _lookup(named, attrs, scope, resource) is not None:
+            reading.carried.add(named)
+    if attrs.get("logfire.span_type") == "pending_span":
+        # a placeholder Logfire writes when a span starts: never a span of the run
+        reading.pending.add(key)
+        return
+    start = _nanos(_get(raw, "startTimeUnixNano", "start_time_unix_nano"))
+    if start is None:
+        reading.no_start.add(key)
+        return
+    end = _nanos(_get(raw, "endTimeUnixNano", "end_time_unix_nano"))
+    no_end = end is None or end == 0
+    backwards = end is not None and end != 0 and end < start
+    events = _events(raw)
+    missed = [0]
+    kept, own_type = _rewritten(_kept(attrs, how.declared, reading.left_out), attrs)
+    named_values = {
+        name: value
+        for name in (*how.declared, VERSION)
+        if (value := _lookup(name, attrs, scope, resource)) is not None
+    }
+    conventions = 0
+    for held in attrs:
+        if held.startswith("gen_ai."):
+            conventions |= _GEN_AI
+        elif held.startswith("openinference."):
+            conventions |= _OPENINFERENCE
+        elif held.startswith("traceloop.") or held == "llm.request.type":
+            conventions |= _TRACELOOP
+    kind_words = tuple(
+        (name, str(kept[name]))
+        for name in ("gen_ai.operation.name", "openinference.span.kind", "traceloop.span.kind")
+        if isinstance(kept.get(name), str)
+    )
+    tool = attrs.get("gen_ai.tool.name")
+    if not isinstance(tool, str):
+        tool = attrs.get("tool.name")
+    if not isinstance(tool, str) and str(attrs.get("traceloop.span.kind", "")).lower() == "tool":
+        tool = attrs.get("traceloop.entity.name")
+    name = str(raw.get("name") or "")
+    flags = raw.get("flags")
+    step = attrs.get("openinference.span.kind")
+    step_kind = _STEP_KIND.get(step.upper()) if isinstance(step, str) else None
+    if step_kind is None and own_type is not None:
+        step_kind = _STEP_KIND.get(own_type)
+    attempt = attrs.get("poisson_prove.attempt")
+    first_chunk = _float(attrs.get("gen_ai.response.time_to_first_chunk"))
+    response = attrs.get("gen_ai.response.id")
+    if isinstance(response, str) and response and how.evaluation is not None:
+        reading.responses.setdefault(response, trace)
+    span = _Span(
+        trace=trace,
+        id=span_id,
+        parent=_hex_id(_get(raw, "parentSpanId", "parent_span_id", "parent_id"), 16),
+        name=stored_name(name),
+        start=start,
+        end=None if no_end or backwards else end,
+        status=_status(raw),
+        flags=flags if isinstance(flags, int) and not isinstance(flags, bool) else None,
+        kept=kept,
+        named=named_values,
+        tokens=_tokens(attrs, missed),
+        cost=_cost(attrs, how.cost_field, missed),
+        first_chunk=first_chunk if first_chunk is not None and first_chunk >= 0 else None,
+        error_type=_error_type(attrs, events),
+        finish=_finish(attrs, events),
+        tool=stored_name(tool if isinstance(tool, str) else name) or "tool",
+        attempt=attempt
+        if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt >= 1
+        else None,
+        step_kind=step_kind,
+        measured=(*_measure_input(attrs, events), *_measure_output(attrs, events)),
+        evaluations=_evaluations(trace, attrs, raw, start if no_end or backwards else end or start)
+        if how.evaluation is not None
+        else (),
+        conventions=conventions,
+        kind_words=kind_words if len(kind_words) > 1 else (),
+        no_end=no_end,
+        backwards=backwards,
+        not_read=missed[0],
+    )
+    before = reading.spans.get(key)
+    if before is None:
+        reading.spans[key] = span
+        return
+    # a span read twice is one span: the copy with an end, else the one whose kept form sorts
+    # first, whatever order the files, lines and spans were read in
+    reading.counts["duplicate spans"] += 1
+    if _order(span) < _order(before):
+        reading.spans[key] = span
+
+
+def _order(span: _Span) -> tuple[bool, str]:
+    return span.end is None, json.dumps(span.stored(), sort_keys=True, separators=(",", ":"))
+
+
+# ---------- the files ----------
+
+
+def _scope_spans(resource_spans: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
+    held = _get(resource_spans, "scopeSpans", "scope_spans", "instrumentationLibrarySpans")
+    return [item for item in held or () if isinstance(item, Mapping)]
+
+
+def _read_document(doc: Mapping[str, Any], reading: _Reading) -> int:
+    """Read one OTLP document, and say how many spans it held."""
+    held = 0
+    if otel_files.phoenix(doc) and not any(key in doc for key in otel_files.SPANS):
+        for raw in doc.get("data") or ():
+            if isinstance(raw, Mapping):
+                held += 1
+                _read_span(raw, {}, {}, reading)
+    for resource_spans in _get(doc, *otel_files.SPANS) or ():
+        if not isinstance(resource_spans, Mapping):
+            continue
+        resource = resource_spans.get("resource")
+        resource_attrs = (
+            _attributes(resource.get("attributes")) if isinstance(resource, Mapping) else {}
+        )
+        url = _get(resource_spans, "schemaUrl", "schema_url")
+        if isinstance(url, str) and url:
+            reading.schema_urls.add(url)
+        for scope_spans in _scope_spans(resource_spans):
+            scope = _get(scope_spans, "scope", "instrumentationLibrary")
+            scope = scope if isinstance(scope, Mapping) else {}
+            url = _get(scope_spans, "schemaUrl", "schema_url")
+            if isinstance(url, str) and url:
+                reading.schema_urls.add(url)
+            spans = [raw for raw in scope_spans.get("spans") or () if isinstance(raw, Mapping)]
+            reading.scopes.add(
+                _typed(f"{scope.get('name') or ''} {scope.get('version') or ''}".strip())
+            )
+            scope_attrs = _attributes(scope.get("attributes"))
+            for raw in spans:
+                held += 1
+                _read_span(raw, resource_attrs, scope_attrs, reading)
+    if reading.how.evaluation is not None:
+        _read_log_results(doc, reading)
+    return held
+
+
+def _read_log_results(doc: Mapping[str, Any], reading: _Reading) -> None:
+    """The evaluation results among a document's log records: of each, its name, its score,
+    its label, its time and the trace it judges. Nothing else of any log record is read."""
+    for resource_logs in _get(doc, *otel_files.LOGS) or ():
+        if not isinstance(resource_logs, Mapping):
+            continue
+        for scope_logs in _get(resource_logs, "scopeLogs", "scope_logs") or ():
+            if not isinstance(scope_logs, Mapping):
+                continue
+            for record in _get(scope_logs, "logRecords", "log_records") or ():
+                if not isinstance(record, Mapping):
+                    continue
+                name = _get(record, "eventName", "event_name")
+                attrs: dict[str, Any] | None = None
+                if name is None:
+                    attrs = _attributes(record.get("attributes"))
+                    name = attrs.get("event.name")
+                if name != _EVALUATION:
+                    continue
+                if attrs is None:
+                    attrs = _attributes(record.get("attributes"))
+                result = _result(
+                    attrs,
+                    "gen_ai.evaluation.name",
+                    "gen_ai.evaluation.score.value",
+                    "gen_ai.evaluation.score.label",
+                )
+                if result is None:
+                    continue
+                when = _nanos(_get(record, "timeUnixNano", "time_unix_nano"))
+                if not when:
+                    when = _nanos(_get(record, "observedTimeUnixNano", "observed_time_unix_nano"))
+                trace = _hex_id(_get(record, "traceId", "trace_id"), 32)
+                response = attrs.get("gen_ai.response.id")
+                if trace is not None:
+                    reading.results.append((*result, when or 0, trace))
+                elif isinstance(response, str) and response:
+                    reading.by_response.append(((*result, when or 0), response))
+
+
+def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[str, str], ...]]:
+    reading = _Reading(
+        how=how,
+        spans={},
+        seen=set(),
+        counts=Counter(),
+        left_out=set(),
+        no_start=set(),
+        pending=set(),
+        results=[],
+        responses={},
+        by_response=[],
+        schema_urls=set(),
+        scopes=set(),
+        carried=set(),
+    )
+    other = False
+    for path in paths:
+        if otel_files.form(path) is None:
+            raise otel_files.not_read(path)
+    for path in paths:
+        for doc in otel_files.documents(path):
+            if not _read_document(doc, reading):
+                reading.counts["log and metric batches skipped"] += 1
+                other = other or any(k in doc for k in (*otel_files.LOGS, *otel_files.METRICS))
+    if not reading.seen:
+        what = "OpenTelemetry logs or metrics and no span" if other else "no span"
+        where = str(paths[0]) if len(paths) == 1 else "the files"
+        verb = "holds" if len(paths) == 1 else "hold"
+        raise Refusal(f"{where} {verb} {what}; this reader reads traces")
+    recorded = tuple({"name": path.name, "sha256": otel_files.sha256(path)} for path in paths)
+    for result, response in reading.by_response:
+        if response in reading.responses:
+            reading.results.append((*result, reading.responses[response]))
+    return reading, recorded
+
+
+# ---------- traces and conversations ----------
+
+
+@dataclass
+class _Trace:
+    """One trace's spans in start order, its root if it has one, and its top spans: those
+    whose parent is not in the files."""
+
+    id: str
+    spans: list[_Span]
+    root: _Span | None
+    tops: list[_Span]
+
+    @property
+    def start(self) -> int:
+        return self.root.start if self.root is not None else self.spans[0].start
+
+
+@dataclass
+class _Conversation:
+    traces: list[_Trace]
+
+    @property
+    def first(self) -> _Trace:
+        return self.traces[0]
+
+    @property
+    def last(self) -> _Trace:
+        return self.traces[-1]
+
+    @property
+    def ended(self) -> bool:
+        root = self.last.root
+        return root is not None and root.end is not None
+
+    @property
+    def spans(self) -> list[_Span]:
+        if len(self.traces) == 1:
+            return self.traces[0].spans
+        return sorted((s for t in self.traces for s in t.spans), key=lambda s: (s.start, s.id))
+
+    def at_root(self, key: str) -> Any:
+        """The value of ``key`` where the conversation started: on its first root, else on its
+        first trace's top spans, the earliest first."""
+        first = self.first
+        for span in [first.root] if first.root is not None else first.tops:
+            value = span.named.get(key)
+            if value is not None:
+                return value
+        return None
+
+
+def _traces(reading: _Reading) -> list[_Trace]:
+    """The traces that are a conversation, or part of one: each with its root by the rules
+    above. A trace with two spans without a parent is left out and counted."""
+    counts = reading.counts
+    grouped: dict[str, list[_Span]] = {}
+    for span in reading.spans.values():
+        grouped.setdefault(span.trace, []).append(span)
+    out: list[_Trace] = []
+    for trace_id in sorted(grouped):
+        spans = sorted(grouped[trace_id], key=lambda s: (s.start, s.id))
+        ids = {span.id for span in spans}
+        parentless = [span for span in spans if span.parent is None]
+        tops = [span for span in spans if span.parent is not None and span.parent not in ids]
+        if len(parentless) > 1:
+            counts["several roots"] += 1
+            continue
+        root: _Span | None = None
+        if parentless:
+            root = parentless[0]
+            counts["orphan spans"] += len(tops)
+        else:
+            remote = [span for span in tops if span.remote_parent]
+            if len(remote) == 1:
+                root = remote[0]
+                counts["roots with a remote parent"] += 1
+            elif (
+                not remote
+                and len(tops) == 1
+                and tops[0].remote_parent is None
+                and tops[0].end is not None
+            ):
+                root = tops[0]
+                counts["roots whose parent is not in the files"] += 1
+            if root is not None:
+                counts["orphan spans"] += len(tops) - 1
+        out.append(_Trace(trace_id, spans, root, [*parentless, *tops]))
+    return out
+
+
+def _conversations(traces: Sequence[_Trace], reading: _Reading) -> list[_Conversation]:
+    """The conversations, in the order they started and then by trace id, so that the order of
+    the files, the lines and the spans never changes which repeat is which."""
+    key = reading.how.episode_key
+    if key is None:
+        found = [_Conversation([trace]) for trace in traces]
+    else:
+        if key not in reading.carried:
+            raise Refusal(
+                f"no span of the files carries {key}, so --episode-from attr:{key} finds no "
+                "conversation"
+            )
+        by_value: dict[str, list[_Trace]] = {}
+        for trace in traces:
+            values = {_spelt(s.named[key]) for s in trace.spans if key in s.named}
+            if not values:
+                reading.counts["no episode"] += 1
+            elif len(values) > 1:
+                reading.counts["two episodes in one trace"] += 1
+            else:
+                by_value.setdefault(values.pop(), []).append(trace)
+        found = [
+            _Conversation(sorted(held, key=lambda t: (t.start, t.id))) for held in by_value.values()
+        ]
+    return sorted(found, key=lambda c: (c.first.start, c.first.id))
+
+
+def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal:
+    files = [word(str(f)) for f in ns.files]
+    nexts = [
+        " ".join(
+            [
+                "poisson-trace",
+                "import",
+                TOOL,
+                *files,
+                option("--store", str(ns.store)),
+                "--run NAME",
+                *_flags(ns),
+                option("--select", f"attr:{VERSION}={version}"),
+            ]
+        )
+        for version in versions
+    ]
+    listed = ", ".join(versions[:-1]) + " and " + versions[-1]
+    return Refusal(
+        f"the files hold conversations of {len(versions)} versions of the service "
+        f"({VERSION} {listed}); one import is one version, so pick one with --select",
+        *nexts,
+    )
+
+
+# ---------- one conversation, one row ----------
+
+
+def _score_of(how: _How, value: Any, what: str) -> float:
+    score = float(value) if _is_number(value) else None
+    if score is None and isinstance(value, str):
+        score = _finite(value)
+    if score is None:
+        raise Refusal(
+            f"--cut reads {what} as a score, and a span holds {json.dumps(value)} there, which "
+            "is not a number"
+        )
+    return score
+
+
+@dataclass
+class _Read:
+    """What a conversation's spans say once Prove has read them: each span Prove keeps with its
+    kind, the leaves, and the model calls."""
+
+    spans: list[_Span]
+    kind: dict[str, str]
+    index: dict[str, _Span]
+    leaves: list[_Span]
+    dropped: int
+
+    def ancestors(self, span: _Span) -> list[_Span]:
+        """The span's ancestors in the conversation, the nearest first."""
+        out: list[_Span] = []
+        at = span.parent
+        while at is not None and at in self.index and len(out) < len(self.index):
+            out.append(self.index[at])
+            at = self.index[at].parent
+        return out
+
+    def of_kind(self, kind: str) -> list[_Span]:
+        return [span for span in self.spans if self.kind.get(span.id) == kind]
+
+    def calls(self) -> list[_Span]:
+        """The model calls: the ``llm`` spans with no ``llm`` span under them, in start order."""
+        llms = self.of_kind("llm")
+        over = {a.id for s in llms for a in self.ancestors(s) if self.kind.get(a.id) == "llm"}
+        return [span for span in llms if span.id not in over]
+
+    def holders(self, call: _Span) -> list[_Span]:
+        """A model call, then its ``llm`` ancestors, the nearest first: where its figures are."""
+        return [call, *[a for a in self.ancestors(call) if self.kind.get(a.id) == "llm"]]
+
+
+def _read_back(spans: Sequence[_Span]) -> _Read:
+    from poisson_trace.ingest.writer import read_back
+
+    kept, dropped = read_back([span.stored() for span in spans])
+    kind = {span_id: said for span_id, _, said in kept}
+    parents = {parent for _, parent, _ in kept}
+    held = [span for span in spans if span.id in kind]
+    index = {span.id: span for span in held}
+    return _Read(held, kind, index, [span for span in held if span.id not in parents], dropped)
+
+
+def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[str, str]]:
+    """Tokens and cost, summed over the model calls, each call's own figures or its nearest
+    ``llm`` ancestor's with each ancestor counted once; else the roots' own. What nothing
+    recorded stays None."""
+    names = ("input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens")
+    signals: dict[str, Any] = dict.fromkeys(names)
+    sources: dict[str, str] = {}
+    calls = read.calls()
+    taken: set[str] = set()
+    held: list[tuple[int | None, ...]] = []
+    for call in calls:
+        holder = next(
+            (
+                s
+                for s in read.holders(call)
+                if s.tokens is not None and (s.tokens[0] is not None or s.tokens[1] is not None)
+            ),
+            None,
+        )
+        if holder is not None and holder.id not in taken and holder.tokens is not None:
+            taken.add(holder.id)
+            held.append(holder.tokens)
+    if held:
+        sources["tokens_from"] = "model calls"
+    else:
+        held = [
+            root.tokens
+            for root in roots
+            if root.tokens is not None
+            and (root.tokens[0] is not None or root.tokens[1] is not None)
+        ]
+        if held:
+            sources["tokens_from"] = "root span"
+    if held:
+        for at, name in enumerate(names[:4]):
+            counted = [tokens[at] for tokens in held if tokens[at] is not None]
+            if counted:
+                signals[name] = sum(n for n in counted if n is not None)
+        totals = []
+        for tokens in held:
+            total = tokens[4]
+            if total is None and tokens[0] is not None and tokens[1] is not None:
+                total = tokens[0] + tokens[1]
+            totals.append(total)
+        if all(total is not None for total in totals):
+            signals["total_tokens"] = sum(total for total in totals if total is not None)
+    costs: list[float] = []
+    taken = set()
+    for call in calls:
+        for holder in read.holders(call):
+            if holder.cost is not None:
+                if holder.id not in taken:
+                    taken.add(holder.id)
+                    costs.append(holder.cost)
+                break
+    signals["cost_usd"] = None
+    if costs:
+        signals["cost_usd"] = math.fsum(costs)
+        sources["cost_from"] = "model calls"
+    else:
+        own = [root.cost for root in roots if root.cost is not None]
+        if own:
+            signals["cost_usd"] = math.fsum(own)
+            sources["cost_from"] = "root span"
+    return signals, sources
+
+
+def _tool_calls(read: _Read) -> tuple[tuple[ToolCallRecord, ...], int]:
+    """The tool calls in start order, and the retries. A call that follows a failed call of the
+    same name made from the same place (its nearest ``agent`` span, else the top of its trace)
+    is the next try and one retry; a try number stamped on the span is the one written."""
+    calls: list[ToolCallRecord] = []
+    last: dict[tuple[str, str | None], tuple[bool, int]] = {}
+    retries = 0
+    for tool in read.of_kind("tool"):
+        above = read.ancestors(tool)
+        place = next((a.id for a in above if read.kind.get(a.id) == "agent"), None)
+        if place is None and above:
+            place = above[-1].id
+        at = (tool.tool, place)
+        attempt = 1
+        if at in last and last[at][0]:
+            attempt = last[at][1] + 1
+            retries += 1
+        if tool.attempt is not None:
+            attempt = tool.attempt
+        failed = tool.status == 2
+        last[at] = (failed, attempt)
+        calls.append(
+            ToolCallRecord(
+                name=tool.tool,
+                status="error" if failed else "ok",
+                duration_s=None if tool.end is None else (tool.end - tool.start) / 1e9,
+                error_type=tool.error_type if failed else None,
+                attempt=attempt,
+            )
+        )
+    return tuple(calls), retries
+
+
+def _text(conversation: _Conversation, read: _Read, output: bool) -> _Measure:
+    """The conversation's input text as measured (or its output's): its root's, where the root
+    is no model call, by ``input.value`` and then by the conventions' message keys; else its
+    first model call's (its last, for the output)."""
+    at = 3 if output else 0
+    trace = conversation.last if output else conversation.first
+    root = trace.root
+    if root is not None:
+        if read.kind.get(root.id) != "llm" and root.measured[at] is not None:
+            return root.measured[at]
+        if root.measured[at + 1] is not None:
+            return root.measured[at + 1]
+    llms = read.of_kind("llm")
+    if llms:
+        return (llms[-1] if output else llms[0]).measured[at + 2]
+    return None
+
+
+def _evaluated(
+    conversation: _Conversation, reading: _Reading
+) -> list[tuple[str, float | None, str | None, int, str]]:
+    """Every evaluation result of the conversation, in time order."""
+    traces = {trace.id for trace in conversation.traces}
+    found = [result for result in reading.results if result[4] in traces]
+    return sorted(found, key=lambda r: (r[3], r[0], r[1] is None, r[1] or 0.0, r[2] or ""))
+
+
+def _row(
+    conversation: _Conversation,
+    reading: _Reading,
+    counts: Counter[str],
+    inputs: dict[str, str],
+) -> Row | None:
+    how = reading.how
+    ended = conversation.ended
+    if not ended:
+        counts["never ended"] += 1
+        if how.outcome_from == "verdicts":
+            # a verdict on a case cannot speak for a try that never finished
+            return None
+    read = _read_back(conversation.spans)
+    measured_in = _text(conversation, read, output=False)
+    # a conversation that never ended gave no answer to measure: its output is not recorded,
+    # which is not an empty answer
+    measured_out = _text(conversation, read, output=True) if ended else None
+    if how.case_from == "none":
+        case: str | None = UNPAIRED
+    elif how.case_from == "input":
+        case = None if measured_in is None else measured_in[1]
+    else:
+        value = conversation.at_root(how.case_key or "")
+        case = None if value is None else _own(_spelt(value)) or None
+    if case is None:
+        counts["no case"] += 1
+        return None
+    if measured_in is not None:
+        inputs.setdefault(case, measured_in[1])
+
+    first, last = conversation.first.root, conversation.last.root
+    outcome: str | None = None
+    reason: str | None = None
+    score: float | None = None
+    scores: dict[str, float] = {}
+    feedback: dict[str, Any] = {}
+    lifecycle = False
+    if how.evaluation is not None:
+        results = _evaluated(conversation, reading)
+        for name, number, label, _, _ in results:
+            if number is not None:
+                scores[name] = number
+                feedback.pop(name, None)
+            elif label is not None and name not in scores:
+                feedback[name] = label
+    if not ended and how.outcome_from != "verdicts":
+        if how.never_ended == "failed":
+            outcome, lifecycle = MISSED, True
+        else:
+            reason = NEVER_ENDED
+    elif how.outcome_from == "status":
+        outcome = MISSED if last is not None and last.status == 2 else MET
+    elif how.outcome_from == "verdicts":
+        reason = NO_OUTCOME
+    elif how.evaluation is not None:
+        named = [r for r in results if r[0] == how.evaluation]
+        counts["evaluation results read"] += len(named)
+        if not named:
+            reason = NO_SCORE
+        elif how.cut is not None:
+            number = named[-1][1]
+            if number is None:
+                reason = NO_SCORE
+            else:
+                outcome, score = how.cut.outcome(number), number
+        else:
+            label = named[-1][2]
+            if label is None:
+                reason = NO_SCORE
+            else:
+                outcome = MISSED if label in how.failed else MET
+    else:
+        key = how.outcome_key or ""
+        carrying = [span for span in read.spans if key in span.named]
+        if not carrying:
+            reason = NO_OUTCOME
+        else:
+            value = carrying[-1].named[key]
+            if how.cut is None:
+                outcome = MISSED if _spelt(value) in how.failed else MET
+            else:
+                score = _score_of(how, value, how.outcome_from)
+                outcome = how.cut.outcome(score)
+    result = "pass" if outcome == MET else "fail" if outcome == MISSED else None
+
+    roots = [trace.root for trace in conversation.traces if trace.root is not None]
+    signals, sources = _usage(read, roots)
+    calls, retries = _tool_calls(read)
+    model_calls = read.calls()
+    failed_leaves = [leaf for leaf in read.leaves if leaf.status == 2]
+    leaf = failed_leaves[-1] if failed_leaves else None
+    error_type = last.error_type if last is not None else None
+    if error_type is None and leaf is not None:
+        error_type = leaf.error_type
+    if error_type is None and result == "fail" and model_calls:
+        error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
+    span_kind = None
+    if lifecycle:
+        span_kind = "lifecycle"
+    elif leaf is not None:
+        span_kind = leaf.step_kind or read.kind.get(leaf.id)
+    wall = None
+    if first is not None and last is not None and last.end is not None and last.end >= first.start:
+        wall = (last.end - first.start) / 1e9
+    ttft = None
+    if model_calls:
+        chunk = next(
+            (s.first_chunk for s in read.holders(model_calls[0]) if s.first_chunk is not None), None
+        )
+        began = min(span.start for span in read.spans)
+        if chunk is not None:
+            ttft = (model_calls[0].start - began) / 1e9 + chunk
+    counts["spans Prove dropped"] += read.dropped
+    return Row(
+        case,
+        outcome,
+        reason,
+        score,
+        tuple(_Stored(span) for span in conversation.spans),
+        dict(sources),
+        result=result,
+        error_type=error_type,
+        error_span_kind=span_kind,
+        wall_time_s=wall,
+        ttft_s=ttft,
+        input_chars=None if measured_in is None else measured_in[0],
+        output_chars=None if measured_out is None else measured_out[0],
+        steps=len(read.leaves),
+        llm_calls=len(model_calls),
+        tool_calls=calls,
+        retries=retries,
+        scores=scores,
+        feedback=feedback,
+        **signals,
+    )
+
+
+# ---------- the read ----------
+
+
+def _instant(ns_since_epoch: int) -> str:
+    seconds, rest = divmod(ns_since_epoch, 1_000_000_000)
+    at = datetime.fromtimestamp(seconds, UTC).strftime("%Y-%m-%dT%H:%M:%S")
+    return f"{at}.{rest // 1000:06d}Z"
+
+
+def _file_time(path: Path) -> str:
+    try:
+        modified = path.stat().st_mtime
+    except OSError as e:
+        raise Refusal(f"{path} could not be read: {why(e)}") from e
+    return datetime.fromtimestamp(modified, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _disagreeing(spans: Iterable[_Span]) -> int:
+    """How many spans carry two conventions whose words give different kinds: each word is
+    read by Prove alone, as the one attribute of a span, and the kinds compared."""
+    from poisson_trace.ingest.writer import read_back
+
+    known: dict[tuple[str, str], str] = {}
+    found = 0
+    for span in spans:
+        if not span.kind_words:
+            continue
+        kinds = set()
+        for said in span.kind_words:
+            if said not in known:
+                alone = {
+                    "spanId": "0000000000000001",
+                    "startTimeUnixNano": 1,
+                    "attributes": [{"key": said[0], "value": {"stringValue": said[1]}}],
+                }
+                known[said] = read_back([alone])[0][0][2]
+            if known[said] != "other":
+                kinds.add(known[said])
+        found += len(kinds) > 1
+    return found
+
+
+def read(ns: argparse.Namespace) -> Run:
+    said = usage(ns)
+    if said is not None:
+        raise Refusal(said)
+    how = _how(ns)
+    for key in how.declared:
+        if holds_content(key):
+            raise Refusal(
+                f"{key} holds content, which Trace never keeps, so it cannot name a case, a "
+                "conversation, an outcome or a selection; --case-from input keys the case on the "
+                "input without keeping it"
+            )
+    paths = [Path(str(f)) for f in ns.files]
+    reading, recorded = _read_files(paths, how)
+    counts = reading.counts
+    counts["spans"] = len(reading.seen)
+    counts["traces"] = len({trace for trace, _ in reading.seen})
+    counts["pending spans"] = len(reading.pending - set(reading.spans))
+    counts["spans with no start"] = len(reading.no_start - set(reading.spans) - reading.pending)
+    counts["spans with no end"] = sum(1 for s in reading.spans.values() if s.no_end)
+    counts["spans with an end before their start"] = sum(
+        1 for s in reading.spans.values() if s.backwards
+    )
+    counts["attribute keys left out"] = len(reading.left_out)
+    counts["values not read"] = sum(s.not_read for s in reading.spans.values())
+    conversations = _conversations(_traces(reading), reading)
+    counts["conversations"] = len(conversations)
+    outcome_key = how.outcome_key
+    if outcome_key is not None and outcome_key not in reading.carried:
+        raise Refusal(
+            f"no span of the files carries {outcome_key}, so --outcome-from attr:{outcome_key} "
+            "reads no outcome"
+        )
+    if how.evaluation is not None:
+        for span in reading.spans.values():
+            reading.results.extend(span.evaluations)
+        names = sorted({name for name, *_ in reading.results})
+        if how.evaluation not in names:
+            listed = [name for name in names if stored_name(name) == name][:_SCOPES_SHOWN]
+            they = "the evaluations they hold: " + ", ".join(listed) if listed else "they hold none"
+            raise Refusal(
+                f"no evaluation in the files is named {how.evaluation}, so --outcome-from "
+                f"evaluation:{how.evaluation} reads no outcome; {they}"
+            )
+    kept = [
+        c
+        for c in conversations
+        if all(
+            (value := c.at_root(name)) is not None and _spelt(value) == wanted
+            for name, wanted in how.selects
+        )
+    ]
+    counts["selected"] = len(kept)
+    if how.selects and not kept:
+        chosen = " and ".join(f"attr:{name}={wanted}" for name, wanted in how.selects)
+        raise Refusal(
+            f"no conversation's root holds {chosen}, so --select keeps none of the "
+            f"{len(conversations)} read"
+        )
+    versions = sorted({_own(_spelt(v)) for c in kept if (v := c.at_root(VERSION)) is not None})
+    if len(versions) > 1:
+        raise _version_refusal(ns, versions)
+    inputs: dict[str, str] = {}
+    made: list[tuple[_Conversation, Row]] = []
+    for conversation in kept:
+        row = _row(conversation, reading, counts, inputs)
+        if row is not None:
+            made.append((conversation, row))
+    if how.case_from == "input" and not made and counts["no case"]:
+        raise Refusal(
+            "--case-from input needs each conversation's input, and none holds one "
+            "(input.value, gen_ai.input.messages, traceloop.entity.input or llm.input_messages, "
+            "on its root or its first model call): the instrumentation recorded no content, so "
+            "name the case with --case-from attr:KEY"
+        )
+    rows = tuple(row for _, row in made)
+    written = [span for conversation, _ in made for span in conversation.spans]
+    counts["spans whose conventions disagree on the kind"] = _disagreeing(written)
+    if written:
+        started, started_from = _instant(min(span.start for span in written)), "earliest span"
+    else:
+        started, started_from = _file_time(paths[0]), "file time"
+    declared: dict[str, Any] = {
+        "episode_from": how.episode_from,
+        "case_from": how.case_from,
+        "outcome_from": how.outcome_from,
+    }
+    if how.cut is not None:
+        declared["cut"] = how.cut.cut
+        declared["side"] = how.cut.side
+    if how.failed:
+        declared["failed"] = list(how.failed)
+    declared["never_ended"] = how.never_ended
+    if ns.select:
+        declared["select"] = [str(chosen) for chosen in ns.select]
+    carried = 0
+    for span in written:
+        carried |= span.conventions
+    declared["conventions"] = [name for bit, name in _CONVENTIONS if carried & bit]
+    declared["schema_urls"] = sorted(reading.schema_urls)
+    scopes = sorted(reading.scopes)
+    if len(scopes) > _SCOPES_SHOWN:
+        scopes = [*scopes[:_SCOPES_SHOWN], f"and {len(scopes) - _SCOPES_SHOWN} more"]
+    declared["scopes"] = scopes
+    for span in written:
+        span.shed()
+    shown = {label: counts[label] for label in COUNTS}
+    if how.case_from == "none":
+        shown[_ONE_INPUT] = len(rows)
+    ended_roots = [c.last.root for c, _ in made if c.ended and c.last.root is not None]
+    noted = {
+        "no root status": bool(ended_roots) and all(root.status == 0 for root in ended_roots),
+        "no text": bool(rows)
+        and all(row.input_chars is None and row.output_chars is None for row in rows),
+    }
+    return Run(
+        name=ns.run,
+        tool=TOOL,
+        rows=rows,
+        started=started,
+        started_from=started_from,
+        declared=declared,
+        files=recorded,
+        counts=shown,
+        inputs=inputs,
+        noted=noted,
+    )
+
+
+# ---------- the detector ----------
+
+_SPANS_KEY = re.compile(rb'(?<!\\)"(?:resourceSpans|resource_spans)"\s*:')
+_LOGS_KEY = re.compile(rb'(?<!\\)"(?:resourceLogs|resource_logs)"\s*:')
+_PHOENIX_HEAD = re.compile(rb'^\s*\{\s*"data"\s*:\s*\[\s*\{')
+
+
+def looks_like(path: Path | str) -> str | None:
+    """One line describing ``path`` when it is a file this reader reads, else None; it never
+    raises. A text file is told by its first 64 KB, after gzip: a key of OTLP's traces or logs,
+    or the head of Phoenix's span export. A protobuf or Zstandard file is told by its name, so
+    that a folder holding one is not passed over in an install without the extra."""
+    try:
+        found = Path(path)
+        if not found.is_file():
+            return None
+        told = otel_files.form(found)
+        if told is None:
+            return None
+        if told.kind == "binary":
+            # told by its name, but for a file that is plainly text: a .proto schema is not a
+            # file of traces
+            return None if _plain_text(found, told) else PROTOBUF_SAID
+        if told.packing == "zst":
+            return JSON_LINES_SAID if told.extension == ".jsonl" else JSON_SAID
+        head = otel_files.head(found)
+        if not head:
+            return None
+        spans = _SPANS_KEY.search(head)
+        if spans is not None:
+            first = head.lstrip().split(b"\n", 1)[0]
+            return (
+                JSON_LINES_SAID
+                if _SPANS_KEY.search(first) or _LOGS_KEY.search(first)
+                else JSON_SAID
+            )
+        if _LOGS_KEY.search(head):
+            return LOGS_SAID
+        if _PHOENIX_HEAD.match(head) and b'"trace_id"' in head and b'"span_id"' in head:
+            return PHOENIX_SAID
+        return None
+    except Exception:
+        return None
+
+
+def _plain_text(path: Path, told: otel_files.Form) -> bool:
+    """Whether a file named as protobuf opens as plain text, which no OTLP protobuf does."""
+    if told.packing is not None:
+        return False
+    with open(path, "rb") as f:
+        opening = f.read(512)
+    text = bytes(range(32, 127)) + b"\t\n\r"
+    return bool(opening) and not opening.translate(None, text)
+
+
+def carries_conversation_ids(path: Path | str) -> bool:
+    """Whether a span of the file carries one of the attributes a conversation's id travels in,
+    so that one trace may not be one conversation. A file that cannot be read carries none. It
+    never raises."""
+    try:
+        for doc in otel_files.documents(Path(path)):
+            groups: list[Any] = [doc.get("data") or ()] if otel_files.phoenix(doc) else []
+            for resource_spans in _get(doc, *otel_files.SPANS) or ():
+                if isinstance(resource_spans, Mapping):
+                    groups += [s.get("spans") or () for s in _scope_spans(resource_spans)]
+            for spans in groups:
+                for raw in spans:
+                    held = raw.get("attributes") if isinstance(raw, Mapping) else None
+                    for item in held if isinstance(held, list) else ():
+                        if isinstance(item, Mapping) and item.get("key") in CONVERSATION_IDS:
+                            return True
+        return False
+    except Exception:
+        return False

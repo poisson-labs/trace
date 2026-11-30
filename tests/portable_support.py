@@ -64,6 +64,7 @@ EXEMPT: dict[str, str] = {
     "ingest/junit.py": "a reader of JUnit files",
     "ingest/langsmith.py": "a reader of LangSmith exports",
     "ingest/openai_evals.py": "a reader of OpenAI Evals logs",
+    "ingest/otel.py": "a reader of OpenTelemetry traces",
     "ingest/promptfoo.py": "a reader of promptfoo results",
     "ingest/prove.py": "a reader of Prove's run files",
     "ingest/ragas.py": "a reader of Ragas results",

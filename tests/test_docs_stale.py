@@ -12,7 +12,7 @@
   skill or the package's own text, but in what a command run on the page printed; the
   examples' store folder is ``prove-runs``.
 - TF5-33: no page says a built reader is still to come, and what is said to be coming names
-  none of the ten tools.
+  none of the eleven tools.
 - TF5-34: no page says an imported run carries no traces, or that ``where`` and ``compare``
   read Prove's runs alone. They read any run that carries traces:
   the three services' API answers and pulls do, their summary and page exports do not.

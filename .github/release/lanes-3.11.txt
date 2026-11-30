@@ -73,6 +73,7 @@ openai==3.60.0
 openai-agents==0.26.0
 openai-harmony==0.0.8
 opentelemetry-api==1.45.2
+opentelemetry-proto==1.45.2
 packaging==26.3
 pandas==3.1.1
 pathspec==1.1.1

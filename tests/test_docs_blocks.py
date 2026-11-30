@@ -23,7 +23,7 @@
   other commands run, each service's address points at a closed port of this machine.
 - TF5-17: no command a page runs names a run by its id.
 - TF5-18: every source has a first result on a page that runs: Prove's stored runs on
-  ``first-look.md`` (``init``, ``runs``, ``where``), each of the ten tools on its recipe (two
+  ``first-look.md`` (``init``, ``runs``, ``where``), each of the eleven tools on its recipe (two
   imports under two names, then ``fix-check`` on them, each with what it printed), and each of
   the three services pulled by its address, from the captures, with what the pull printed and
   a verb reading the pulled run.
@@ -68,7 +68,7 @@ def _blocks(page: Path) -> list[Block]:
 
 
 def test_tf5_10_the_pages_are_these_and_no_recipe_that_waits_is_written() -> None:
-    assert len(RECIPES) == 16 and len(INTEGRATIONS) == 10 and len(DOCS_SET) == 7
+    assert len(RECIPES) == 17 and len(INTEGRATIONS) == 11 and len(DOCS_SET) == 7
     written = {p.name for p in (DOCS / "recipes").glob("*.md")}
     assert not written & set(WAITING), written & set(WAITING)
     assert not (DOCS / "pull-request-check.md").exists(), "the pull-request check's page waits with the check"

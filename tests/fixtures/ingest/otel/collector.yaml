@@ -1,0 +1,62 @@
+# The Collector the captures send OTLP to, on loopback only. Started by collector/capture.py as
+#   otelcol-contrib --config collector.yaml
+# with OTELCOL_OUT (the folder written), OTELCOL_PORT, OTELCOL_ROTATED_PORT and
+# OTELCOL_NATIVE_PORT set. It writes the files a team that runs a Collector has on disk:
+#   traces.jsonl      the file exporter's default JSON Lines; one exporter in both the traces and
+#                     the logs pipelines, so spans and log records share the file
+#   traces.binpb      format: proto, each message after its 4-byte big-endian length
+#   traces.jsonl.zst  compression: zstd, the exporter's default framing (a batch at a time)
+#   rotated/          rotation at 1 MB, from a second receiver that one longer run sends to
+# and forwards every span to a second Collector (collector-native.yaml), which writes the same
+# spans as one Zstandard stream.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:OTELCOL_PORT}
+  otlp/rotated:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:OTELCOL_ROTATED_PORT}
+
+processors:
+  batch: {}
+
+exporters:
+  file/json:
+    path: ${env:OTELCOL_OUT}/traces.jsonl
+    format: json
+  file/proto:
+    path: ${env:OTELCOL_OUT}/traces.binpb
+    format: proto
+  file/zstd:
+    path: ${env:OTELCOL_OUT}/traces.jsonl.zst
+    format: json
+    compression: zstd
+  file/rotated:
+    path: ${env:OTELCOL_OUT}/rotated/traces.jsonl
+    format: json
+    rotation:
+      max_megabytes: 1
+  otlp_http/native:
+    endpoint: http://127.0.0.1:${env:OTELCOL_NATIVE_PORT}
+
+service:
+  telemetry:
+    metrics:
+      level: none
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/json, file/proto, file/zstd, otlp_http/native]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/json]
+    traces/rotated:
+      receivers: [otlp/rotated]
+      processors: [batch]
+      exporters: [file/rotated]

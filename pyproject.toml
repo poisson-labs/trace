@@ -44,7 +44,11 @@ dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2", "pyarrow>=17.0.0",
 # pyte reads a pseudo-terminal's screen back for the clean-look tests
 # zstandard reads an Inspect .eval log, whose members are Zstandard-compressed
 inspect = ["zstandard>=0.22"]
-dev = ["pytest>=9.2.0", "pytest-xdist>=3.8.0", "hypothesis>=6.170.15", "mypy>=2.4.1", "ruff>=0.17.4", "lifelines>=0.30.0", "pyte>=0.8.2", "zstandard>=0.22", "poisson-tasks==0.4.2"]
+# opentelemetry-proto reads an OTLP protobuf file (it brings protobuf), and zstandard a file the
+# Collector's file exporter compressed; the OpenTelemetry reader imports each only where such a
+# file is read, and reads OTLP JSON without either
+otel = ["opentelemetry-proto>=1.45", "zstandard>=0.22"]
+dev = ["pytest>=9.2.0", "pytest-xdist>=3.8.0", "hypothesis>=6.170.15", "mypy>=2.4.1", "ruff>=0.17.4", "lifelines>=0.30.0", "pyte>=0.8.2", "zstandard>=0.22", "opentelemetry-proto>=1.45", "poisson-tasks==0.4.2"]
 
 [project.scripts]
 poisson-trace = "poisson_trace.cli:main"
@@ -80,7 +84,7 @@ files = ["src"]
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["pandas", "pandas.*", "pyarrow", "pyarrow.*", "scipy", "scipy.*"]
+module = ["pandas", "pandas.*", "pyarrow", "pyarrow.*", "scipy", "scipy.*", "google.protobuf", "google.protobuf.*"]
 ignore_missing_imports = true
 
 # The lanes, named as Prove's are:

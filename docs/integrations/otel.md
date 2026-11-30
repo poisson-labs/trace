@@ -1,0 +1,571 @@
+# OpenTelemetry
+
+Your agent already writes OpenTelemetry traces, under OpenTelemetry's GenAI semantic
+conventions or under OpenInference. You ran two versions of it on the same inputs. This page
+shows how to read both sets of traces into Poisson Trace, ask whether the change made the agent
+fail less, and see at which step the failing conversations stop.
+
+Poisson Trace reads trace files you already have. It runs no agent and calls no model, and it
+keeps no prompt, message, tool argument, tool result or error text.
+
+## Install
+
+<!-- skip reason="installs from the package index, which the docs check does not reach" -->
+```
+pip install poisson-trace
+```
+
+That reads OTLP JSON and JSON Lines, plain or under gzip. A Collector's protobuf files and its
+Zstandard-compressed files need two more packages, which the `otel` extra brings: the next
+section has its line.
+
+Tested on traces written by arize-phoenix 22.1.0 with openinference-instrumentation-openai
+0.1.77, opentelemetry-instrumentation-openai-v2 2.4b0 and
+opentelemetry-instrumentation-genai-openai 1.3b0, logfire 6.1.0 with pydantic-ai-slim 2.77.0,
+traceloop-sdk 0.63.1 and 0.47.5, openlit 1.45.0, mlflow-tracing 3.18.0, crewai 1.15.47 with
+openinference-instrumentation-crewai 1.1.30, agent-framework-core 1.26.0 and strands-agents
+1.68.0, through opentelemetry-sdk 1.45.2, opentelemetry-exporter-otlp-json-file 0.66b2 and the
+OpenTelemetry Collector (otelcol-contrib) 0.166.0.
+
+Both conventions are still at Development stability, which means their attribute names can
+change: the GenAI semantic conventions (these traces name schema 1.37.0, and the conventions'
+own first release is 0.1.0) and OpenInference's (its Python package is 0.1.47). A later version
+is read by the attribute names this page gives.
+
+## Get your traces into a file
+
+Poisson Trace reads files. It does not listen on a port, and it does not ask any service for
+your traces. There are two usual ways to get a file.
+
+**From a Collector.** The OpenTelemetry Collector's `file` exporter writes every batch it
+receives as one line of OTLP JSON:
+
+```yaml
+exporters:
+  file:
+    path: ./traces/old.jsonl
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [file]
+```
+
+- `format: proto` writes OTLP protobuf instead, and `compression: zstd` compresses what is
+  written. Both are read, with the `otel` extra, which is installed with the line under this
+  list.
+- `rotation` starts a new file when one is full. Give the folder in place of the files: its
+  files are read together as one run, so a trace split across two files is whole.
+- An exporter that serves a logs pipeline too writes log records into the same file. They are
+  skipped and counted.
+
+<!-- skip reason="installs from the package index, which the docs check does not reach" -->
+```
+pip install 'poisson-trace[otel]'
+```
+
+**From the SDK.** The Python SDK writes the same JSON Lines with no Collector: install
+`opentelemetry-exporter-otlp-json-file` and set `OTEL_TRACES_EXPORTER=otlp_json_file`, or add
+its `FileSpanExporter` to your tracer provider.
+
+**Content.** Whether your spans carry the prompts and answers is your instrumentation's
+setting. OpenTelemetry's own GenAI instrumentations leave them out unless
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` is set; OpenInference, OpenLLMetry
+and OpenLIT record them unless told not to. Poisson Trace never keeps that text. It needs it
+for two things only: the lengths of a conversation's input and output, in characters, and
+`--case-from input`, which pairs two versions' conversations by a short key made from the
+input. With no content in the files the lengths are not recorded, `--case-from input` is
+refused, and everything else on this page reads the same.
+
+## What you declare
+
+A trace says what happened, in order. It does not say which input a conversation was run on,
+or whether the agent did its task. So an import takes three answers from you, and has no
+default for any of them.
+
+- **What one conversation is**, `--episode-from`. `trace`: the spans of one trace. `attr:KEY`:
+  the spans of every trace that carries the same value of an attribute, for a chat of several
+  turns that is one trace a turn, such as `attr:gen_ai.conversation.id` or `attr:session.id`.
+- **What identifies its case**, `--case-from`. A case is the input a conversation was run on;
+  it is what pairs a conversation of the old version with the same input in the new one.
+  `attr:KEY`: an attribute on the conversation's root span, such as a case id your test
+  harness sets. `input`: a short key made from the input's text, never the text. `none`: every
+  conversation is read as one input, which is right only if both versions saw the same mix of
+  inputs.
+- **What says it failed**, `--outcome-from`. `status`: its root span ended in error. `attr:KEY`:
+  an attribute, with `--failed VALUE` for a value that means failed, or `--cut X --below` (or
+  `--above`) for a score. `evaluation:NAME`: an evaluation result of that name, read the same
+  two ways. `verdicts`: nothing in the trace; the outcomes come from the file you give with
+  `--verdicts`, one outcome a case.
+
+`attr:KEY` is looked for on a span, then on its instrumentation scope, then on its resource,
+so `attr:service.version` reads what you set in `OTEL_RESOURCE_ATTRIBUTES`. A key that holds a
+prompt or a message, such as `input.value`, cannot be named.
+
+Two more things are yours to say when they apply.
+
+- **A conversation that never ended**, `--never-ended`. A conversation's root is its one span
+  with no parent. When the root is not in the files, or has no end, the process was stopped,
+  or a Collector dropped the span, or the file was cut short: OpenTelemetry cannot say which.
+  By default such a conversation has no outcome, is counted, and is left out of every
+  comparison. `--never-ended failed` counts it as a failure, which is right when your own run
+  was the only thing that could have stopped it.
+- **Which version**, `--select attr:KEY=VALUE`. One import is one version of your agent. When
+  the files hold two values of `service.version`, the import stops and prints the command for
+  each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it.
+
+## Import and compare
+
+One import is one version. Each import writes one new run into a store, a folder in Prove's
+format; `poisson-trace fix-check` then compares the two runs.
+
+<!-- skip reason="the form of the command: the words in capitals are yours to fill in" -->
+```
+poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
+        --episode-from ( trace | attr:KEY )
+        --case-from    ( attr:KEY | input | none )
+        --outcome-from ( status | attr:KEY | evaluation:NAME | verdicts )
+        [--failed VALUE ...] [--cut X ( --below | --above )]
+        [--never-ended ( no-outcome | failed )]
+        [--select attr:KEY=VALUE ...]
+        [--started ISO-8601] [--verdicts FILE] [--json]
+```
+
+- **Files.** `.json`, `.jsonl`, `.pb`, `.binpb` and `.proto`, each also as `.gz` or `.zst`.
+  JSON Lines and protobuf streams are read a record at a time. One JSON document is read
+  whole, and one of more than 256 MB is refused: write JSON Lines instead. Phoenix's span
+  export is read too.
+- **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
+  root spans started. A trace with two spans that have no parent is left out and counted,
+  since Trace cannot tell which one the conversation is.
+- **Kinds of step.** Each span is a model call, a tool call, a retrieval, an agent step, a
+  database call, an HTTP call or other, by its `gen_ai.operation.name`, then its
+  `openinference.span.kind`, then its `traceloop.span.kind`. A step is a span with no span
+  under it; an agent span that wraps model and tool calls is not a step.
+- **Tokens.** Summed over the model calls, from `gen_ai.usage.input_tokens` and
+  `gen_ai.usage.output_tokens`, their older names, or OpenInference's `llm.token_count.*`.
+  Where a framework's model-call span wraps the client library's own, the pair is one call
+  with one set of counts.
+- **Cost.** Read only where a span records one, in US dollars: `llm.cost.total`,
+  `gen_ai.usage.cost`, `operation.cost`, `gen_ai.usage.cost.amount` or
+  `gen_ai.cost.total_cost`. Trace never turns tokens into dollars, and the conventions
+  themselves define no cost attribute, so most traces record none.
+- **Tool calls.** The tool spans in the order they started, each with its name, whether it
+  failed, how long it took and its error's type. A call that follows a failed call of the same
+  tool by the same agent is counted as a retry.
+- **Errors.** The root span's `error.type`, else the type of its `exception` event, else the
+  same of the last step that failed. Never a message or a stack trace. A conversation that
+  failed with no error type takes one from its last model call's finish reason:
+  `content_filter`, or `length`.
+- **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
+  Time to first token is read from `gen_ai.response.time_to_first_chunk` alone.
+- **What is kept of a span.** A fixed list: what it is, its model, tool and agent names, its
+  token and cost numbers, its finish reason, its error's type, and the attributes you named
+  with `attr:KEY`. Every other attribute is dropped, whatever tool wrote it, and the summary
+  counts the keys left out. A name of more than two words or 80 characters is stored as a
+  digest, since some frameworks put a person's words in a span's name.
+- **Large files.** Measured, not promised: a JSON Lines file of 1.47 GB, holding 1,000,032
+  spans in 181,824 conversations, was imported in 108 seconds with a peak of 6.2 GB of memory,
+  on a laptop with an Apple M4 Max and 48 GB of memory, on macOS with Python 3.12.13. The
+  memory follows the number of spans, not the text they carry, since the text is dropped as
+  each span is read; a run is written whole, so every span of it is held until then.
+- What the files do not record is written as not recorded, never as zero.
+
+In a `trace.toml`, `[signals]` can stand in for the flags: `case_field` for `--case-from` (a
+bare key is read as `attr:KEY`), `outcome_field` for `--outcome-from`, `score_field` for an
+evaluation's name, `cut` for `--cut` where a score is read, and `cost_field` to name another
+attribute a model call's cost is in. A flag you give wins, and nothing stands in for
+`--episode-from`. No error type is the same across frameworks, so a rule of your own may be
+needed to name one: this reads Strands' throttling exception as a rate limit.
+
+```toml
+[[taxonomy.rules]]
+failure_kind = "rate_limit"
+when_error_matches = "ModelThrottledException"
+```
+
+## The tools
+
+Each section below reads a real file that tool's own instrumentation wrote, kept under
+`tests/fixtures/ingest/otel/` in a clone of the repository. Every file is the same small
+agent: a stock desk with two tools, run on eight cases, twice each, around a stand-in model
+that costs nothing. The commands run from the clone's root, and all of them read the
+conversation as one trace, the case from the `case.id` attribute the test harness set, and
+the outcome from the root span's status.
+
+### Arize Phoenix
+
+An app traced for Phoenix writes OpenInference spans. Send them to a file as well as to
+Phoenix, with a Collector or the SDK's file exporter; or export them from Phoenix itself, whose
+`GET /v1/projects/NAME/spans/otlpv1` answer is read as it is saved.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/phoenix/old.jsonl \
+  --store ./tools --run phoenix --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run phoenix to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry no cost and no conversation id. Phoenix's own export carries no resource, so
+it has no `service.version` to select by: export one project a version.
+
+### Datadog LLM Observability
+
+Datadog reads OpenTelemetry spans in the GenAI conventions. This file is what an app sends
+there, written by an instrumentation Datadog's documentation lists; it is not a file Datadog
+wrote, and Datadog's own export is not read.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/datadog/old.jsonl \
+  --store ./tools --run datadog --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run datadog to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry no cost and no count of cached tokens, and no content unless the
+instrumentation is told to capture it.
+
+### Logfire
+
+Logfire's SDK writes GenAI spans, here around a Pydantic AI agent. With
+`send_to_logfire=False` it sends nothing to Logfire's service, and a file exporter added to it
+writes the file.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/logfire/old.jsonl \
+  --store ./tools --run logfire --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run logfire to ./tools: 16 rows, 8 cases, 2 repeats each; 8 passed, 8 failed
+```
+
+Two more conversations failed here than in the other files, since Pydantic AI raises an error
+of its own when the model's answer is filtered. These spans carry a cost (`operation.cost`)
+and no `error.type`: the error's type is read from the `exception` event.
+
+### OpenLLMetry
+
+OpenLLMetry (Traceloop's SDK) writes GenAI attributes beside its own `traceloop.*` ones. Give
+`Traceloop.init` a file exporter.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/openllmetry/old.jsonl \
+  --store ./tools --run openllmetry --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run openllmetry to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry no cost. With `TRACELOOP_TRACE_CONTENT=false` they carry no content either.
+
+### OpenLIT
+
+OpenLIT writes GenAI spans with attributes of its own, and takes any OpenTelemetry exporter.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/openlit/old.jsonl \
+  --store ./tools --run openlit --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run openlit to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry a cost (`gen_ai.usage.cost`), which OpenLIT works out from its own price
+list. They record no input for a model call that failed.
+
+### MLflow
+
+MLflow exports its traces over OTLP when `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` names a
+Collector. With `MLFLOW_ENABLE_OTEL_GENAI_SEMCONV=true` it writes the GenAI conventions, as in
+this file; without it, it writes attributes of its own (`mlflow.spanType` and the like), which
+are read too.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/mlflow/old.jsonl \
+  --store ./tools --run mlflow --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run mlflow to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+In the GenAI form these spans carry no cost and no count of cached tokens.
+
+### CrewAI
+
+A CrewAI crew is traced here by OpenInference's CrewAI instrumentation, with any
+OpenTelemetry exporter. CrewAI's own tracing writes GenAI spans, which are read as well.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/crewai/old.jsonl \
+  --store ./tools --run crewai --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run crewai to ./tools: 16 rows, 8 cases, 2 repeats each; 8 passed, 8 failed
+```
+
+CrewAI raises an error of its own when the model answers nothing, so two more conversations
+failed here. These spans carry no cost. CrewAI writes an agent's role into a span's name, so
+those names are stored as digests.
+
+### Microsoft Agent Framework
+
+Agent Framework writes GenAI spans once its instrumentation is enabled, and content only with
+its sensitive-data setting on.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/agent-framework/old.jsonl \
+  --store ./tools --run agent-framework --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run agent-framework to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry no cost. A rate limit reaches the root as the framework's own exception,
+whose name does not say so: without a rule of your own it is read as a crash.
+
+### Strands Agents
+
+Strands writes GenAI spans through any tracer provider you give its telemetry.
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/strands/old.jsonl \
+  --store ./tools --run strands --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run strands to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+```
+
+These spans carry no cost and no conversation id of their own. A chat of several turns is
+several traces: set a session id on every span and import with `--episode-from
+attr:session.id`.
+
+## The worked example
+
+The files are in `tests/fixtures/ingest/otel/strands/`: the stock desk as a Strands agent, in
+an old version (`old.jsonl`) and a new one (`new.jsonl`). The commands run from the root of a
+clone and write the store to `./store`.
+
+The old version:
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/strands/old.jsonl \
+  --store ./store --run old --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- output exit=0 -->
+```
+ok  wrote run old to ./store: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
+
+# Poisson Trace · import · old
+
+## Summary
+
+- Wrote: old into ./store, from old.jsonl (otel): 16 tries on 8 inputs.
+- Failures: 6 failed and 10 passed. A try counts as failed when its root span ended in error.
+- Compared: Nothing yet. One import is one version.
+- Next: Import the other version's file the same way: `poisson-trace import otel OTHER.jsonl --store ./store --run OTHER --episode-from trace --case-from attr:case.id --outcome-from status`.
+
+## Before you act on this
+
+- Its start time is the earliest span's start in the file.
+- When you compare, choose the smallest drop that matters to you (--max-mde) before you look at any results; Trace then says whether these tries could catch it.
+
+## What was written
+
+- run written: old · store: ./store
+- tool: otel
+- file: old.jsonl · sha256 387976d8f0f8d58df99be08664e73079a4e141f7e16fd15cbf3ab1b70414155b
+- declared: episode_from trace · case_from attr:case.id · outcome_from status · never_ended no-outcome · conventions ["gen_ai"] · schema_urls [] · scopes ["stock-desk", "strands.telemetry.tracer"]
+- started: 2026-11-30T15:21:10.215163Z · from: earliest span
+- rows 16 · cases 8 · repeats of a case: smallest 2, largest 2
+- outcomes: met 10 · missed 6
+- rows with no outcome: 0
+- spans: 148
+- traces: 16
+- conversations: 16
+- selected: 16
+- never ended: 0
+- several roots: 0
+- roots with a remote parent: 0
+- roots whose parent is not in the files: 0
+- no episode: 0
+- two episodes in one trace: 0
+- no case: 0
+- orphan spans: 0
+- duplicate spans: 0
+- spans Prove dropped: 0
+- spans with no end: 0
+- spans with an end before their start: 0
+- spans with no start: 0
+- spans whose conventions disagree on the kind: 0
+- pending spans: 0
+- attribute keys left out: 12
+- values not read: 0
+- log and metric batches skipped: 0
+- evaluation results read: 0
+
+In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # old is OLD or NEW
+```
+
+Six of sixteen conversations ended with their root span in error. The new version, the same
+way:
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/strands/new.jsonl \
+  --store ./store --run new --episode-from trace --case-from attr:case.id --outcome-from status
+```
+
+<!-- output exit=0 -->
+```
+ok  wrote run new to ./store: 16 rows, 8 cases, 2 repeats each; 14 passed, 2 failed
+
+# Poisson Trace · import · new
+
+## Summary
+
+- Wrote: new into ./store, from new.jsonl (otel): 16 tries on 8 inputs.
+- Failures: 2 failed and 14 passed. A try counts as failed when its root span ended in error.
+- Compared: Nothing yet. One import is one version.
+- Next: Import the other version's file the same way: `poisson-trace import otel OTHER.jsonl --store ./store --run OTHER --episode-from trace --case-from attr:case.id --outcome-from status`.
+
+## Before you act on this
+
+- Its start time is the earliest span's start in the file.
+- When you compare, choose the smallest drop that matters to you (--max-mde) before you look at any results; Trace then says whether these tries could catch it.
+
+## What was written
+
+- run written: new · store: ./store
+- tool: otel
+- file: new.jsonl · sha256 9598f81afc5540ad53084251fd306c95b7647b239808f81648731d4eab5f43f7
+- declared: episode_from trace · case_from attr:case.id · outcome_from status · never_ended no-outcome · conventions ["gen_ai"] · schema_urls [] · scopes ["stock-desk", "strands.telemetry.tracer"]
+- started: 2026-11-30T15:21:14.355046Z · from: earliest span
+- rows 16 · cases 8 · repeats of a case: smallest 2, largest 2
+- outcomes: met 14 · missed 2
+- rows with no outcome: 0
+- spans: 166
+- traces: 16
+- conversations: 16
+- selected: 16
+- never ended: 0
+- several roots: 0
+- roots with a remote parent: 0
+- roots whose parent is not in the files: 0
+- no episode: 0
+- two episodes in one trace: 0
+- no case: 0
+- orphan spans: 0
+- duplicate spans: 0
+- spans Prove dropped: 0
+- spans with no end: 0
+- spans with an end before their start: 0
+- spans with no start: 0
+- spans whose conventions disagree on the kind: 0
+- pending spans: 0
+- attribute keys left out: 12
+- values not read: 0
+- log and metric batches skipped: 0
+- evaluation results read: 0
+
+In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # new is OLD or NEW
+```
+
+<!-- command -->
+```
+poisson-trace fix-check old new --store ./store --event missed \
+  --inputs all --max-mde 0.2
+```
+
+<!-- excerpt exit=0 -->
+```
+too small to tell  too few tries to see a drop of any size
+```
+
+<!-- excerpt exit=0 -->
+```
+| version | runs | failed | failure share | did not fail |
+|---|---|---|---|---|
+| old | 16 | 6 | 37.5% | 62.5% |
+| new | 16 | 2 | 12.5% | 87.5% |
+```
+
+Six failures down to two, on eight inputs run twice each, is too few to tell from chance. The
+report's Guidance section says how many repeats of each input would be enough.
+
+Where the old version's failing conversations stop:
+
+<!-- command -->
+```
+poisson-trace where old --store ./store --event missed
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  6 of 16 tries failed; each one's last step was a model call (not necessarily the cause)
+```
+
+A root span's status is not the whole answer. Two of the eight cases give a wrong answer,
+or none, with no error, so by `status` they passed. The test harness recorded its own verdict on each
+root span, and an import can read that instead:
+
+<!-- command -->
+```
+poisson-trace import otel tests/fixtures/ingest/otel/strands/old.jsonl \
+  --store ./store --run old-by-verdict --episode-from trace --case-from attr:case.id \
+  --outcome-from attr:eval.outcome --failed fail
+```
+
+<!-- excerpt exit=0 -->
+```
+ok  wrote run old-by-verdict to ./store: 16 rows, 8 cases, 2 repeats each; 6 passed, 10 failed
+```
+
+## What this does not do
+
+- It does not run your agent, a Collector or any tool, and it does not listen on a port. It
+  reads files.
+- It does not make a comparison out of one run. A fix check is two versions on the same
+  inputs, each imported as its own run.
+- It is tested on the versions named above and reads later ones by the attribute names this
+  page gives.
+- It keeps no prompt, message, tool argument, tool result or error text.
+- It does not read logs or metrics, but for evaluation results, and only when you name one
+  with `--outcome-from evaluation:NAME`.
+- It does not guess a conversation, a case or an outcome from a span's name. A web framework
+  that marks its request span as failed only for server errors makes a request the agent got
+  wrong read as passed: read the outcome from an attribute or a verdicts file there.

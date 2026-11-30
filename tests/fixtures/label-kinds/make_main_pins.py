@@ -12,6 +12,14 @@ digits moved (their ``--json`` numbers, and in a few plain reports the order of 
 exactly on p) were re-taken from that build, entry by entry, and each move was checked by
 ``tests/fixtures/portable/check_moves.py``; run on main, this maker gives those entries' earlier
 digests.
+
+When the OpenTelemetry reader took the word ``otel``, the example of a tool the install lacks
+moved to ``lemma``: the two refusals of it (``import refusal`` and ``import refusal: a tool not in
+this install``) were re-taken as main's text with ``otel`` written ``lemma`` and the readers'
+list ending ``, otel``, and no other byte changed. With that reader installed, ``doctor``'s
+readers line ends ``, otel``: the five setup cases that print it (``doctor: a config``, ``doctor:
+no config``, ``doctor: setup``, ``init: a store`` and ``init: a store, json first``) were re-taken
+as main's text with that line so, in the report and in ``--json``, and no other byte changed.
 """
 
 from __future__ import annotations

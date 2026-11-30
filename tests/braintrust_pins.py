@@ -22,7 +22,7 @@ from signals_support import INGEST
 
 #: The readers main has, whose helps stay as main prints them.
 EARLIER = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "openai-evals", "langsmith")
-ABSENT = ["otel", "files/old.jsonl", "--store", "new-store", "--run", "x"]
+ABSENT = ["lemma", "files/old.jsonl", "--store", "new-store", "--run", "x"]
 
 _LS = ["--case-from", "example", "--outcome-from", "feedback:exact", "--cut", "0.5", "--below"]
 _BY_STATUS = ["--case-from", "metadata:ls_example_case", "--outcome-from", "status"]

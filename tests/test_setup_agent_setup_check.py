@@ -15,7 +15,7 @@ page gives them).
 - TF17-27: ``--json`` is ``poisson-trace.doctor/1`` (``schema``, ``verdict``, ``sentence``,
   ``checks``, ``next``) with ``doctor``'s six checks then one check named ``import`` per
   ``[[import]]`` entry, exit 0 or 1 as the text; ``--config PATH`` is carried in the next.
-- TF17-28: each wrong setup: a missing file, a tool not in the install (``otel``), a metric not
+- TF17-28: each wrong setup: a missing file, a tool not in the install (``lemma``), a metric not
   in the file, a cut no score reaches on one side or a cut with no side, a failure no run
   carries, a name used twice or refused, a store path that is no store, no failures set, no
   store and nothing to import, a file no reader reads, a folder with none of the tool's files, a
@@ -124,7 +124,7 @@ FAULTS = [
     ("an unknown key", 'version = 1\n[events]\nfaild = ["x"]\n', "faild"),
     ("a wrong type", 'version = 1\n[store]\npath = 3\n', "path"),
     ("an import fault", config_text(ragas_entry("e.jsonl", "r", metrc="x"), store="store"), "metrc"),
-    ("a tool not in the install", config_text(import_entry("e.jsonl", "otel", "r"), store="store"), "otel"),
+    ("a tool not in the install", config_text(import_entry("e.jsonl", "lemma", "r"), store="store"), "lemma"),
     ("a signals fault", config_text(ragas_entry("evals/results/rag-base.jsonl", "r"), '[signals]\ncut = "high"\n', store="store"), "cut"),
     ("a rules fault", config_text(ragas_entry("evals/results/rag-base.jsonl", "r"), '[[taxonomy.rules]]\nfailure_kind = "oops"\nwhen_span_kind = "tool"\n', store="store"), "oops"),
 ]
@@ -220,7 +220,7 @@ def test_tf17_28_a_folder_of_two_tools_reads_the_named_tools_files_alone(tmp_pat
 
 WRONG = {
     "a missing file": Row(remove("evals/results/rag-base.jsonl"), 1, ("evals/results/rag-base.jsonl",)),
-    "a tool not in the install": Row(edit_toml('tool = "junit"', 'tool = "otel"'), 2, ("otel", "not in this install")),
+    "a tool not in the install": Row(edit_toml('tool = "junit"', 'tool = "lemma"'), 2, ("lemma", "not in this install")),
     "a metric not in the file": Row(edit_toml('metric = "faithfulness"', 'metric = "precision"'), 1, ("precision", "rag-base.jsonl")),
     "a cut every row misses": Row(edit_toml("cut = 0.5", "cut = 2.0"), 1, ("2.0", "rag-base.jsonl")),
     "a cut every row meets": Row(edit_toml("cut = 0.5", "cut = -1.0"), 1, ("-1.0", "rag-base.jsonl")),

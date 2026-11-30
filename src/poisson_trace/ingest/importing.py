@@ -351,6 +351,8 @@ def _failed_when(d: Mapping[str, Any]) -> str:
         return _braintrust_failed_when(declared)
     if tool == "weave":
         return _weave_failed_when(declared)
+    if tool == "otel":
+        return _otel_failed_when(declared)
     side = "below" if declared.get("side") == "below" else "above"
     if tool == "promptfoo":
         if declared.get("outcome") == "score":
@@ -413,6 +415,29 @@ def _weave_failed_when(declared: Mapping[str, Any]) -> str:
     return f"its {source.partition(':')[2]} score is {side} {_value(declared['cut'])}"
 
 
+def _otel_failed_when(declared: Mapping[str, Any]) -> str:
+    """When an OpenTelemetry try counts as failed: by its root span's status, by an attribute
+    or an evaluation result at the cut or named as failed, or by the verdicts file; and what a
+    conversation that never ended counts as, when it counts as failed."""
+    source = str(declared["outcome_from"])
+    where, _, key = source.partition(":")
+    side = "below" if declared.get("side") == "below" else "above"
+    if source == "status":
+        said = "its root span ended in error"
+    elif source == "verdicts":
+        said = "the verdicts file says it failed"
+    elif "cut" in declared:
+        what = "attribute is" if where == "attr" else "evaluation scores"
+        said = f"its {key} {what} {side} {_value(declared['cut'])}"
+    else:
+        values = _or([json.dumps(v, ensure_ascii=False) for v in declared["failed"]])
+        what = "attribute reads" if where == "attr" else "evaluation's label reads"
+        said = f"its {key} {what} {values}"
+    if declared.get("never_ended") == "failed":
+        said += "; a conversation that never ended counts as failed"
+    return said
+
+
 def _import_flags(declared: Mapping[str, Any]) -> list[str]:
     """The flags that read another file as this one was read, from what was declared."""
     words: list[str] = []
@@ -420,6 +445,7 @@ def _import_flags(declared: Mapping[str, Any]) -> list[str]:
         # a reader's default outcome, which the line need not spell
         declared = {k: v for k, v in declared.items() if k != "outcome"}
     for key, flag in (
+        ("episode_from", "--episode-from"),
         ("case_from", "--case-from"),
         ("outcome_from", "--outcome-from"),
         ("prompt", "--prompt"),
@@ -442,6 +468,9 @@ def _import_flags(declared: Mapping[str, Any]) -> list[str]:
         if key in declared:
             words.append(look.option(flag, _value(declared[key])))
     words += [look.option("--failed", str(v)) for v in declared.get("failed", ())]
+    if declared.get("never_ended", "no-outcome") != "no-outcome":
+        # a reader's default, which the line need not spell
+        words.append(look.option("--never-ended", str(declared["never_ended"])))
     words += [look.option("--select", str(v)) for v in declared.get("select", ())]
     if "evaluation" in declared:
         words.append(look.option("--evaluation", str(declared["evaluation"])))
@@ -451,8 +480,9 @@ def _import_flags(declared: Mapping[str, Any]) -> list[str]:
 def _extension(name: str) -> str:
     """The extensions that say a file's format: ``.csv``, ``.jsonl.gz``."""
     lowered = name.lower()
-    for ext in (".csv", ".tsv", ".jsonl", ".json", ".parquet", ".xml", ".eval"):
-        for whole in (ext + ".gz", ext):
+    extensions = (".csv", ".tsv", ".jsonl", ".json", ".parquet", ".xml", ".eval")
+    for ext in (*extensions, ".binpb", ".proto", ".pb"):
+        for whole in (ext + ".gz", ext + ".zst", ext):
             if lowered.endswith(whole):
                 return name[-len(whole) :]
     return ""
@@ -514,9 +544,55 @@ MAX_MDE_ADVICE = (
 )
 
 
-def _caveats(d: Mapping[str, Any]) -> list[str]:
+def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, bool]) -> list[str]:
+    """What to know of an OpenTelemetry import, each only when it holds: the conversations
+    that never ended, a run whose roots set no status, the spans whose conventions disagree,
+    and files with no text to measure."""
+    said: list[str] = []
+    declared, counts = d["declared"], d["counts"]
+    never = counts.get("never ended", 0)
+    if never:
+        ended = _plural(never, "conversation", "conversations")
+        why = "(their root span is not in the files, or has no end)"
+        if declared.get("outcome_from") == "verdicts":
+            said.append(
+                f"{ended} never ended {why}, so they are left out: a verdict on a case cannot "
+                "speak for a try that never finished."
+            )
+        elif declared.get("never_ended") == "failed":
+            said.append(
+                f"{ended} never ended {why} and were read as failed, as --never-ended failed "
+                "says; if a Collector lost their root spans, they are not the agent's failures."
+            )
+        else:
+            said.append(
+                f"{ended} never ended {why}, so they have no outcome and are left out; if your "
+                "process stopped them, they are failures: --never-ended failed"
+            )
+    if declared.get("outcome_from") == "status" and noted.get("no root status"):
+        said.append(
+            "No root span set a status, so every conversation that ended was read as passed; if "
+            "your instrumentation does not mark failures, read the outcome from an attribute, an "
+            "evaluation or a verdicts file."
+        )
+    disagree = counts.get("spans whose conventions disagree on the kind", 0)
+    if disagree:
+        said.append(
+            f"{_plural(disagree, 'span carries', 'spans carry')} two conventions that disagree "
+            "on what the span is; the first of GenAI, OpenInference and OpenLLMetry was read."
+        )
+    if noted.get("no text"):
+        said.append(
+            "The spans hold no input or output text (the instrumentation captured no content), "
+            "so the lengths are not recorded."
+        )
+    return said
+
+
+def _caveats(d: Mapping[str, Any], noted: Mapping[str, bool] | None = None) -> list[str]:
     """What to know before acting on the import: where its start came from, the values counted
-    as a pass, the tests left out, and the ceiling to choose before comparing."""
+    as a pass, the tests left out, what the reader noted of the files, and the ceiling to
+    choose before comparing."""
     started, tool = d["started"], d["tool"]
     said: list[str] = []
     source = started["from"]
@@ -552,6 +628,8 @@ def _caveats(d: Mapping[str, Any]) -> list[str]:
             "the feedback list beside the runs (GET /api/v1/feedback), or pull with "
             "langsmith:NAME, which reads the records."
         )
+    if tool == "otel":
+        said += _otel_caveats(d, noted or {})
     said.append(MAX_MDE_ADVICE)
     return said
 
@@ -629,7 +707,12 @@ def _verdicts_line(d: Mapping[str, Any]) -> list[str]:
     ]
 
 
-def _markdown(d: Mapping[str, Any], cells: Mapping[str, int], reach: Sequence[str]) -> str:
+def _markdown(
+    d: Mapping[str, Any],
+    cells: Mapping[str, int],
+    reach: Sequence[str],
+    noted: Mapping[str, bool] | None = None,
+) -> str:
     lines = [
         f"{d['verdict']}  {d['sentence']}",
         "",
@@ -641,7 +724,7 @@ def _markdown(d: Mapping[str, Any], cells: Mapping[str, int], reach: Sequence[st
         "",
         "## Before you act on this",
         "",
-        *[f"- {caveat}" for caveat in _caveats(d)],
+        *[f"- {caveat}" for caveat in _caveats(d, noted)],
         "",
         "## What was written",
         "",
@@ -777,7 +860,7 @@ def _read_and_write(
         data = _with_pull(data, run.pull)
     if joined is not None:
         data = _with_verdicts(data, joined)
-    return Imported(data, _markdown(data, run.cells, reach))
+    return Imported(data, _markdown(data, run.cells, reach, run.noted))
 
 
 def _prove_present() -> None:
@@ -854,6 +937,10 @@ def one_run(
             *nexts(),
         )
     module = reader(tool)
+    if getattr(module, "JOINS_FILES", False):
+        # the reader read the folder's files together, as one set of rows: a case in two files
+        # is one run's repeats, and two versions are the reader's own to refuse
+        return
     seen: dict[str, Path] = {}
     for f in files:
         one = module.read(argparse.Namespace(**{**vars(ns), "files": [str(f)]}))

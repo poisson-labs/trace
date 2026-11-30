@@ -151,6 +151,14 @@ def _weave(kind: str, root: Path, run: str) -> list[str]:
     return of("baseline", kind, root, run, mode="status")
 
 
+def _otel(name: str, root: Path, run: str) -> list[str]:
+    """A committed OpenTelemetry capture (a file, or the Collector's folder of rotated files), one
+    conversation a trace, the case the harness's ``case.id``, the outcome the root's status."""
+    from otel_support import OTEL, otel_argv
+
+    return otel_argv(OTEL / name, root, run)
+
+
 # key -> (reader, argv builder (store, run) -> argv without --json)
 READERS: dict[str, tuple[str, Callable[[Path, str], list[str]]]] = {
     "deepeval-a": ("deepeval", _tf21("deepeval-a")),
@@ -174,12 +182,14 @@ READERS: dict[str, tuple[str, Callable[[Path, str], list[str]]]] = {
     "weave-answer": ("weave", lambda root, run: _weave("pull", root, run)),
     "weave-page": ("weave", lambda root, run: _weave("ui-json", root, run)),
     "weave-table": ("weave", lambda root, run: _weave("ui-csv", root, run)),
+    "otel-jsonl": ("otel", lambda root, run: _otel("datadog/old.jsonl", root, run)),
+    "otel-folder": ("otel", lambda root, run: _otel("collector/rotated", root, run)),
 }
 # the pull-request lane imports these whole; the slow lane imports every one
 FAST = ("junit-a", "junit-suite", "ragas-base", "promptfoo-old", "inspect-eval", "inspect-json",
         "openai-evals-old", "langsmith-v2", "langsmith-traces", "langsmith-csv",
         "braintrust-fetch", "braintrust-summary", "braintrust-page",
-        "weave-answer", "weave-page", "weave-table")
+        "weave-answer", "weave-page", "weave-table", "otel-jsonl")
 SLOW = tuple(k for k in READERS if k not in FAST)
 # every reader on main has a fast key
 assert {READERS[k][0] for k in FAST} | {"deepeval", "table"} == {r for r, _ in READERS.values()}

@@ -305,7 +305,7 @@ next: poisson-trace runs --store store
 api.import_run(store, tool, files, *, config=None, run=None, started=None, verdicts=None, **reader_flags)
 ```
 
-`poisson-trace import TOOL FILE [FILE ...]`: the files read with the tool's reader (`deepeval`, `ragas`, `table`, `junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust` or `weave`), written as one new run of the store. Each reader's flags are keywords named by the same rule (`case_column="case"` for `--case-column case`). `tool` may be None when `files` is one folder, whose files say which tool wrote them. `ImportResult` holds the summary's keys (`run`, `store`, `tool`, `files`, `declared`, `started`, `rows`, `cases`, `outcomes`).
+`poisson-trace import TOOL FILE [FILE ...]`: the files read with the tool's reader (`deepeval`, `ragas`, `table`, `junit`, `promptfoo`, `inspect`, `openai-evals`, `langsmith`, `braintrust`, `weave` or `otel`), written as one new run of the store. Each reader's flags are keywords named by the same rule (`case_column="case"` for `--case-column case`). `tool` may be None when `files` is one folder, whose files say which tool wrote them. `ImportResult` holds the summary's keys (`run`, `store`, `tool`, `files`, `declared`, `started`, `rows`, `cases`, `outcomes`).
 
 **Refusals.** `api.Refusal` for a file that is not there, a run name the store holds already or that cannot be a folder's name, a metric no case carries, a start with no zone, a tool this install lacks; with exit code 2 when `run` is not given for files, when a reader's required flag is left out, or when nothing gives a store. `ValueError` for a flag the reader lacks, a flag of the wrong type, or a choice it lacks.
 

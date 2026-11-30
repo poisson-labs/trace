@@ -1,0 +1,38 @@
+# One Collector a run, for a capture that exports only over OTLP (mlflow/capture.py, and the
+# traceloop-sdk 0.47 run of openllmetry/capture.py): started as
+#   otelcol-contrib --config collector-file.yaml
+# with OTELCOL_PORT, OTELCOL_FILE and OTELCOL_LOGS_FILE set, it writes the spans it receives to
+# OTELCOL_FILE and the log records to OTELCOL_LOGS_FILE, each as the file exporter's default
+# JSON Lines.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:${env:OTELCOL_PORT}
+
+processors:
+  batch: {}
+
+exporters:
+  file/traces:
+    path: ${env:OTELCOL_FILE}
+    format: json
+  file/logs:
+    path: ${env:OTELCOL_LOGS_FILE}
+    format: json
+
+service:
+  telemetry:
+    metrics:
+      level: none
+    logs:
+      level: warn
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/traces]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/logs]
