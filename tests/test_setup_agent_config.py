@@ -11,8 +11,8 @@ of the puller).
   options; ``[import]`` written as one table is refused saying it is written ``[[import]]``;
   ``[[imprt]]`` says "did you mean [[import]]?".
 - TF17-15: a ``tool`` not in the install is refused by every verb that reads the config, naming
-  the tool and the readers the install has; a tool no reader here answers to (``otel``,
-  ``lemma``) is "not in this install".
+  the tool and the readers the install has; a tool no reader here answers to (``lemma``)
+  is "not in this install".
 - TF17-16: the reader's options are checked as its flags are: a key is one of the reader's own
   flags without ``--`` (``case_column`` for ``--case-column``), never the import's own (``run``,
   ``store``, ``started``, ``verdicts``); a flag that takes no value is ``true`` or ``false``;
@@ -148,7 +148,7 @@ def test_tf17_14_import_as_one_table_and_a_near_miss_are_refused(tmp_path: Path)
 # ---------- TF17-15 ----------
 
 
-@pytest.mark.parametrize("tool", ["otel", "lemma", "nothing"])
+@pytest.mark.parametrize("tool", ["lemma", "nothing"])
 def test_tf17_15_a_tool_not_in_the_install_is_refused_naming_the_readers_here(tmp_path: Path, tool: str) -> None:
     folder = work(tmp_path)
     text = config_text(import_entry("a.jsonl", tool, "a"), store="s")
@@ -281,11 +281,11 @@ def test_tf17_21_every_verb_checks_the_entries_and_none_but_doctor_and_init_open
     write_toml(folder, config_text(ragas_entry("evals/missing.jsonl", "r"), store="proofload-runs", events=("unsolved",)))
     r = trace_in(folder, ["runs"])
     assert r.code == 0 and "3 runs in proofload-runs" in r.out, r.text
-    write_toml(folder, config_text(import_entry("evals/missing.jsonl", "otel", "r"), store="proofload-runs", events=("unsolved",)))
+    write_toml(folder, config_text(import_entry("evals/missing.jsonl", "lemma", "r"), store="proofload-runs", events=("unsolved",)))
     for argv in (["runs"], ["where", "20260915T210140Z-4847"], ["compare", "20260915T210140Z-4847", "20260915T211148Z-965d"], ["doctor"]):
         r = trace_in(folder, argv)
         assert r.code in (1, 4), (argv, r.text)
-        assert "otel" in r.text and "line" in r.text, (argv, r.text)
+        assert "lemma" in r.text and "line" in r.text, (argv, r.text)
         assert "not in this install" in r.text, (argv, r.text)
     base, _ = ragas_pair(folder)
     write_toml(folder, config_text(ragas_entry(base, "r"), store="proofload-runs", events=("unsolved",)))
