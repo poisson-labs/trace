@@ -910,3 +910,208 @@ cannot store such a trace (it keeps it out of the trace columns), so the recipe 
 pyarrow, as a store written by hand could hold them. Every other value of those rows, and every
 other row, is as Prove wrote it. Prove's reader hands such an envelope to Trace unchecked, which is
 what the tests need: Trace's handling of a trace it cannot follow.
+
+## Added for the OpenTelemetry captures
+
+`ingest/otel/` holds OpenTelemetry traces of one agent task, written on 2026-11-30 by each tool's own
+instrumentation, for the OpenTelemetry reader's tests. Machine: an Apple M4 Max, macOS 26.3, Python
+3.12.13. **Spend: none.** No model was called and no key or account was used: every model call went
+to `ingest/otel/stand_in.py`, a standard-library server on 127.0.0.1 that answers the OpenAI Chat
+Completions API, and the network reached was the package index, the Collector's release download and
+loopback. Clients were given the key `stand-in-placeholder` and the model `gpt-4o-mini`, a real model
+id, so the tools that price by name priced the stand-in's token counts; nothing reached OpenAI.
+
+**The task** (`ingest/otel/task.py`): a stock desk that answers whether a widget is in stock and when
+it ships, with two tools (`check_stock`, `search_docs`); eight cases (`c01` to `c08`); two versions
+of the agent, `1.0.0` and `1.1.0`, set as the resource attribute `service.version`; each case run
+twice in each version, so 16 conversations a version. Each case runs under one root span the harness
+opens with the tool's own API where it has one (OpenLLMetry's `@workflow`, MLflow's `@mlflow.trace`,
+OpenInference's `chain`, `logfire.span`), else with the OpenTelemetry API. The root carries `case.id`,
+and at its end `eval.outcome` (`pass` or `fail`) and `eval.score` (1 or 0), and the case's evaluation
+result named `exact`: a `gen_ai.evaluation.result` log record in the GenAI captures, an
+`evaluations.0.evaluation.*` entry on the root in the OpenInference ones. `case.id` is also in the
+OpenTelemetry baggage, and the baggage span processor (`opentelemetry-processor-baggage`) stamps it on
+every span of the case. When the agent finishes without recovering from a tool's exception, the root
+raises that exception, so the root ends in error with the tool's exception type.
+
+| case | `1.0.0` | `1.1.0` |
+|---|---|---|
+| c01, c02 | pass | pass |
+| c03 | `check_stock` raises `ConnectionError`; the root fails | pass |
+| c04 | a wrong answer, no error; fail | pass |
+| c05 | the stand-in answers 429, client retries off; the root fails | pass |
+| c06 | `check_stock` fails once, then succeeds; pass | the same |
+| c07 | `search_docs` raises `TimeoutError`; the root fails | the same |
+| c08 | the model finishes `content_filter` and answers nothing; fail | the same |
+
+Every capture gives these (case, outcome) pairs, checked on every file below. The exception types at
+the root are the client's (`openai.RateLimitError` for c05) except where a framework raises its own:
+Strands `ModelThrottledException` and Agent Framework `ChatClientException` and Pydantic AI
+`ModelRateLimitError` for c05; for c08, which answers nothing, Pydantic AI raises `ContentFilterError`
+and CrewAI `EmptyLLMResponseError`, so in those two folders c08's root ends in error.
+
+**Marked text.** `PLANTED-SYSTEM` is in the system prompt, `PLANTED-PROMPT-cNN` in each user prompt,
+`PLANTED-ARG` in tool arguments, `PLANTED-RESULT` in tool results, `PLANTED-DOC` in the retrieved
+text, `PLANTED-OUTPUT` in the model's answers and `PLANTED-ERROR` in every exception message; the
+CrewAI captures add `PLANTED-ROLE`, `PLANTED-GOAL`, `PLANTED-BACKSTORY` and `PLANTED-TASK` in the
+agent's role, goal and backstory and the task's description. Content capture is on in every capture
+but `datadog/content-off-*`, which still holds `PLANTED-ERROR` (in exception events and status
+messages, which no content setting turns off).
+
+**The tools.** Each capture ran in a virtualenv of its own, made for it and removed after, one at a
+time, and installed with `pip install --no-deps -r` from the `requirements.txt` beside its script
+(each file is that virtualenv's `pip freeze`; a second freeze after the install matched it). The
+packages that matter, by folder, each the newest release on PyPI on the day unless its row says why
+not:
+
+| folder | packages | settings |
+|---|---|---|
+| `phoenix/` | arize-phoenix 22.1.0 (`phoenix serve`, local), arize-phoenix-otel 0.17.3, openinference-instrumentation-openai 0.1.77, openinference-semantic-conventions 0.1.47, openai 3.60.0 | `PHOENIX_TELEMETRY_ENABLED=false`, Phoenix's working folder a scratch folder, one Phoenix project a version (`stock-desk-old`, `stock-desk-new`); tools by OpenInference's `tool` decorator |
+| `datadog/` | `requirements.txt`: opentelemetry-instrumentation-openai-v2 2.4b0 with opentelemetry-util-genai 1.1b0 and openai 2.54.0; `requirements-genai-openai.txt`: opentelemetry-instrumentation-genai-openai 1.3b0 with opentelemetry-util-genai 1.3b0 and openai 3.60.0 | openai-v2: `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`, content `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only` (unset for `content-off-*`); the successor: content `span_only`. openai-v2 2.4b0 imports `httpx`, which openai 3 replaced with `httpx2`, and a module util-genai 1.2b0 renamed, so it runs only on openai 2 and util-genai 1.1b0 or earlier. Tool spans `execute_tool {name}` opened by the harness with the GenAI attributes |
+| `logfire/` | logfire 6.1.0, pydantic-ai-slim 2.77.0, openai 3.60.0 | `logfire.configure(send_to_logfire=False, console=False, metrics=False)` with the harness's processors added; `instrument_pydantic_ai()` (its default version) and `instrument_openai()`; tools hand errors back as `ModelRetry` |
+| `openllmetry/` | `requirements.txt`: traceloop-sdk 0.63.1, opentelemetry-instrumentation-openai 0.63.1, openai 3.60.0; `requirements-v0.47.txt`: traceloop-sdk 0.47.5 with OpenTelemetry 1.43.0 and openai 2.54.0 | `TRACELOOP_TRACE_CONTENT=true`, `telemetry_enabled=False`, the harness's processors in place of an exporter; root `@workflow`, tools `@tool`. 0.47.5's OpenAI instrumentation imports `opentelemetry._events`, which the API dropped after 1.43.0, and the SDK imports `httpx` without declaring it; its spans were sent over OTLP/HTTP to a Collector (`collector-file.yaml`), since the JSON file exporter has no release that installs beside 1.43.0 |
+| `openlit/` | openlit 1.45.0, openai 2.54.0 | `openlit.init(pricing_json="pricing.json", disable_metrics=True, capture_message_content=True)`; `pricing.json` prices gpt-4o-mini at $0.00015 and $0.0006 per 1,000 input and output tokens, so OpenLIT fetched no pricing file; streamed calls; tool spans by the harness |
+| `mlflow/` | mlflow-tracing 3.18.0, with sqlparse 0.6.1 and PyYAML 6.0.4, which it imports without declaring; openai 3.60.0 | `mlflow.openai.autolog()`; `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` a Collector per run (`collector-file.yaml`), `OTEL_EXPORTER_OTLP_TRACES_PROTOCOL=http/protobuf`, `MLFLOW_DISABLE_TELEMETRY=true`, `MLFLOW_USE_DEFAULT_TRACER_PROVIDER=false`; `MLFLOW_ENABLE_OTEL_GENAI_SEMCONV=true` for `old.jsonl` and `new.jsonl`, unset for `native-*`; root `@mlflow.trace`, tools `@mlflow.trace(span_type="TOOL")` |
+| `crewai/` | crewai 1.15.47, openinference-instrumentation-crewai 1.1.30, openinference-instrumentation-openai 0.1.77, openai 2.54.0 | `CREWAI_DISABLE_TELEMETRY=true`, `CREWAI_TRACING_ENABLED=false`, never `OTEL_SDK_DISABLED`; `LLM(model="openai/gpt-4o-mini", base_url=…)`, `max_retry_limit=0`. `native-*`: CrewAI's own tracing, `telemetry_session` given the harness's tracer provider, with the harness's root as the session's root span |
+| `agent-framework/` | agent-framework-core 1.26.0, agent-framework-openai 1.18.2, openai 3.60.0 | `enable_instrumentation(enable_sensitive_data=True)`; `OpenAIChatCompletionClient` over an `AsyncOpenAI` with retries off |
+| `strands/` | strands-agents 1.68.0, openai 3.60.0 | `StrandsTelemetry(tracer_provider=…)`, `OpenAIModel` at the stand-in, `retry_strategy=None`; `latest-*` with `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental`; `session.jsonl` with `trace_attributes={"session.id": "session-0001"}` |
+| `collector/`, `crash/` | `datadog/requirements.txt` | as `datadog/`'s primary pair; `crash/` with a simple span processor |
+
+Every capture but `openllmetry/v0.47-*` and `mlflow/` wrote its files in process with
+opentelemetry-exporter-otlp-json-file 0.66b2 (`FileSpanExporter`, `FileLogExporter`), on
+opentelemetry-sdk 1.45.2, with opentelemetry-processor-baggage 0.66b2.
+
+**The Collector**: otelcol-contrib 0.166.0, `otelcol-contrib_0.166.0_darwin_arm64.tar.gz` from the
+GitHub release of open-telemetry/opentelemetry-collector-releases, SHA-256
+`b7d9e47c0a09572eebc314ddebcea8773608bd3910d06164c57eb46bbc09adad` (the release's own `.sha256`
+file gives the same), on loopback only, its own metrics off. Configs: `collector.yaml` (the JSON,
+protobuf and per-batch Zstandard files, the mixed traces-and-logs file, the rotated folder from a
+second receiver) and `collector-native.yaml` (the one-stream Zstandard file, from a second Collector
+started with `--feature-gates=exporter.file.nativeCompression`, which applies to a whole process,
+fed by the first); `collector-file.yaml` for MLflow and traceloop-sdk 0.47.5, one Collector a run.
+
+**The commands, in order** (on 2026-11-30 from 10:19 to 10:24 local time, each in its folder, each
+virtualenv made from that folder's requirements file just before; the scripts, the virtualenvs and a
+copy of the Python install were under `/Users/Shared/trace-fixture/` while they ran, so the paths in
+the files' exception stack traces name no one's machine, and were removed after):
+
+```
+cd datadog && python capture.py primary content-off             # requirements.txt
+cd collector && OTELCOL=<otelcol-contrib> python capture.py     # datadog/requirements.txt
+cd crash && python capture.py                                   # datadog/requirements.txt
+cd datadog && python capture.py genai-openai                    # requirements-genai-openai.txt
+cd openlit && python capture.py
+cd openllmetry && python capture.py primary                     # requirements.txt
+cd openllmetry && OTELCOL=<otelcol-contrib> python capture.py v0.47   # requirements-v0.47.txt
+cd strands && python capture.py
+cd agent-framework && python capture.py
+cd logfire && python capture.py
+cd mlflow && OTELCOL=<otelcol-contrib> python capture.py
+cd crewai && python capture.py
+cd phoenix && WORK=<a scratch folder> python capture.py
+```
+
+Each script starts itself again once for each run and version, in a child process with that run's
+environment, so each file is written by a tracer provider whose resource names one version. Every
+call went to the stand-in, a child of the process that captured.
+
+**The files.** Spans, traces and log records counted; "content" says whether the system prompt, the
+user prompts or the model's answers are in the file. Every span of every file carries `case.id`.
+
+| File | Spans | Traces | Log records | `service.version` | Content | Bytes |
+|---|---|---|---|---|---|---|
+| `agent-framework/new-logs.jsonl` | 0 | 0 | 274 | — | yes | 152,396 |
+| `agent-framework/new.jsonl` | 116 | 16 | 0 | 1.1.0 | yes | 214,818 |
+| `agent-framework/old-logs.jsonl` | 0 | 0 | 234 | — | yes | 126,484 |
+| `agent-framework/old.jsonl` | 104 | 16 | 0 | 1.0.0 | yes | 222,966 |
+| `collector/rotated/traces-2026-11-30T15-19-54.140-size.jsonl` | 342 | 63 | 0 | 1.0.0 | yes | 538,907 |
+| `collector/rotated/traces.jsonl` | 450 | 82 | 0 | 1.0.0 | yes | 711,553 |
+| `collector/traces.jsonl` | 188 | 32 | 32 | 1.0.0, 1.1.0 | yes | 302,830 |
+| `crash/crash.jsonl` | 13 | 3 | 0 | 1.0.0 | yes | 25,467 |
+| `crewai/native-new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,964 |
+| `crewai/native-new.jsonl` | 154 | 16 | 0 | 1.1.0 | yes | 466,215 |
+| `crewai/native-old-logs.jsonl` | 0 | 0 | 16 | — | no | 9,028 |
+| `crewai/native-old.jsonl` | 148 | 16 | 0 | 1.0.0 | yes | 473,134 |
+| `crewai/new.jsonl` | 134 | 16 | 0 | 1.1.0 | yes | 666,241 |
+| `crewai/old.jsonl` | 126 | 16 | 0 | 1.0.0 | yes | 692,937 |
+| `datadog/content-off-new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/content-off-new.jsonl` | 100 | 16 | 0 | 1.1.0 | no | 91,755 |
+| `datadog/content-off-old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/content-off-old.jsonl` | 88 | 16 | 0 | 1.0.0 | no | 94,281 |
+| `datadog/genai-openai-new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/genai-openai-new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 178,689 |
+| `datadog/genai-openai-old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/genai-openai-old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 165,529 |
+| `datadog/new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 148,701 |
+| `datadog/old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `datadog/old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 139,361 |
+| `logfire/new-logs.jsonl` | 0 | 0 | 16 | — | no | 9,498 |
+| `logfire/new.jsonl` | 166 | 16 | 0 | 1.1.0 | yes | 732,310 |
+| `logfire/old-logs.jsonl` | 0 | 0 | 16 | — | no | 9,498 |
+| `logfire/old.jsonl` | 148 | 16 | 0 | 1.0.0 | yes | 718,970 |
+| `mlflow/native-new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,400 |
+| `mlflow/native-new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 277,960 |
+| `mlflow/native-old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,400 |
+| `mlflow/native-old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 262,228 |
+| `mlflow/new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,400 |
+| `mlflow/new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 198,124 |
+| `mlflow/old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,932 |
+| `mlflow/old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 194,262 |
+| `openlit/new-logs.jsonl` | 0 | 0 | 66 | — | yes | 243,333 |
+| `openlit/new.jsonl` | 150 | 16 | 0 | 1.1.0 | yes | 253,268 |
+| `openlit/old-logs.jsonl` | 0 | 0 | 58 | — | yes | 200,217 |
+| `openlit/old.jsonl` | 132 | 16 | 0 | 1.0.0 | yes | 229,415 |
+| `openllmetry/new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `openllmetry/new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 203,335 |
+| `openllmetry/old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,432 |
+| `openllmetry/old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 190,901 |
+| `openllmetry/v0.47-new-logs.jsonl` | 0 | 0 | 16 | — | no | 7,400 |
+| `openllmetry/v0.47-new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 228,695 |
+| `openllmetry/v0.47-old-logs.jsonl` | 0 | 0 | 16 | — | no | 7,400 |
+| `openllmetry/v0.47-old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 213,421 |
+| `phoenix/new.jsonl` | 100 | 16 | 0 | 1.1.0 | yes | 353,628 |
+| `phoenix/old.jsonl` | 88 | 16 | 0 | 1.0.0 | yes | 317,608 |
+| `phoenix/otlpv1-new.json` | 100 | 16 | 0 | — | yes | 645,866 |
+| `phoenix/otlpv1-old.json` | 88 | 16 | 0 | — | yes | 571,066 |
+| `strands/latest-new-logs.jsonl` | 0 | 0 | 16 | — | no | 8,496 |
+| `strands/latest-new.jsonl` | 166 | 16 | 0 | 1.1.0 | yes | 341,662 |
+| `strands/latest-old-logs.jsonl` | 0 | 0 | 16 | — | no | 8,496 |
+| `strands/latest-old.jsonl` | 148 | 16 | 0 | 1.0.0 | yes | 338,096 |
+| `strands/new-logs.jsonl` | 0 | 0 | 16 | — | no | 8,496 |
+| `strands/new.jsonl` | 166 | 16 | 0 | 1.1.0 | yes | 339,522 |
+| `strands/old-logs.jsonl` | 0 | 0 | 16 | — | no | 8,496 |
+| `strands/old.jsonl` | 148 | 16 | 0 | 1.0.0 | yes | 335,641 |
+| `strands/session.jsonl` | 30 | 3 | 0 | 1.1.0 | yes | 104,427 |
+| `collector/traces.binpb` | 188 | 32 | 0 | 1.0.0, 1.1.0 | yes | 181,740 |
+| `collector/traces.jsonl.zst` | 188 | 32 | 0 | 1.0.0, 1.1.0 | yes | 14,723 |
+| `collector/native.jsonl.zst` | 188 | 32 | 0 | 1.0.0, 1.1.0 | yes | 14,725 |
+
+- Each folder's `old.jsonl` and `new.jsonl` is its primary pair, one version each; `collector/` and
+  `crash/` have none. Every primary pair, every other per-version pair and Phoenix's two exports
+  give the answer key's 16 (case, outcome) pairs a version, two repeats of each case, read from the
+  root's `case.id` and `eval.outcome`.
+- `*-logs.jsonl` holds the harness's 16 `gen_ai.evaluation.result` records a version; OpenLIT's add
+  its own log events and Agent Framework's its message events, both with message content.
+- `phoenix/otlpv1-*.json` are Phoenix's answers to `GET /v1/projects/stock-desk-{old,new}/spans/otlpv1?limit=1000`
+  as received: `{"data": [...], "next_cursor": null}`, snake_case keys, no resource, so no
+  `service.version`.
+- `collector/traces.jsonl` holds both versions and, from the same exporter, the evaluation records;
+  `traces.binpb`, `traces.jsonl.zst` (a 4-byte length before each Zstandard-compressed batch) and
+  `native.jsonl.zst` (one Zstandard stream) hold the same 188 spans, checked by decoding them.
+  `collector/rotated/` is one run of the old version with 18 repeats (144 conversations) through
+  an exporter that rotates at 1 MB: two files, joined by trace id.
+- `crash/crash.jsonl`: c01 and c02 whole; for c03, the one model call that ended before the process
+  stopped, with its `case.id`; no root.
+- `strands/session.jsonl`: three turns of one conversation of the new version (the prompts of c01,
+  c02 and c06) to one agent, each turn its own trace with Strands' agent span as its root, every
+  span carrying `session.id` `session-0001`; no harness root, so no `eval.outcome`.
+- `openllmetry/v0.47-*` and `mlflow/*` are a Collector's file-exporter output.
+- Kept: trace and span ids, times, `service.instance.id`, the SDKs' and tools' version attributes,
+  Logfire's `process.pid` and `os.*`, and the stack traces in exception events (paths under
+  `/Users/Shared/trace-fixture/`).
+
+**The one edit**, by `ingest/scrub_identifiers.py`, in the four `logfire/` files: the machine's
+`host.id` (a hardware UUID) replaced by `00000000-0000-0000-0000-000000000000` and its `host.name` by
+`host`. A scan of every file for the user's name, home folder, temporary folders, host name, email
+addresses and key shapes, the binary files decoded, then found no hit.
