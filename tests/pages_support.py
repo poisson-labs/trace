@@ -371,8 +371,8 @@ SAVES: dict[str, tuple[str, list[str]]] = {
     "changes tables": ("tables", ["changes", "old", "new", "--store", "tables", "--event", "missed"]),
 }
 # the ids the design's mockups show, which the Prove store's saves give
-MOCKUP_IDS = {"where after": "13c7d6008e73d824", "where before": "a69a60ecfbd40931", "compare": "004ef6df2b56cae9",
-              "fix-check": "2ef6dc12196c5aa9"}
+MOCKUP_IDS = {"where after": "d6a07654e5e57a7a", "where before": "6d50c772efaa14a2", "compare": "697d54041a23c61a",
+              "fix-check": "b3fe592aac06ea7f"}
 
 
 def build_work(tmp: Path) -> Path:
