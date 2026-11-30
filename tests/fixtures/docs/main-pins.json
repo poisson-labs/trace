@@ -2426,7 +2426,7 @@
   "doctor": [
    [
     0,
-    "  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave\n",
+    "  readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave, otel\n",
     ""
    ]
   ],

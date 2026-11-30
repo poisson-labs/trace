@@ -6,7 +6,7 @@ What the docs set holds, in one place (each test file's opening says which invar
 the pages
     ``README.md``; ``CONTRIBUTING.md``; ``CHANGELOG.md``; under ``docs/``: ``commands.md``,
     ``config.md``, ``how-it-decides.md``, ``handover.md``, ``app.md``, ``python.md``,
-    ``setup-with-your-agent.md``; the ten pages of ``docs/integrations/``; and the sixteen
+    ``setup-with-your-agent.md``; the eleven pages of ``docs/integrations/``; and the seventeen
     recipes of ``docs/recipes/`` (``RECIPES``). The look standard (``docs/cli-look.md``) is not
     Trace's to change.
 ``tools/docs_check.py``
@@ -80,7 +80,7 @@ CHECKER = REPO / "tools" / "docs_check.py"
 WORKFLOW = REPO / ".github" / "workflows" / "ci.yml"
 GITHUB = "https://github.com/poisson-labs/trace/blob/main/"
 
-#: The ten tools beside Prove's own stores, in the order every listing gives them: the command
+#: The eleven tools beside Prove's own stores, in the order every listing gives them: the command
 #: word, the name a sentence gives it, and how a sentence may name it (a pattern).
 TOOLS: tuple[tuple[str, str, str], ...] = (
     ("deepeval", "DeepEval", r"\bdeepeval\b"),
@@ -93,6 +93,7 @@ TOOLS: tuple[tuple[str, str, str], ...] = (
     ("langsmith", "LangSmith", r"\blangsmith\b"),
     ("braintrust", "Braintrust", r"\bbraintrust\b"),
     ("weave", "Weave", r"\bweave\b"),
+    ("otel", "OpenTelemetry", r"\botel\b|\bOpenTelemetry\b"),
 )
 WORDS = tuple(word for word, _, _ in TOOLS)
 API_TOOLS = ("langsmith", "braintrust", "weave")
@@ -121,6 +122,7 @@ RECIPES: dict[str, str | None] = {
     "from-langsmith.md": "langsmith",
     "from-braintrust.md": "braintrust",
     "from-weave.md": "weave",
+    "from-opentelemetry.md": "otel",
     "a-page-to-send.md": None,
     "into-the-product.md": None,
     "what-it-cannot-say.md": None,
