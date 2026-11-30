@@ -141,7 +141,7 @@ def test_or_37_planted_text_under_every_key_and_carrier_is_kept_nowhere(tmp_path
     (row,) = rows(tmp_path / "s", RUN)
     held = {s["span_id"]: s for s in stored_spans(row)}[built.ids["llm2"]]
     assert held["attrs"].get("url.full") == "https://api.example.com:8443", held["attrs"]
-    assert held["error"] is None and held["input"] is None and held["output"] is None
+    assert held["error"] == "STATUS_CODE_ERROR" and held["input"] is None and held["output"] is None
 
 
 # ---------- OR-38 ----------
