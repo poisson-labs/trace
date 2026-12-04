@@ -3,9 +3,10 @@
     python .github/release/history.py
 
 A commit passes when its author and its committer are both the work identity, name and
-address, and its message carries no assistant's attribution line. No commit is excepted, and
-neither is one GitHub made: a merge made on the site is committed as GitHub, so a pull request
-is merged from a checkout, where the merge is committed and signed under the work identity.
+address, and its message carries no assistant's attribution line. One commit is excepted, by
+its full hash, and no other: ``EXCEPTED`` below. A merge made on GitHub's site is committed as
+GitHub and fails, so a pull request is merged from a checkout, where the merge is committed and
+signed under the work identity.
 Prints one line for each commit that fails, saying what it found; exits 1 if any does. Needs
 the whole history (``fetch-depth: 0``).
 """
@@ -26,6 +27,13 @@ ATTRIBUTION = re.compile(
     r"|generated (with|by) .*\b(claude|chatgpt|copilot|gemini|cursor|codex|ai)\b",
     re.IGNORECASE | re.MULTILINE,
 )
+#: The one commit let through by its hash: main's merge of pull request 10. It was merged on
+#: GitHub's site, so its committer is GitHub <noreply@github.com> and its author is the work
+#: address under another spelling of the name. The check reads a merge only once it is on
+#: main, so it could not refuse this one first. It cannot be replaced: main refuses
+#: force-pushes and takes changes only through a pull request. Only this exact full hash is
+#: excepted; any other commit under those identities still fails.
+EXCEPTED = "148990c4f35c4fe13857eff1c13ee899e51f25fd"
 #: What ``git log`` is asked for, one record a commit: the hash, the author's name and address,
 #: the committer's, then the message.
 FORMAT = "%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x1e"
@@ -36,6 +44,8 @@ def problems(commits: Iterable[tuple[str, str, str, str, str, str]]) -> list[str
     each commit -> one line for each commit that fails."""
     out = []
     for sha, author, author_address, committer, committer_address, message in commits:
+        if sha == EXCEPTED:
+            continue
         why = [f"{role} {name} <{address}>"
                for role, name, address in (("author", author, author_address),
                                            ("committer", committer, committer_address))
