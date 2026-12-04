@@ -64,7 +64,21 @@ packages = ["src/poisson_trace"]
 
 [tool.hatch.build.targets.sdist]
 # the repository's ignore file is not part of the source a user gets (with hatch_build.py)
-exclude = ["/.gitignore"]
+# Local scratch and environment folders a checkout holds never go in the archive, whether or not
+# the ignore file names them: hatchling reads .gitignore, not .git/info/exclude.
+exclude = [
+    "/.gitignore",
+    "/.work",
+    "/.venv*",
+    "/venv",
+    "/.tox",
+    "/.nox",
+    "/.claude",
+    "/.hypothesis",
+    "/.mypy_cache*",
+    "/.pytest_cache",
+    "/.ruff_cache",
+]
 
 [tool.hatch.build.targets.sdist.hooks.custom]
 

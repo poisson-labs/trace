@@ -12,6 +12,9 @@ dist/
 .venv*/
 venv/
 
+# Local scratch folder (virtual environments, run output)
+.work/
+
 # Testing / tooling caches
 .pytest_cache/
 .hypothesis/
