@@ -15,6 +15,9 @@ the assistant attribution it already refuses.
 - it still fails on a message that names an assistant, and says both faults of one commit on
   one line;
 - one faulty commit anywhere in the history fails it, not the newest alone;
+- no commit is excepted by its hash but one, main's merge of pull request 10, which was made on
+  GitHub's site, so is committed as GitHub, and cannot be rewritten because main refuses
+  force-pushes;
 - the release workflow runs it over the whole history, in the job every other job waits for.
 - CI runs it too, on every event, over the whole history: on a pull request over the pull
   request's own commits, so a commit under another identity shows before it reaches main.
@@ -142,8 +145,15 @@ def test_one_faulty_commit_deep_in_the_history_fails_it(tmp_path: Path) -> None:
     assert ran.stdout.splitlines() == [f"{made[1][:12]}: committer TaylorKolasinski <someone@example.com>"]
 
 
-def test_no_commit_is_let_through_by_its_hash() -> None:
-    assert not re.search(r"\b[0-9a-f]{40}\b", CHECK.read_text(encoding="utf-8")), "no commit is excepted by its hash"
+#: The one commit the check lets through by its hash: main's merge of pull request 10, made on
+#: GitHub's site and so committed as GitHub, which cannot be rewritten because main refuses
+#: force-pushes. No other commit is excepted.
+EXCEPTED = "148990c4f35c4fe13857eff1c13ee899e51f25fd"
+
+
+def test_no_commit_but_the_one_merge_is_let_through_by_its_hash() -> None:
+    held = re.findall(r"\b[0-9a-f]{40}\b", CHECK.read_text(encoding="utf-8"))
+    assert held == [EXCEPTED], f"only {EXCEPTED} is excepted by its hash, and once: {held}"
 
 
 def test_the_release_runs_it_over_the_whole_history() -> None:
