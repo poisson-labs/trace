@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 — unreleased
+
+### Where runs die, and whether a change helped
+
+- `where` and `compare` take `--scenario NAME` (`scenario=` in Python): every number is
+  computed on the conversations of that one scenario, as the run stored it, matched exactly.
+  Their JSON then carries `scenario`, with the name and how many of the run's rows it holds;
+  without the option nothing changes. A name the run does not hold, a run with no scenarios
+  and an imported run are refused, with exit code 1.
+
 ## 0.2.0 — 2026-11-30
 
 ### Results from other tools

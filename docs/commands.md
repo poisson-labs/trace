@@ -378,9 +378,9 @@ poisson-trace where --help
 ```
 usage: poisson-trace where [-h] [--store ROOT] [--event NAME] [--config PATH]
                            [--by kind|step] [--at STEP] [--timings]
-                           [--timings-of HASH:REPLICATE] [--boot B] [--seed S]
-                           [--svg FILE] [--force] [--save] [--out DIR]
-                           [--json] [--debug]
+                           [--timings-of HASH:REPLICATE] [--scenario NAME]
+                           [--boot B] [--seed S] [--svg FILE] [--force]
+                           [--save] [--out DIR] [--json] [--debug]
                            RUN
 
 The share of one stored run's episodes not yet failed at each step index, the
@@ -414,6 +414,9 @@ options:
                         conversation with this config hash and replicate
                         index; repeatable, and implies --timings (no default:
                         with --timings, every conversation)
+  --scenario NAME       read only the conversations of this scenario: the
+                        run's scenario value as Prove stored it, matched
+                        exactly (no default: every conversation)
   --boot B              bootstrap resamples of the inputs, for the bands
                         (default: 1000)
   --seed S              the bootstrap's seed (default: 0)
@@ -439,6 +442,18 @@ many ended there. With `--timings` it adds `timings`, each try's step times, and
 `--timings-of HASH:REPLICATE` the `timings` of the tries named only. Neither key is in the
 report. Their layout is on [the handover page](handover.md#steps-and-timings).
 
+`--scenario NAME` reads only the conversations of one scenario: the rows whose `scenario`
+value, as Prove stored it in the run's config, is NAME, matched exactly, with no change of case,
+spaces or Unicode form. Every number is computed on those rows as if the run held no others:
+the tally, the placement, the curve and its band, the kinds, `steps` and `timings`. `--event` is
+still checked against the whole run, and an outcome the run carries and the scenario does not
+is allowed, with a line saying so. The report names the scenario, and `--json` adds one key
+after `run`, `scenario`, with the name, the scenario's rows and the run's rows; without the
+option the output is what it was. A name is one line of at most 80 characters, given once. A
+name the run does not hold (the names it holds are listed), a run with no scenarios and an
+imported run are refused with exit code `1`. `fix-check` and `changes` read whole runs and do
+not take it.
+
 ## `poisson-trace compare`
 
 `compare` reads two runs, a before and an after, and says whether tries fail sooner or later along the workflow in one than in the other. It needs runs that carry traces.
@@ -453,8 +468,9 @@ poisson-trace compare --help
 usage: poisson-trace compare [-h] [--store ROOT] [--event NAME]
                              [--config PATH] [--by kind|step] [--at STEP]
                              [--timings] [--timings-of HASH:REPLICATE]
-                             --max-mde-hr X [--alpha A] [--verdicts FILE]
-                             [--save] [--out DIR] [--force] [--json] [--debug]
+                             [--scenario NAME] --max-mde-hr X [--alpha A]
+                             [--verdicts FILE] [--save] [--out DIR] [--force]
+                             [--json] [--debug]
                              A B
 
 Two stored runs, a before (A) and an after (B), compared: the log-rank test
@@ -490,6 +506,9 @@ options:
                         conversation with this config hash and replicate
                         index; repeatable, and implies --timings (no default:
                         with --timings, every conversation)
+  --scenario NAME       read only the conversations of this scenario: the
+                        run's scenario value as Prove stored it, matched
+                        exactly (no default: every conversation)
   --max-mde-hr X        the largest minimum detectable hazard ratio you
                         accept, such as 1.5 (default: max_mde_hr in
                         trace.toml's [check], else none)
@@ -517,6 +536,14 @@ With `--json`, `compare` also prints `steps`, one list for each run on one share
 With `--timings` it adds each run's `timings`, and with `--timings-of HASH:REPLICATE` the
 `timings` of the tries named only, in both runs: one name fetches a try and its pair. Their
 layout is on [the handover page](handover.md#steps-and-timings).
+
+`--scenario NAME` reads one scenario of both runs, as it does on `where`: the test, the cells,
+the failures by kind, the measures and a saved verdict's charts are all computed on the two
+scenarios' rows, and `--json` adds `scenario` after `runs`, with the name and each run's rows
+under `a` and `b`. A `--verdicts` file is joined onto the whole runs before the scenario is
+taken. Both runs must hold the scenario: a name one of them lacks is refused with exit code
+`1`, as is an imported run or a run with no scenarios, and a scenario with no traces on a side
+is refused as a run with no traces is.
 
 An example, on the two runs of one airline agent under `tests/fixtures/tau2` in a clone of
 the repository, ten minutes apart with nothing changed between them:

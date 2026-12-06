@@ -83,7 +83,8 @@ of them, as `--json` prints it and as a bundle's `result.json` holds it:
 
 `poisson-trace.where/1`, `poisson-trace.compare/1` and `poisson-trace.fix-check/2` are stable
 under this promise: `where/1` and `compare/1` with `steps` and `timings`, and with
-`--timings-of`, which asks for the timings of named tries alone.
+`--timings-of`, which asks for the timings of named tries alone, and with `--scenario`, which
+adds `scenario`.
 
 What the main keys of `result.json` mean:
 
@@ -97,6 +98,7 @@ What the main keys of `result.json` mean:
 | `run` or `runs` | the run or the two runs read, each with its `run_id` and its `run_name` |
 | `steps` | on `where` and `compare`: for every step, how many tries reached it and how many ended there. Optional; see [Steps and timings](#steps-and-timings) |
 | `timings` | on `where` and `compare` run with `--timings` or `--timings-of`: each try's step times. Optional; see [Steps and timings](#steps-and-timings) |
+| `scenario` | on `where` and `compare` run with `--scenario`: the one scenario read, right after `run` or `runs`. On `where`, `name`, the scenario's `rows` and the run's `run_rows`, as `{"name": "on_time_complaint", "rows": 120, "run_rows": 480}`; on `compare`, `name`, and each run's `rows` and `run_rows` under `a` and `b`. Optional: absent, not null, when the whole runs were read, so a document written without the option is as it was |
 | `cannot_say` | the sentences the report ends with: what this result cannot say |
 | `versions` | the versions of Trace and Prove that wrote it |
 
@@ -289,7 +291,9 @@ next: poisson-trace report bundle
 It checks that every file `handover.json` and `artifact.json` list is there with the digest
 and the size listed; that `result.json` has every key of the table above; that `steps` and
 `timings`, when a `where` or `compare` bundle has them, have the keys and the types the last
-section gives; that the first line of `report.md` is the verdict and the sentence of
+section gives; that `scenario`, when a `where` or `compare` bundle has it, is an object with a
+`name` that is not empty and `rows` and `run_rows` that are whole numbers, at least 0 (on
+`compare`, under each of `a` and `b`); that the first line of `report.md` is the verdict and the sentence of
 `result.json`; and that nothing Trace never hands over is in it. It exits 0 when the bundle is whole. It exits 4 when it is not,
 with one line that says what is wrong. It exits 1 when `DIR` is missing, is not a folder or
 holds no `handover.json`. Run it in your own tests over what Trace wrote: it is the test both
