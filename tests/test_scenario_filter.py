@@ -27,8 +27,8 @@ filtered reading is held whole against the reading of a run that holds only thos
 **Matching and names**
 
 - SF.8: exact match, code point for code point.
-- SF.9, SF.10: a name the run does not hold: exit 5, the names it holds listed, nothing written.
-- SF.11, SF.12: a run with no scenarios, and an imported run: exit 5, each its own sentence.
+- SF.9, SF.10: a name the run does not hold: exit 1, the names it holds listed, nothing written.
+- SF.11, SF.12: a run with no scenarios, and an imported run: exit 1, each its own sentence.
 - SF.13: the order of the checks.
 - SF.14, SF.15: the parser's lines: empty, over 80 characters, a control character, twice.
 
@@ -51,8 +51,8 @@ filtered reading is held whole against the reading of a run that holds only thos
 **The words**
 
 - SF.23: the report's lines naming the scenario. SF.24: next commands carry ``--scenario``.
-- SF.25: a scenario with no traces. SF.26: the API. SF.27: the pages. SF.28: exit code 5 in the
-  docs. SF.29: the ``cs`` scenarios. SF.30: an 80-character name. SF.31: the docs check.
+- SF.25: a scenario with no traces. SF.26: the API. SF.27: the pages. SF.28: no new exit code,
+  the exit tables as main's. SF.29: the ``cs`` scenarios. SF.30: an 80-character name. SF.31: the docs check.
 - SF.32: the failure kinds and measures of a filtered ``compare``, and its verdicts join.
 - SF.33: the order of the notes and detail lines. SF.34: the terminal app. SF.35: the charts.
 - SF.36: ``compare`` of a scenario with no traces on either side.
@@ -574,7 +574,7 @@ def test_sf_8_a_name_selects_only_its_own_rows(name: str) -> None:
 def test_sf_8_a_number_is_no_name(name: str) -> None:
     """A stored number is no scenario, however its text is written: it is neither matched nor
     listed."""
-    _refused(ran(where_argv("N", "--scenario", name)), 5, f"the run N has no scenario {name}; {N_LISTED}",
+    _refused(ran(where_argv("N", "--scenario", name)), 1, f"the run N has no scenario {name}; {N_LISTED}",
              "poisson-trace where N --store sf --event unresolved")
 
 
@@ -584,8 +584,8 @@ UNHELD = "on_time_complain"
 UNHELD_MESSAGE = f"the run M has no scenario {UNHELD}; {M_LISTED}"
 
 
-def test_sf_9_a_name_the_run_does_not_hold_is_exit_5() -> None:
-    _refused(ran(where_argv("M", "--scenario", UNHELD)), 5, UNHELD_MESSAGE,
+def test_sf_9_a_name_the_run_does_not_hold_is_exit_1() -> None:
+    _refused(ran(where_argv("M", "--scenario", UNHELD)), 1, UNHELD_MESSAGE,
              "poisson-trace where M --store sf --event unresolved")
 
 
@@ -594,7 +594,7 @@ def test_sf_9_and_nothing_is_written(tmp_path: Path, write: tuple[str, ...]) -> 
     work = fresh(tmp_path)
     before = _snapshot(work / "sf")
     out = cli(work, where_argv("M", "--scenario", UNHELD, *write))
-    assert (out.code, out.out) == (5, ""), out.text
+    assert (out.code, out.out) == (1, ""), out.text
     assert _first_error(out) == f"error: {UNHELD_MESSAGE}", out.err
     assert not (work / "d").exists() and not (work / "c.svg").exists()
     assert _snapshot(work / "sf") == before
@@ -610,7 +610,7 @@ def test_sf_9_and_nothing_is_written(tmp_path: Path, write: tuple[str, ...]) -> 
     ("M-complaint", "its one scenario is on_time_complaint"),
 ], ids=["M", "Q", "N", "M-complaint"])
 def test_sf_10_the_names_the_run_holds_are_listed(run: str, listed: str) -> None:
-    _refused(ran(where_argv(run, "--scenario", "nope")), 5, f"the run {run} has no scenario nope; {listed}",
+    _refused(ran(where_argv(run, "--scenario", "nope")), 1, f"the run {run} has no scenario nope; {listed}",
              f"poisson-trace where {run} --store sf --event unresolved")
 
 
@@ -623,10 +623,10 @@ NO_SCENARIOS = "has no scenarios: none of its conversations was stored with a sc
                                                ("tau2", TAU2_PILOT, "unsolved"), ("sf", "P", "unsolved"),
                                                ("sf", "P2", "unsolved")],
                          ids=["tau2 a", "tau2 b", "tau2 pilot", "P", "P2"])
-def test_sf_11_a_run_with_no_scenario_axis_is_exit_5(store: str, run: str, event: str) -> None:
+def test_sf_11_a_run_with_no_scenario_axis_is_exit_1(store: str, run: str, event: str) -> None:
     argv = ["where", run, "--store", store, "--event", event]
     word, following = _today(read_only(), argv)
-    _refused(ran([*argv, "--scenario", "x"]), 5, f"the run {word} {NO_SCENARIOS}", following)
+    _refused(ran([*argv, "--scenario", "x"]), 1, f"the run {word} {NO_SCENARIOS}", following)
 
 
 # ---------- SF.12 ----------
@@ -642,16 +642,16 @@ def _imported(word: str, tool: str) -> str:
     (["where", "new", "--store", "tables", "--event", "missed"], "table"),
     (["where", "files/junit-folder", "--event", "met"], "junit"),
 ], ids=["junit", "table", "folder"])
-def test_sf_12_an_imported_run_is_exit_5_naming_its_tool(argv: list[str], tool: str) -> None:
+def test_sf_12_an_imported_run_is_exit_1_naming_its_tool(argv: list[str], tool: str) -> None:
     word, following = _today(read_only(), argv)
-    _refused(ran([*argv, "--scenario", "x"]), 5, _imported(word, tool), following)
+    _refused(ran([*argv, "--scenario", "x"]), 1, _imported(word, tool), following)
 
 
-def test_sf_12_a_langsmith_import_is_exit_5_naming_its_tool() -> None:
+def test_sf_12_a_langsmith_import_is_exit_1_naming_its_tool() -> None:
     work = _langsmith()
     argv = ["where", "new", "--store", "lst", "--event", "missed"]
     word, following = _today(work, argv)
-    _refused(cli(work, [*argv, "--scenario", "x"]), 5, _imported(word, "langsmith"), following)
+    _refused(cli(work, [*argv, "--scenario", "x"]), 1, _imported(word, "langsmith"), following)
 
 
 # ---------- SF.13 ----------
@@ -659,20 +659,20 @@ def test_sf_12_a_langsmith_import_is_exit_5_naming_its_tool() -> None:
 
 def test_sf_13_a_mistyped_scenario_is_refused_before_a_mistyped_event() -> None:
     out = ran(where_argv("M", "--scenario", "nope", event="nope"))
-    assert (out.code, out.out) == (5, ""), out.text
+    assert (out.code, out.out) == (1, ""), out.text
     assert _first_error(out) == f"error: the run M has no scenario nope; {M_LISTED}", out.err
 
 
 def test_sf_13_and_before_an_unheld_timings_of() -> None:
     out = ran(where_argv("M", "--scenario", "nope", "--timings-of", NOT_A_PAIR))
-    assert (out.code, out.out) == (5, ""), out.text
+    assert (out.code, out.out) == (1, ""), out.text
     assert _first_error(out) == f"error: the run M has no scenario nope; {M_LISTED}", out.err
 
 
 def test_sf_13_an_import_with_an_unknown_name_is_the_import_s_refusal(tmp_path: Path) -> None:
     work = _f3b(tmp_path)
     out = cli(work, ["where", "ju", "--store", "sf", "--event", "missed", "--scenario", "nope"])
-    assert (out.code, out.out) == (5, ""), out.text
+    assert (out.code, out.out) == (1, ""), out.text
     assert _first_error(out) == f"error: {_imported('ju', 'junit')}", out.err
 
 
@@ -715,7 +715,7 @@ def test_sf_14_the_parser_refuses_a_name_no_run_can_hold(verb: str, name: str, s
 @pytest.mark.parametrize("name", ["a\tb", "z" * 80], ids=["tab", "80"])
 def test_sf_14_a_tab_and_80_characters_pass_the_parser(name: str) -> None:
     out = ran(where_argv("M", "--scenario", name))
-    assert (out.code, out.out) == (5, ""), out.text
+    assert (out.code, out.out) == (1, ""), out.text
 
 
 def test_sf_14_a_held_80_character_name_is_read_and_a_held_81_is_not() -> None:
@@ -808,7 +808,7 @@ def _next_compare(a: str, b: str, event: str = "unresolved") -> str:
                      "value, so --scenario has nothing to choose"),
 ], ids=["one side", "one side, a lacking", "neither", "no scenarios before one side", "both no scenarios"])
 def test_sf_18_compare_s_refusals_in_their_order(a: str, b: str, name: str, message: str) -> None:
-    _refused(ran(compare_argv(a, b, "--scenario", name)), 5, message, _next_compare(a, b))
+    _refused(ran(compare_argv(a, b, "--scenario", name)), 1, message, _next_compare(a, b))
 
 
 @pytest.mark.parametrize("a, b, message", [
@@ -820,7 +820,7 @@ def test_sf_18_compare_s_refusals_in_their_order(a: str, b: str, name: str, mess
 ], ids=["two tools", "import and M", "M and import", "import and P"])
 def test_sf_18_an_import_on_either_side_is_refused_first(tmp_path: Path, a: str, b: str, message: str) -> None:
     work = _f3b(tmp_path)
-    _refused(cli(work, compare_argv(a, b, "--scenario", COMPLAINT, event="missed")), 5, message,
+    _refused(cli(work, compare_argv(a, b, "--scenario", COMPLAINT, event="missed")), 1, message,
              _next_compare(a, b, "missed"))
 
 
@@ -1103,11 +1103,11 @@ def test_sf_26_a_value_the_flag_refuses_is_a_value_error(verb: str, value: Any, 
 
 
 @pytest.mark.parametrize("verb", ["where", "compare"])
-def test_sf_26_a_name_not_held_is_a_refusal_with_exit_5(verb: str) -> None:
+def test_sf_26_a_name_not_held_is_a_refusal_with_exit_1(verb: str) -> None:
     call = _api_where if verb == "where" else _api_compare
     got = attempt(call(scenario="nope"), read_only()).refusal
     out = ran(where_argv("M", "--scenario", "nope") if verb == "where" else compare_argv("M", "M2", "--scenario", "nope"))
-    assert got is not None and got.exit_code == 5
+    assert got is not None and got.exit_code == 1
     message, following = out.err.splitlines()
     assert got.message == message.removeprefix("error: ")
     assert got.next == (following.removeprefix("  next: "),)
@@ -1138,22 +1138,45 @@ def test_sf_27_the_pages_link_the_whole_run_s_where_and_name_the_scenario(tmp_pa
 
 # ---------- SF.28 ----------
 
-EXIT_5 = "the scenario asked for is not in the run: a name it does not hold, a run with no scenarios, or an imported run"
+#: The rows of the "Exit codes" tables of docs/cli-look.md and docs/commands.md, as main has them.
+MAIN_EXIT_ROWS = {
+    "docs/cli-look.md": [
+        '| 0 | done: the result is printed, whatever it says |',
+        '| 1 | refused: nothing was spent or written |',
+        '| 2 | the command line is wrong (usage) |',
+        '| 3 | stopped or failed after work started, or an unexpected failure; what was kept is printed |',
+        '| 4 | a check you asked for did not pass |',
+        '| 130 | interrupted |',
+    ],
+    "docs/commands.md": [
+        '| `0` | the result is printed, whatever it says; *too small to tell* is a result |',
+        '| `1` | refused; nothing was written |',
+        '| `2` | the command line is wrong |',
+        '| `3` | a failure after work started, or an unexpected failure |',
+        '| `4` | a check you asked for did not pass: `doctor` not ready, `handover --check` not whole |',
+        '| `130` | stopped with Ctrl-C |',
+    ],
+}
 
 
-def test_sf_28_the_exit_tables_have_a_row_for_5() -> None:
-    look = (REPO / "docs" / "cli-look.md").read_text(encoding="utf-8").splitlines()
-    commands = (REPO / "docs" / "commands.md").read_text(encoding="utf-8").splitlines()
-    assert f"| 5 | {EXIT_5} |" in look
-    assert f"| `5` | {EXIT_5} |" in commands
+def _exit_rows(path: Path) -> list[str]:
+    """The rows of a page's "Exit codes" table."""
+    table = path.read_text(encoding="utf-8").split("## Exit codes", 1)[1].split("\n## ", 1)[0]
+    return [line for line in table.splitlines() if line.startswith("| ") and not line.startswith("| code ")]
 
 
-def test_sf_28_the_code_is_named_and_listed() -> None:
+def test_sf_28_the_exit_tables_are_main_s() -> None:
+    """The scenario refusals take the refusal's code, 1: no row is added to either table."""
+    for page, rows in MAIN_EXIT_ROWS.items():
+        assert _exit_rows(REPO / page) == rows, page
+
+
+def test_sf_28_no_code_is_added() -> None:
     from look_support import EXIT_CODES
-    from poisson_trace import look
 
-    assert look.NOT_IN_RUN == 5
-    assert 5 in {int(c) for c in EXIT_CODES}
+    assert set(EXIT_CODES) == {0, 1, 2, 3, 4, 130}
+    out = ran(where_argv("M", "--scenario", "nope"))
+    assert out.code == 1, out.text
 
 
 # ---------- SF.29 ----------
