@@ -693,6 +693,7 @@ def _check_result(folder: Path, verb: str) -> dict[str, Any]:
                     raise Invalid(f"result.json's runs.{arm} lacks its {key}")
     if verb in ("where", "compare"):
         _check_steps_and_timings(result, verb)
+        _check_scenario(result, verb)
     if result["verdict"] not in VERDICTS[verb]:
         raise Invalid(
             f"result.json's verdict {json.dumps(result['verdict'])} is not one {verb} gives "
@@ -703,6 +704,33 @@ def _check_result(folder: Path, verb: str) -> dict[str, Any]:
 
 def _is_whole(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _counts_rows(value: Any) -> bool:
+    """A scenario's rows and its run's rows: each a whole number, at least 0."""
+    return isinstance(value, Mapping) and all(
+        _is_whole(value.get(key)) and value[key] >= 0 for key in ("rows", "run_rows")
+    )
+
+
+def _check_scenario(result: Mapping[str, Any], verb: str) -> None:
+    """``scenario``, where a reading of one scenario carries it: its name, and its rows and the
+    run's rows (on ``compare``, each run's, under ``a`` and ``b``). A bundle without it read the
+    whole runs and is whole; keys beyond these are taken, since keys are only ever added.
+    Whether the numbers agree with the rest of the document is how Trace made it, not checked
+    here."""
+    if "scenario" not in result:
+        return
+    held = result["scenario"]
+    whole = isinstance(held, Mapping) and isinstance(held.get("name"), str) and bool(held["name"])
+    if whole:
+        whole = (
+            _counts_rows(held)
+            if verb == "where"
+            else _counts_rows(held.get("a")) and _counts_rows(held.get("b"))
+        )
+    if not whole:
+        raise Invalid("result.json's scenario is not a scenario object")
 
 
 def _is_whole_or_null(value: Any) -> bool:

@@ -163,6 +163,8 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
+    # the one scenario where and compare read, or None for the whole runs
+    ns.scenario = getattr(ns, "scenario", None)
 
 
 def _ceilings(held: Any, flags: Sequence[tuple[str, float]]) -> dict[str, float]:
@@ -620,10 +622,28 @@ def _flags(ns: argparse.Namespace) -> list[str]:
     return [*words, *ns.config_flags, *ns.reader_flags]
 
 
-def _next(index: Any, verb: str, runs: Sequence[Any], ns: argparse.Namespace, *extra: str) -> str:
-    """A next command: the runs by the words that reach them, the store and the events given."""
+def _next(
+    index: Any,
+    verb: str,
+    runs: Sequence[Any],
+    ns: argparse.Namespace,
+    *extra: str,
+    whole: bool = False,
+) -> str:
+    """A next command: the runs by the words that reach them, the store and the events given,
+    and to where and compare the scenario read, unless ``whole`` asks for the whole runs."""
     words = (look.word(index.word_for(r)) for r in runs)
-    return look.command("poisson-trace", verb, *words, *_flags(ns), *extra)
+    chosen = [] if whole else _scenario_words(ns, verb)
+    return look.command("poisson-trace", verb, *words, *_flags(ns), *chosen, *extra)
+
+
+def _scenario_words(ns: argparse.Namespace, verb: str) -> list[str]:
+    """``--scenario NAME`` as a next command to where or compare carries it; none to another
+    verb, which reads the whole runs."""
+    name = getattr(ns, "scenario", None)
+    if name is None or verb not in ("where", "compare"):
+        return []
+    return [look.option("--scenario", name)]
 
 
 def _enveloped(
@@ -698,6 +718,167 @@ def _no_traces(run: Any) -> str:
     return (
         f"This run has no traces{_from(run)}, so there is no step to place it on; fix-check and "
         "changes read it."
+    )
+
+
+# ---------- one scenario of a run ----------
+
+# Prove's marks on a row with no outcome: one that timed out, and one the infrastructure
+# failed (the space after the colon is part of the mark). A scenario's rows are counted by
+# Prove's own rule for a whole run, so a scenario's tally is Prove's tally of a run holding
+# only those rows.
+_TIMEOUT_MARK = "timeout"
+_INFRA_MARK = "infra: "
+
+
+def _scenario_of(config: Any) -> str | None:
+    """The scenario a row was stored in: its config's ``scenario`` value when that is text that
+    is not empty; None for a row of no scenario (no such key, a number, a list, null, "")."""
+    if isinstance(config, Mapping):
+        value = config.get("scenario")
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def _scenarios(frame: Any) -> list[str]:
+    """The scenarios a run's rows hold, each once, in code-point order whatever order the rows
+    were written in."""
+    return sorted({s for s in (_scenario_of(c) for c in frame["config"]) if s is not None})
+
+
+def _in_scenario(frame: Any, name: str) -> Any:
+    """The rows of one scenario, its name matched code point for code point (no case folding,
+    no trimming, no normalising), in the store's order."""
+    keep = [_scenario_of(c) == name for c in frame["config"]]
+    return frame[keep].reset_index(drop=True)
+
+
+def _tally_of(frame: Any) -> Any:
+    """Rows counted as Prove counts a whole run: an outcome stored is ``with_outcome``; with
+    none, exactly the timeout mark is ``timed_out``, the infra mark ``infra`` and anything else
+    ``other``."""
+    from poisson_prove.store import RunTally
+
+    with_outcome = timed_out = infra = 0
+    for outcome, error in zip(frame["outcome"], frame["error"], strict=True):
+        if not _no_value(outcome):
+            with_outcome += 1
+        elif error == _TIMEOUT_MARK:
+            timed_out += 1
+        elif isinstance(error, str) and error.startswith(_INFRA_MARK):
+            infra += 1
+    rows = len(frame)
+    no_outcome = rows - with_outcome
+    return RunTally(
+        rows=rows,
+        with_outcome=with_outcome,
+        no_outcome=no_outcome,
+        timed_out=timed_out,
+        infra=infra,
+        other=no_outcome - timed_out - infra,
+    )
+
+
+def _held_names(names: Sequence[str]) -> str:
+    """Scenarios as a refusal lists them, each written as a word: all of them, or the first ten
+    and how many more."""
+    from poisson_trace.names import SHOWN, escaped_word
+
+    words = [escaped_word(n) for n in names[:SHOWN]]
+    if len(names) > SHOWN:
+        return f"{', '.join(words)} and {count(len(names) - SHOWN)} more"
+    return look.listed(words)
+
+
+def _whose_scenarios(whose: str, names: Sequence[str]) -> str:
+    if len(names) == 1:
+        return f"{whose} one scenario is {_held_names(names)}"
+    return f"{whose} scenarios are {_held_names(names)}"
+
+
+def _refuse_scenario(
+    ns: argparse.Namespace,
+    index: Any,
+    runs: Sequence[Any],
+    frames: Sequence[Any],
+    following: str,
+) -> None:
+    """Refuse ``--scenario`` where it has nothing to choose, each check over every run read
+    before the next: a run that was imported, a run with no scenarios, a name no run holds,
+    and on two runs a name one of them lacks (a comparison of one scenario needs it on both
+    sides)."""
+    from poisson_trace.names import escaped_word
+
+    name = escaped_word(ns.scenario)
+    words = [look.word(index.word_for(r)) for r in runs]
+    imported = [(w, r) for w, r in zip(words, runs, strict=True) if r.imported]
+    if imported:
+        tools = list(dict.fromkeys(r.backend[len("import:") :] for _, r in imported))
+        if len(imported) == 1:
+            said = f"the run {imported[0][0]} was imported from {tools[0]}"
+        else:
+            said = (
+                f"the runs {look.listed([w for w, _ in imported])} were imported from "
+                f"{look.listed(tools)}"
+            )
+        raise _Refusal(
+            f"{said}, and an imported run has no scenarios, so --scenario has nothing to choose",
+            following,
+        )
+    held = [_scenarios(f) for f in frames]
+    empty = [w for w, names in zip(words, held, strict=True) if not names]
+    if empty:
+        if len(empty) == 1:
+            said = f"the run {empty[0]} has no scenarios: none of its"
+        else:
+            said = f"the runs {look.listed(empty)} have no scenarios: none of their"
+        raise _Refusal(
+            f"{said} conversations was stored with a scenario value, so --scenario has nothing "
+            "to choose",
+            following,
+        )
+    lacking = [i for i, names in enumerate(held) if ns.scenario not in names]
+    if len(lacking) == len(runs) == 1:
+        raise _Refusal(
+            f"the run {words[0]} has no scenario {name}; {_whose_scenarios('its', held[0])}",
+            following,
+        )
+    if len(lacking) == len(runs):
+        union = sorted({n for names in held for n in names})
+        raise _Refusal(
+            f"the runs {look.listed(words)} have no scenario {name}; "
+            f"{_whose_scenarios('their', union)}",
+            following,
+        )
+    if lacking:
+        (i,) = lacking
+        raise _Refusal(
+            f"the run {words[i]} has no scenario {name}, which {words[1 - i]} has; "
+            f"{_whose_scenarios(words[i] + chr(39) + 's', held[i])}",
+            following,
+        )
+
+
+def _outcome_words(outcomes: Sequence[str]) -> str:
+    """``outcome E``, or ``outcomes E and F``, sorted."""
+    listed = sorted(outcomes)
+    return f"outcome {listed[0]}" if len(listed) == 1 else f"outcomes {look.listed(listed)}"
+
+
+def _kept(
+    signals: tuple[dict[str, tuple[Any, ...]], dict[str, tuple[Any, ...]]],
+    cells: Mapping[str, Collection[str]] | None,
+) -> tuple[dict[str, tuple[Any, ...]], dict[str, tuple[Any, ...]]]:
+    """Each arm's rows, before and after the ``--verdicts`` join, kept to the cells read: under
+    ``--scenario``, the cells of the scenario (every row of a cell holds one condition, so one
+    scenario). As they are when the whole runs are read."""
+    if cells is None:
+        return signals
+    before, after = signals
+    return (
+        {arm: tuple(r for r in rows if r.case in cells[arm]) for arm, rows in before.items()},
+        {arm: tuple(r for r in rows if r.case in cells[arm]) for arm, rows in after.items()},
     )
 
 
@@ -929,6 +1110,9 @@ def _settings(ns: argparse.Namespace, verb: str, selecting: Any = None) -> dict[
         came["max_change"] = _came(ns, "--max-change", held is not None and bool(held.max_change))
     if verb in _TWO_RUNS:
         settings["verdicts"], came["verdicts"] = verdicts, _came(ns, "--verdicts")
+    if verb in ("where", "compare") and ns.scenario is not None:
+        # chosen on each command, never by trace.toml; absent, not null, without it
+        settings["scenario"], came["scenario"] = ns.scenario, "flag"
     if verb in ("where", "compare") and (ns.timings or ns.timings_of):
         # asked for by --timings or by --timings-of, which implies it: either way it was asked
         # on the command, so the two ways of asking for the same conversations are one result
@@ -1460,24 +1644,26 @@ def _result_document(
     added: Mapping[str, Any],
     notes: Sequence[str],
     saved_at: str | None,
+    ahead: Sequence[str] = (),
 ) -> dict[str, Any]:
     """``result.json``: the printed JSON with the keys a save adds: the
     summary's lines, the caveats, ``note`` as a list, the versions, and the two-run blocks;
-    ``saved`` and ``next`` last."""
+    ``saved`` and ``next`` last. ``note`` holds ``ahead`` (the scenario read), then the printed
+    note, then ``notes``."""
     from poisson_trace import saved
 
     body = {k: v for k, v in printed.items() if k not in ("saved", "next")}
     out: dict[str, Any] = {}
     for key, value in body.items():
         if key == "note":
-            held = [value] if isinstance(value, str) else list(value)
+            held = [*ahead, *([value] if isinstance(value, str) else list(value))]
             out[key] = [*held, *[n for n in notes if n not in held]]
         else:
             out[key] = value
     more = {
         "summary": [[label, text] for label, text in data.get("_summary") or ()],
         "before_you_act": list(data.get("_before_you_act") or ()),
-        "note": list(notes),
+        "note": [*ahead, *notes],
         "versions": {"trace": saved.trace_version(), "prove": saved.prove_version()},
         **added,
     }
@@ -1518,14 +1704,20 @@ class Counted:
     measures: Any = None
     # what to say of ``timings`` beside the JSON: a list the ceiling cut, or names not listed
     timings_lines: tuple[str, ...] = ()
+    # under --scenario: the line saying which scenario was read and how many rows it holds,
+    # the line naming an event the scenario does not carry, and each arm's cells read
+    scenario_line: str | None = None
+    event_line: str | None = None
+    cells: dict[str, frozenset[str]] | None = None
 
     def diff_part(self) -> None:
         """The failure-type diff of a verb of two runs, read now if not yet: each run's rows as
-        the reader classifies them, after the ``--verdicts`` join."""
+        the reader classifies them, after the ``--verdicts`` join, kept to the cells read."""
         if self.arms is None or self.diff is not None:
             return
         if self.signals is None:
-            self.signals = _signals(self.ns, _arm_runs(self), frozenset(self.ns.event))
+            read = _signals(self.ns, _arm_runs(self), frozenset(self.ns.event))
+            self.signals = _kept(read, self.cells)
         manifests = {arm: manifest for arm, _run, manifest in self.runs}
         self.diff = _taxonomy_diff(
             self.arms, self.signals[1], manifests, _verdict_tries(self), *_team(self.ns)
@@ -1560,7 +1752,7 @@ class Counted:
         """``result.json`` as a save would write it, paths as the call gave them."""
         self.two_run_parts()
         added, notes = _added(self)
-        return _result_document(self.printed(), self.data, added, notes, None)
+        return _result_document(self.printed(), self.data, added, notes, None, _ahead(self))
 
     def markdown(self) -> str:
         return str(self.report.to_markdown())
@@ -1600,11 +1792,17 @@ def _arm_runs(c: Counted) -> list[tuple[str, Any]]:
     return [(arm, run) for arm, run, _manifest in c.runs]
 
 
+def _ahead(c: Counted) -> list[str]:
+    """The note a save puts first: the scenario read."""
+    return [] if c.scenario_line is None else [c.scenario_line]
+
+
 def _added(c: Counted) -> tuple[dict[str, Any], list[str]]:
     """What a save adds to the printed JSON: the failure-type diff, its note when the rules
-    differ, and the continuous measures."""
+    differ, and the continuous measures; the notes after the printed one, an event the
+    scenario does not carry first."""
     added: dict[str, Any] = {}
-    notes: list[str] = []
+    notes: list[str] = [] if c.event_line is None else [c.event_line]
     if c.diff is not None:
         added["failure_taxonomy_diff"] = c.diff[0]
         if c.diff[1] is not None:
@@ -1637,12 +1835,24 @@ def document(c: Counted, d: Delivered) -> dict[str, Any]:
     return doc
 
 
-def details(c: Counted, d: Delivered) -> list[str]:
-    """The detail lines under the verdict line, in the command's order: the join, the SVG
-    written, the bundle written, the verdict saved."""
+def _read_lines(c: Counted) -> list[str]:
+    """The detail lines that say what was read, which a saved report keeps: the scenario, the
+    join, an event the scenario does not carry."""
     out = []
+    if c.scenario_line is not None:
+        out.append(f"  {c.scenario_line}")
     if c.ns.joined is not None:
         out.append(_verdicts_line(c.ns.joined))
+    if c.event_line is not None:
+        out.append(f"  {c.event_line}")
+    return out
+
+
+def details(c: Counted, d: Delivered) -> list[str]:
+    """The detail lines under the verdict line, in the command's order: the scenario read, the
+    join, an event the scenario does not carry, the timings, the SVG written, the bundle
+    written, the verdict saved."""
+    out = _read_lines(c)
     out.extend(f"  {line}" for line in c.timings_lines)
     if d.svg is not None:
         out.append(f"  wrote  {d.svg}")
@@ -2081,21 +2291,48 @@ def where(ns: argparse.Namespace) -> Counted:
     store, index = _named(ns)
     run = index.resolve(ns.run)
     manifest, frame, tally = _load(store, run)
+    this = look.word(index.word_for(run))
     events = frozenset(ns.event)
+    # the outcomes --event is checked against: the whole run's, a scenario or not
     present = _outcomes(frame)
+    chosen: dict[str, Any] | None = None
+    scenario_line = event_line = None
+    if ns.scenario is not None:
+        from poisson_trace.names import escaped_word
+
+        _refuse_scenario(ns, index, [run], [frame], _next(index, "where", (run,), ns, whole=True))
+        # every later step reads the scenario's rows as if the run held only those
+        run_rows = tally.rows
+        frame = _in_scenario(frame, ns.scenario)
+        tally = _tally_of(frame)
+        chosen = {"name": ns.scenario, "rows": tally.rows, "run_rows": run_rows}
+        said = escaped_word(ns.scenario)
+        scenario_line = (
+            f"reads the scenario {said} only: {count(tally.rows)} of the run's "
+            f"{count(run_rows)} rows"
+        )
     missing = sorted(events - present)
     if missing:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the run carries the outcomes: "
             f"{', '.join(sorted(present)) or 'none'}"
         )
+    if chosen is not None:
+        # an event the run carries and the scenario does not is a fact about the scenario
+        lacking = sorted(events - _outcomes(frame))
+        if lacking:
+            event_line = (
+                f"the scenario {said} carries no {_outcome_words(lacking)}; the run's other "
+                "conversations do"
+            )
     rows = conversations(manifest, frame, events=events, by=ns.by)
     named = _timings_named(ns)
     if named is not None:
+        of = f"of the run {this}" if chosen is None else f"of the scenario {said} of the run {this}"
         _refuse_unheld(
             named,
             steps.held(rows),
-            f"of the run {look.word(index.word_for(run))}",
+            of,
             _next(index, "where", (run,), ns, "--timings", "--json"),
         )
     placement = placement_of(rows, manifest, tally)
@@ -2146,6 +2383,8 @@ def where(ns: argparse.Namespace) -> Counted:
         "schema": "poisson-trace.where/1",
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
         "run": _header(run, manifest, placement),
+        # only when one scenario was read: a document without it is the whole run's
+        **({} if chosen is None else {"scenario": chosen}),
         "events": sorted(events),
         "clock": {"unit": "leaf span index", "by": ns.by},
         "curve": curve,
@@ -2175,9 +2414,18 @@ def where(ns: argparse.Namespace) -> Counted:
     data["cannot_say"] = list(CANNOT_SAY)
     traced = _traced(frame)
     svg_refusal = None
-    if not traced:
+    if not traced and chosen is not None:
         svg_refusal = (
-            f"{look.word(index.word_for(run))} has no traces{_from(run)}, so there is no "
+            f"{this} has no traces in the scenario {said}, so there is no curve for --svg to "
+            "draw; fix-check and changes read the whole run"
+        )
+        data["note"] = (
+            f"This run has no traces in the scenario {said}, so there is no step to place it "
+            "on; fix-check and changes read the whole run."
+        )
+    elif not traced:
+        svg_refusal = (
+            f"{this} has no traces{_from(run)}, so there is no "
             "curve for --svg to draw; fix-check and changes read it"
         )
         data["note"] = _no_traces(run)
@@ -2189,7 +2437,6 @@ def where(ns: argparse.Namespace) -> Counted:
     else:
         # compare reads traces, and this run has none: the fix check reads its outcomes
         following = _next(index, "fix-check", (before, run), ns, "--inputs", "all")
-    this = look.word(index.word_for(run))
     data["_how"] = (
         f"it was imported from {run.backend[len('import:') :]}"
         if run.imported
@@ -2199,7 +2446,13 @@ def where(ns: argparse.Namespace) -> Counted:
         data,
         compare=None if before is None else _next(index, "compare", (before, run), ns),
         passing=look.command(
-            "poisson-trace", "where", this, *_reach(ns), "--event", "PASSING-OUTCOME"
+            "poisson-trace",
+            "where",
+            this,
+            *_reach(ns),
+            "--event",
+            "PASSING-OUTCOME",
+            *_scenario_words(ns, "where"),
         ),
         fix_check=(
             look.command("poisson-trace", "fix-check", "OLD", this, *_flags(ns), "--inputs", "all")
@@ -2226,6 +2479,8 @@ def where(ns: argparse.Namespace) -> Counted:
         ns,
         svg_refusal=svg_refusal,
         timings_lines=tuple(timings_lines),
+        scenario_line=scenario_line,
+        event_line=event_line,
     )
 
 
@@ -2292,9 +2547,59 @@ def compare(ns: argparse.Namespace) -> Counted:
     manifest_b, frame_b, tally_b = _load(store, run_b)
     signals = None
     if ns.verdicts is not None or ns.temp_store:
+        # the join is made over the whole runs, as the file was matched against them
         signals = _signals(ns, [("a", run_a), ("b", run_b)], frozenset(ns.event))
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], frozenset(ns.event))
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], frozenset(ns.event))
+    # the outcomes --event is checked against: the whole runs', a scenario or not
+    out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
+    chosen: dict[str, Any] | None = None
+    cells: dict[str, frozenset[str]] | None = None
+    said = scenario_line = event_line = None
+    if ns.scenario is not None:
+        from poisson_trace.names import escaped_word
+
+        carried = ["--max-mde-hr", f"{ns.max_mde_hr:g}"] if "--max-mde-hr" in ns.typed_flags else []
+        _refuse_scenario(
+            ns,
+            index,
+            [run_a, run_b],
+            [frame_a, frame_b],
+            _next(index, "compare", (run_a, run_b), ns, *carried, whole=True),
+        )
+        # every later step reads each run's rows of the scenario as if the run held only those
+        rows_of = {"a": tally_a.rows, "b": tally_b.rows}
+        frame_a, frame_b = _in_scenario(frame_a, ns.scenario), _in_scenario(frame_b, ns.scenario)
+        tally_a, tally_b = _tally_of(frame_a), _tally_of(frame_b)
+        cells = {
+            "a": frozenset(str(h) for h in frame_a["config_hash"]),
+            "b": frozenset(str(h) for h in frame_b["config_hash"]),
+        }
+        if signals is not None:
+            signals = _kept(signals, cells)
+        chosen = {
+            "name": ns.scenario,
+            "a": {"rows": tally_a.rows, "run_rows": rows_of["a"]},
+            "b": {"rows": tally_b.rows, "run_rows": rows_of["b"]},
+        }
+        said = escaped_word(ns.scenario)
+        scenario_line = (
+            f"reads the scenario {said} only: {count(tally_a.rows)} of A's "
+            f"{count(rows_of['a'])} rows and {count(tally_b.rows)} of B's "
+            f"{count(rows_of['b'])} rows"
+        )
+        untraced_sides = [w for w, f in (("A", frame_a), ("B", frame_b)) if not _traced(f)]
+        if untraced_sides:
+            # compare places deaths at steps, which conversations with no traces have none of
+            sides = " and of ".join(
+                look.word(index.word_for(run_a if w == "A" else run_b)) for w in untraced_sides
+            )
+            its = "its" if len(untraced_sides) == 1 else "their"
+            raise _Refusal(
+                f"the scenario {said} of {sides} has no traces, so compare has no step to place "
+                f"{its} episodes on; fix-check compares the runs by their outcomes",
+                _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all"),
+            )
     untraced = [r for r, f in ((run_a, frame_a), (run_b, frame_b)) if not _traced(f)]
     if untraced:
         # compare places deaths at steps, which a run with no traces has none of; the fix check
@@ -2308,7 +2613,6 @@ def compare(ns: argparse.Namespace) -> Counted:
             _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all"),
         )
     events = frozenset(ns.event)
-    out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
     present = out_a | out_b
     missing = sorted(events - present)
     if missing:
@@ -2316,6 +2620,12 @@ def compare(ns: argparse.Namespace) -> Counted:
             f"unknown event {', '.join(missing)}; the runs carry the outcomes: "
             f"{', '.join(sorted(present)) or 'none'}"
         )
+    if chosen is not None:
+        # which side carries an event is said of the scenario's conversations
+        out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
+        lacking = sorted(events - (out_a | out_b))
+        if lacking:
+            event_line = f"the scenario {said} carries no {_outcome_words(lacking)} in either run"
     notes = [
         f"event {e}: carried by {'A' if e in out_a else 'B'} only"
         for e in sorted(events)
@@ -2331,7 +2641,9 @@ def compare(ns: argparse.Namespace) -> Counted:
         _refuse_unheld(
             asked,
             steps.held(read_a) | steps.held(read_b),
-            "of A (before) or of B (after)",
+            "of A (before) or of B (after)"
+            if chosen is None
+            else f"of the scenario {said} of A (before) or of B (after)",
             _next(index, "compare", (run_a, run_b), ns, *carried, "--timings", "--json"),
         )
     placement_a = placement_of(read_a, manifest_a, tally_a)
@@ -2453,6 +2765,8 @@ def compare(ns: argparse.Namespace) -> Counted:
             "a": _header(run_a, manifest_a, placement_a),
             "b": _header(run_b, manifest_b, placement_b),
         },
+        # only when one scenario was read: a document without it is the whole runs'
+        **({} if chosen is None else {"scenario": chosen}),
         "events": sorted(events),
         "clock": {"unit": "leaf span index", "by": ns.by},
         "at": at_rows,
@@ -2526,6 +2840,9 @@ def compare(ns: argparse.Namespace) -> Counted:
         labels=("A", "B"),
         signals=signals,
         timings_lines=tuple(timings_lines),
+        scenario_line=scenario_line,
+        event_line=event_line,
+        cells=cells,
     )
     return _with_breakdown(counted)
 
@@ -3304,10 +3621,11 @@ def _artifact_of(c: Counted) -> tuple[Any, dict[str, str]]:
     ids = [run.run_id for _, run, _ in c.runs]
     identity = saved.artifact_id(c.kind, {"runs": ids}, c.settings)
     place = None if ns.temp_store else saved.saved_path(c.kind, identity)
-    result = saved.shortened(_result_document(c.printed(), c.data, added, notes, place), absolute)
-    joined_line = details(c, Delivered())[:1] if ns.joined is not None else []
+    result = saved.shortened(
+        _result_document(c.printed(), c.data, added, notes, place, _ahead(c)), absolute
+    )
     report = saved.short(
-        _said(c.verdict, c.sentence, c.markdown(), c.following, *joined_line), absolute
+        _said(c.verdict, c.sentence, c.markdown(), c.following, *_read_lines(c)), absolute
     )
     artifact = saved.Artifact(
         kind=c.kind,
@@ -3333,8 +3651,10 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
     runs = []
     bootstrap: dict[str, Any] = {}
     units: set[str] = set()
+    # a comparison of one scenario draws each run's curve of that scenario
+    chosen = {} if c.ns.scenario is None else {"scenario": c.ns.scenario}
     for arm, run, _manifest in c.runs:
-        found = api.where(c.ns.store_root, run.run_id, event=sorted(c.ns.event))
+        found = api.where(c.ns.store_root, run.run_id, event=sorted(c.ns.event), **chosen)
         bootstrap = dict(found.bootstrap)
         units.add(_unit_of(found.run))
         runs.append(
@@ -3348,6 +3668,8 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
         for r in runs
     ]
     title = pages.curve_words(events, bootstrap, unit)
+    if c.ns.scenario is not None:
+        title += f" · scenario {c.ns.scenario}"
     curves_svg = pages.curves_svg("curves", series, unit=unit, title=title, standalone=True)
     comparison = c.data["comparison"]
     hazard = {
@@ -3448,6 +3770,20 @@ def _run_names(kind: str, result: Mapping[str, Any]) -> list[str]:
     if kind == "where":
         return [str(result["run"]["run_name"])]
     return [str(r["run_name"]) for r in result["runs"].values()]
+
+
+def _scenario_read(result: Mapping[str, Any]) -> str | None:
+    """The scenario a saved verdict read, from its ``result.json``; None for whole runs."""
+    held = result.get("scenario")
+    name = held.get("name") if isinstance(held, Mapping) else None
+    return name if isinstance(name, str) else None
+
+
+def _runs_read(kind: str, result: Mapping[str, Any]) -> str:
+    """The runs a saved verdict is about, by name, and the scenario when it read one."""
+    names = " → ".join(_run_names(kind, result))
+    scenario = _scenario_read(result)
+    return names if scenario is None else f"{names} · scenario {scenario}"
 
 
 def _unit_of(run: Mapping[str, Any]) -> str:
@@ -3563,7 +3899,7 @@ def runs_view(
         saved.append(
             {
                 "kind": kind,
-                "runs": " → ".join(_run_names(kind, result)),
+                "runs": _runs_read(kind, result),
                 "verdict": result["verdict"],
                 "sentence": result["sentence"],
                 "id": ident,
@@ -3571,7 +3907,8 @@ def runs_view(
                 "address": f"{kind}/{ident}.html",
             }
         )
-        if kind == "where":
+        if kind == "where" and _scenario_read(result) is None:
+            # a run's link opens the reading of the whole run, never one scenario's
             run_id = str(result["run"]["run_id"])
             if run_id not in newest_where or newest_where[run_id][0] < at:
                 newest_where[run_id] = (at, ident)
@@ -3800,7 +4137,8 @@ def to_html(c: Counted) -> str:
 class SavedVerdict:
     """One of Trace's saved verdicts in a store: its kind, its id, the runs it is about by name
     and by id, its verdict line, when it was saved (as its descriptor records it), its folder
-    under the store and its page under the store's pages."""
+    under the store, its page under the store's pages, and the scenario it read (None when it
+    read the whole runs)."""
 
     kind: str
     id: str
@@ -3811,6 +4149,7 @@ class SavedVerdict:
     saved_at: str
     folder: str
     page: str
+    scenario: str | None
 
 
 @dataclass(frozen=True)
@@ -3876,6 +4215,7 @@ def saved_verdicts(store: Any) -> list[SavedVerdict]:
                 saved_at=str(art.get("created_at", "")),
                 folder=f".poisson/artifacts/{kind}/{ident}",
                 page=f"{PAGES}/{kind}/{ident}.html",
+                scenario=_scenario_read(result),
             )
         )
     out.sort(key=lambda v: (v.saved_at, v.kind, v.id), reverse=True)

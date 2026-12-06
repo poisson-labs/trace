@@ -243,6 +243,14 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             "hash and replicate index; repeatable, and implies --timings (no default: with "
             "--timings, every conversation)",
         )
+        p.add_argument(
+            "--scenario",
+            action=_Once,
+            type=_scenario,
+            metavar="NAME",
+            help="read only the conversations of this scenario: the run's scenario value as "
+            "Prove stored it, matched exactly (no default: every conversation)",
+        )
 
     def saving(p: argparse.ArgumentParser, force: bool = True) -> None:
         p.add_argument("--save", action="store_true", help=_SAVE_HELP)
@@ -597,6 +605,31 @@ def _timings_of(text: str) -> tuple[str, int]:
         return api._timings_of_word(text)
     except ValueError as e:
         raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def _scenario(text: str) -> str:
+    """``--scenario NAME``: a name a run can hold, or a wrong command line."""
+    try:
+        return api._scenario_word(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+class _Once(argparse.Action):
+    """An option given at most once: a second one is a wrong command line, never the value
+    that wins. The verb reads one scenario at a time."""
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: Any,
+        option_string: str | None = None,
+    ) -> None:
+        if getattr(namespace, self.dest, None) is not None:
+            verb = parser.prog.rsplit(" ", 1)[-1]
+            raise argparse.ArgumentError(self, f"given twice; {verb} reads one scenario at a time")
+        setattr(namespace, self.dest, values)
 
 
 def _max_change(text: str) -> tuple[str, float]:

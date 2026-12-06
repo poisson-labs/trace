@@ -1029,6 +1029,13 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
 # ---------- where ----------
 
 
+def _scenario_word(d: Mapping[str, Any]) -> str:
+    """The scenario a reading read, as a sentence writes it."""
+    from poisson_trace.names import escaped_word
+
+    return escaped_word(str(d["scenario"]["name"]))
+
+
 def where(
     d: Mapping[str, Any],
     *,
@@ -1047,9 +1054,11 @@ def where(
     question = f"At which {unit} do failing tries stop?"
     if d.get("note") is not None:
         read = f"{_name(run)} ({run['target_id']}): {tries(run['tally']['rows'])}."
+        # one scenario read, none of whose conversations carries a trace: said of the scenario
+        where = "" if d.get("scenario") is None else f" in the scenario {_scenario_word(d)}"
         answer = (
-            f"Nothing to place. This run has no traces ({d['_how']}), so its tries carry no "
-            f"{unit}s."
+            f"Nothing to place. This run has no traces{where} ({d['_how']}), so its tries carry "
+            f"no {unit}s."
         )
         other = "" if compare is not None else ", OLD being the other version's run"
         nxt = (
@@ -1057,7 +1066,7 @@ def where(
             f"{CHOOSE_X}."
         )
         return Plain(
-            sentence="this run has no traces, so there is no step to place its failures on",
+            sentence=f"this run has no traces{where}, so there is no step to place its failures on",
             lines=(("Read", read), ("Question", question), ("Answer", answer), ("Next", nxt)),
         )
     placed, died = placement["placed"], placement["died"]
