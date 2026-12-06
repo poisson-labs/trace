@@ -10,6 +10,13 @@
   without the option nothing changes. A name the run does not hold, a run with no scenarios
   and an imported run are refused, with exit code 1.
 
+### The docs
+
+- The recipe that runs Poisson Tasks, Prove and Trace together installs Poisson Tasks 0.4.4
+  and reads its tasks through `poisson_tasks.task_lines`, so it needs no Tasks extra: the
+  `verifiers` extra, which Tasks 0.4.3 and later keep `poisson_tasks.export` behind, is not
+  installed. The tasks it ships are the ones Tasks 0.4.4 writes, byte for byte.
+
 ## 0.2.0 — 2026-11-30
 
 ### Results from other tools

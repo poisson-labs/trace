@@ -14,7 +14,7 @@ from typing import Any
 import agent
 from poisson_prove import Episode, record
 from poisson_prove.trace import collect
-from poisson_tasks.export import ExportTaskData, bundle_from_data
+from poisson_tasks.task_lines import TaskLine, bundle_from_data
 from poisson_tasks.tasks import FormatSpec, Turn, verify
 
 #: The model calls a Poisson Tasks run allows one episode. Every episode here is given the same
@@ -42,7 +42,7 @@ def task(name: str) -> dict[str, Any]:
 
 def label(chosen: dict[str, Any], calls: list[agent.Call]) -> str:
     """What a task's checker says of these calls: `passed`, or the way they failed."""
-    bundle = bundle_from_data(ExportTaskData.model_validate(chosen))
+    bundle = bundle_from_data(TaskLine.model_validate(chosen))
     turns = [Turn("", ((name, arguments),), "tool_calls") for name, arguments in calls]
     turns.append(Turn("Done.", (), "stop"))
     return str(verify(bundle, tuple(turns), True, False, FormatSpec("direct", ())).label)
