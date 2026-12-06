@@ -29,6 +29,7 @@ from typing import Any
 from api_support import cli, workspace
 from conftest import CS, FIXTURES, TAU2
 from look_support import Ran
+from pin_support import as_pinned
 
 FIXTURE = FIXTURES / "scenario-filter"
 STORE = FIXTURE / "store"
@@ -278,8 +279,14 @@ CHARTS = {
 
 
 def digest(text: str, work: Path) -> str:
-    """The SHA-256 of a command's output, the workspace's path written ``<WORK>``."""
-    return hashlib.sha256(text.replace(str(work), "<WORK>").encode("utf-8")).hexdigest()
+    """The SHA-256 of a command's output, the workspace's path written ``<WORK>`` and the
+    installed Prove's version written as the pins' (``pin_support.as_pinned``)."""
+    return hashlib.sha256(as_pinned(text.replace(str(work), "<WORK>")).encode("utf-8")).hexdigest()
+
+
+def chart_digest(path: Path) -> str:
+    """The SHA-256 of a chart Trace drew, the installed Prove's version written as the pins'."""
+    return hashlib.sha256(as_pinned(path.read_text(encoding="utf-8")).encode("utf-8")).hexdigest()
 
 
 def artifact_settings(work: Path) -> dict[str, object]:

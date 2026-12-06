@@ -10,11 +10,12 @@ It writes ``tests/fixtures/scenario-filter/main-pins.json``, holding:
   ``where RUN --json --by step --store S`` and ``compare A B --json --by step --store S``, run on
   the fixture's ``M`` and ``M2`` by their run ids from a folder whose ``trace.toml`` names the
   failure and the hazard-ratio ceiling: each step's exit code and the SHA-256 of its stdout and its stderr, the workspace's
-  path written ``<WORK>``.
+  path written ``<WORK>`` and the installed Prove's version written as ``pin_support.as_pinned``
+  writes it.
 - ``settings``: for each save and bundle case of ``test_api_unchanged.py``, the settings of every
   ``artifact.json`` of Trace's the case leaves, by its path in the workspace with the id written ``<ID>``.
-- ``charts``: the SHA-256 of the charts an unfiltered reading of the fixture draws: the ``--svg``
-  file of ``where M``, the saved ``charts/curve.svg`` of ``where M`` and the saved
+- ``charts``: the SHA-256 of the charts an unfiltered reading of the fixture draws, the Prove
+  version written as the pins': the ``--svg`` file of ``where M``, the saved ``charts/curve.svg`` of ``where M`` and the saved
   ``charts/curves.svg`` and ``charts/hazard-ratio.svg`` of ``compare M M2``.
 
 It refuses to run when the checkout is not main's tree as committed.
@@ -22,7 +23,6 @@ It refuses to run when the checkout is not main's tree as committed.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import subprocess
 import sys
@@ -33,7 +33,7 @@ TESTS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TESTS))
 
 from api_support import cli  # noqa: E402
-from scenario_filter_support import CHARTS, LAB, SAVING, artifact_settings, chart_path, digest, fresh  # noqa: E402
+from scenario_filter_support import CHARTS, LAB, SAVING, artifact_settings, chart_digest, chart_path, digest, fresh  # noqa: E402
 from test_api_unchanged import run_case  # noqa: E402
 
 MAIN = "1548adb"
@@ -71,7 +71,7 @@ def main() -> None:
             work = fresh(Path(tmp))
             got = cli(work, argv)
             assert got.code == 0, got.text
-            charts[label] = hashlib.sha256(chart_path(work, written).read_bytes()).hexdigest()
+            charts[label] = chart_digest(chart_path(work, written))
     pins["charts"] = charts
     PINS.write_text(json.dumps(pins, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {PINS.relative_to(REPO)}", file=sys.stderr)

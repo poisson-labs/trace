@@ -4,12 +4,12 @@
   "lab": {
     "where": [
       0,
-      "8ed1d745a6666ef46d1b128b63032ab6943e6989011e149724d1f84db15fa22b",
+      "1db896ddfde93744d05e8e8a8adc9b278af674e42e7179c03f465f23a0db9318",
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     ],
     "compare": [
       0,
-      "5efe0f4198f0a04f65d435964c02472e449fe9bc77202a6f21a69cb9cef43b17",
+      "3cfb2884ae61b008c9d7cc43a3047ae3878498657052870cf43c9144123b37cd",
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     ]
   },
@@ -311,8 +311,8 @@
     }
   },
   "charts": {
-    "where M --svg": "b05e5ac558d14068f4a9ca04f775a76aa2bb7058adb57ef75c571b8c4e78b29b",
-    "where M saved": "b05e5ac558d14068f4a9ca04f775a76aa2bb7058adb57ef75c571b8c4e78b29b",
+    "where M --svg": "91f9130a155e9412717e33e9ffb9bd949bbcaff4a0f04ab32559892f36b17f8d",
+    "where M saved": "91f9130a155e9412717e33e9ffb9bd949bbcaff4a0f04ab32559892f36b17f8d",
     "compare M M2 saved curves": "c66a46a92ba7f57e0869592f01997eb354dca93401a2ccfffde58a4f0fa27461",
     "compare M M2 saved hazard ratio": "4657019b482cdcf60f690e03c8e0e8661ea97ce347a5233e1ec1f40597222070"
   }

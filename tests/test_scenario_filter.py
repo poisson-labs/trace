@@ -91,6 +91,7 @@ from scenario_filter_support import (
     TWINS,
     artifact_settings,
     bundled,
+    chart_digest,
     chart_path,
     compare_argv,
     details,
@@ -1372,7 +1373,7 @@ def test_sf_35_unfiltered_charts_are_main_s(tmp_path: Path, label: str) -> None:
     work = fresh(tmp_path)
     out = cli(work, argv)
     assert out.code == 0, out.text
-    assert hashlib.sha256(chart_path(work, written).read_bytes()).hexdigest() == MAIN_PINS["charts"][label]
+    assert chart_digest(chart_path(work, written)) == MAIN_PINS["charts"][label]
 
 
 # ---------- SF.36 ----------
