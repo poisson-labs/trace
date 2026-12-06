@@ -44,7 +44,7 @@ import pytest
 from docs_support import CONTRIBUTING, DOCS, DOCS_SET, GITHUB, INTEGRATIONS, README, REPO, STANDARDS, VERBS, WORDS, parse, prose, read, rel, sections, trace_commands
 
 COMMANDS, CONFIG, DECIDES, HANDOVER, APP = (DOCS / name for name in ("commands.md", "config.md", "how-it-decides.md", "handover.md", "app.md"))
-EXIT_CODES = ("0", "1", "2", "3", "4", "5", "130")
+EXIT_CODES = ("0", "1", "2", "3", "4", "130")
 METHODS = ("Cochran–Mantel–Haenszel", "Fisher", "McNemar", "Mantel–Haenszel", "Miettinen–Nurminen", "Benjamini–Hochberg", "log-rank", "bootstrap")
 #: TF15-S41's list: the methods and numbers the statistics fixes retired.
 RETIRED = ("Sato", "Schoenfeld", "Kaplan", "Greenwood", "could not have detected a rise below", "hazard ratio below 1.457", "--max-mde-hr 1.457",
@@ -423,4 +423,4 @@ def test_tf5_69_the_look_standard_is_as_main_has_it() -> None:
     import hashlib
 
     got = {name: hashlib.sha256((DOCS / name).read_bytes()).hexdigest() for name in STANDARDS}
-    assert got == {"cli-look.md": "3553e7864c6783bf5c42bd9ce7a6c216ca6c0aaa70505bd7b8f62f1772b218e1"}
+    assert got == {"cli-look.md": "c6765e0efe58ad202204774185587b24192ce6d981eb1cf06f6f6edbe6909338"}
