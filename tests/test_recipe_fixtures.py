@@ -84,10 +84,10 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Ran]:
 
 
 def _verify(task: dict[str, Any], calls: list[tuple[str, dict[str, Any]]]) -> str:
-    from poisson_tasks.export import ExportTaskData, bundle_from_data
+    from poisson_tasks.task_lines import TaskLine, bundle_from_data
     from poisson_tasks.tasks import FormatSpec, Turn, verify
 
-    bundle = bundle_from_data(ExportTaskData.model_validate(task))
+    bundle = bundle_from_data(TaskLine.model_validate(task))
     turns = tuple(Turn("", ((name, arguments),), "tool_calls") for name, arguments in calls) + (Turn("Done.", (), "stop"),)
     return str(verify(bundle, turns, True, False, FormatSpec("direct", ())).label)
 
