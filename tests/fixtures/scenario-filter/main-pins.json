@@ -1,0 +1,319 @@
+{
+  "main": "1548adb",
+  "python": "3.12.13",
+  "lab": {
+    "where": [
+      0,
+      "8ed1d745a6666ef46d1b128b63032ab6943e6989011e149724d1f84db15fa22b",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ],
+    "compare": [
+      0,
+      "5efe0f4198f0a04f65d435964c02472e449fe9bc77202a6f21a69cb9cef43b17",
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ]
+  },
+  "settings": {
+    "save: where": {
+      "store/.poisson/artifacts/where/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [
+          3
+        ],
+        "boot": 1000,
+        "seed": 0,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "flag",
+          "boot": "default",
+          "seed": "default"
+        },
+        "stores": []
+      }
+    },
+    "out: where": {
+      "bundle/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [
+          3
+        ],
+        "boot": 1000,
+        "seed": 0,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "flag",
+          "boot": "default",
+          "seed": "default"
+        },
+        "stores": []
+      },
+      "store/.poisson/artifacts/where/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [
+          3
+        ],
+        "boot": 1000,
+        "seed": 0,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "flag",
+          "boot": "default",
+          "seed": "default"
+        },
+        "stores": []
+      }
+    },
+    "save: compare": {
+      "store/.poisson/artifacts/compare/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [],
+        "max_mde_hr": 1.5,
+        "alpha": 0.05,
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "default",
+          "max_mde_hr": "flag",
+          "alpha": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      }
+    },
+    "out: compare": {
+      "bundle/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [],
+        "max_mde_hr": 1.5,
+        "alpha": 0.05,
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "default",
+          "max_mde_hr": "flag",
+          "alpha": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      },
+      "store/.poisson/artifacts/compare/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [],
+        "max_mde_hr": 1.5,
+        "alpha": 0.05,
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "default",
+          "max_mde_hr": "flag",
+          "alpha": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      }
+    },
+    "save: fix-check": {
+      "store/.poisson/artifacts/fix-check/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "inputs": "all",
+        "failing_from": null,
+        "min_failures": null,
+        "max_mde": 0.2,
+        "alpha": 0.05,
+        "seed": 0,
+        "max_change": {},
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "inputs": "flag",
+          "failing_from": "default",
+          "min_failures": "default",
+          "max_mde": "flag",
+          "alpha": "default",
+          "seed": "default",
+          "max_change": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      }
+    },
+    "out: fix-check": {
+      "bundle/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "inputs": "all",
+        "failing_from": null,
+        "min_failures": null,
+        "max_mde": 0.2,
+        "alpha": 0.05,
+        "seed": 0,
+        "max_change": {},
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "inputs": "flag",
+          "failing_from": "default",
+          "min_failures": "default",
+          "max_mde": "flag",
+          "alpha": "default",
+          "seed": "default",
+          "max_change": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      },
+      "store/.poisson/artifacts/fix-check/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "inputs": "all",
+        "failing_from": null,
+        "min_failures": null,
+        "max_mde": 0.2,
+        "alpha": 0.05,
+        "seed": 0,
+        "max_change": {},
+        "verdicts": null,
+        "from": {
+          "events": "flag",
+          "inputs": "flag",
+          "failing_from": "default",
+          "min_failures": "default",
+          "max_mde": "flag",
+          "alpha": "default",
+          "seed": "default",
+          "max_change": "default",
+          "verdicts": "default"
+        },
+        "stores": []
+      }
+    },
+    "save: changes": {
+      "tables/.poisson/artifacts/changes/<ID>/artifact.json": {
+        "events": [
+          "missed"
+        ],
+        "alpha": 0.05,
+        "verdicts": "c17e86ff37c99e5ac4ddd4cfaaf969ea58f8e06cce1fecbcf17b55b3aceeb3d4",
+        "from": {
+          "events": "flag",
+          "alpha": "default",
+          "verdicts": "flag"
+        },
+        "stores": []
+      }
+    },
+    "out: changes": {
+      "bundle/artifact.json": {
+        "events": [
+          "missed"
+        ],
+        "alpha": 0.05,
+        "verdicts": "c17e86ff37c99e5ac4ddd4cfaaf969ea58f8e06cce1fecbcf17b55b3aceeb3d4",
+        "from": {
+          "events": "flag",
+          "alpha": "default",
+          "verdicts": "flag"
+        },
+        "stores": []
+      },
+      "tables/.poisson/artifacts/changes/<ID>/artifact.json": {
+        "events": [
+          "missed"
+        ],
+        "alpha": 0.05,
+        "verdicts": "c17e86ff37c99e5ac4ddd4cfaaf969ea58f8e06cce1fecbcf17b55b3aceeb3d4",
+        "from": {
+          "events": "flag",
+          "alpha": "default",
+          "verdicts": "flag"
+        },
+        "stores": []
+      }
+    },
+    "svg: where": {
+      "bundle/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [
+          3
+        ],
+        "boot": 1000,
+        "seed": 0,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "flag",
+          "boot": "default",
+          "seed": "default"
+        },
+        "stores": []
+      },
+      "store/.poisson/artifacts/where/<ID>/artifact.json": {
+        "events": [
+          "timeout",
+          "violated"
+        ],
+        "by": "kind",
+        "at": [
+          3
+        ],
+        "boot": 1000,
+        "seed": 0,
+        "from": {
+          "events": "flag",
+          "by": "default",
+          "at": "flag",
+          "boot": "default",
+          "seed": "default"
+        },
+        "stores": []
+      }
+    }
+  },
+  "charts": {
+    "where M --svg": "b05e5ac558d14068f4a9ca04f775a76aa2bb7058adb57ef75c571b8c4e78b29b",
+    "where M saved": "b05e5ac558d14068f4a9ca04f775a76aa2bb7058adb57ef75c571b8c4e78b29b",
+    "compare M M2 saved curves": "c66a46a92ba7f57e0869592f01997eb354dca93401a2ccfffde58a4f0fa27461",
+    "compare M M2 saved hazard ratio": "4657019b482cdcf60f690e03c8e0e8661ea97ce347a5233e1ec1f40597222070"
+  }
+}
