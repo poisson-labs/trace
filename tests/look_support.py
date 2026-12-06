@@ -38,7 +38,7 @@ VERBS = ("where", "compare", "fix-check", "changes")
 TOOLS = ("deepeval", "ragas")
 
 # the exit-code table of docs/cli-look.md, kept to the letter
-EXIT_CODES = frozenset({0, 1, 2, 3, 4, 5, 130})
+EXIT_CODES = frozenset({0, 1, 2, 3, 4, 130})
 INSTALL_PROVE = INSTALL  # the one command that installs the Prove Trace reads (pin_support.py)
 PLACEHOLDER_INSTALL = "/path/to/prove"
 RUN_ID = re.compile(r"\d{8}T\d{6}Z-[0-9a-f]{4}")
