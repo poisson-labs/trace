@@ -570,10 +570,12 @@ def test_sf_8_a_name_selects_only_its_own_rows(name: str) -> None:
     assert d["run"]["tally"] == _counted(own)
 
 
-def test_sf_8_a_number_is_no_name() -> None:
-    out = ran(where_argv("N", "--scenario", "3"))
-    assert (out.code, out.out) == (5, ""), out.text
-    assert _first_error(out).startswith("error: the run N has no scenario 3; its scenarios are "), out.err
+@pytest.mark.parametrize("name", ["3", "3.0"])
+def test_sf_8_a_number_is_no_name(name: str) -> None:
+    """A stored number is no scenario, however its text is written: it is neither matched nor
+    listed."""
+    _refused(ran(where_argv("N", "--scenario", name)), 5, f"the run N has no scenario {name}; {N_LISTED}",
+             "poisson-trace where N --store sf --event unresolved")
 
 
 # ---------- SF.9 ----------
