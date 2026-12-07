@@ -292,7 +292,7 @@ It checks that every file `handover.json` and `artifact.json` list is there with
 and the size listed; that `result.json` has every key of the table above; that `steps` and
 `timings`, when a `where` or `compare` bundle has them, have the keys and the types the last
 section gives; that `scenario`, when a `where` or `compare` bundle has it, is an object with a
-`name` that is not empty and `rows` and `run_rows` that are whole numbers, at least 0 (on
+`name` that is not empty and `rows` and `run_rows` that are counts of rows, zero or more (on
 `compare`, under each of `a` and `b`); that the first line of `report.md` is the verdict and the sentence of
 `result.json`; and that nothing Trace never hands over is in it. It exits 0 when the bundle is whole. It exits 4 when it is not,
 with one line that says what is wrong. It exits 1 when `DIR` is missing, is not a folder or
