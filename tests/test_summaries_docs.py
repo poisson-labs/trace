@@ -48,15 +48,15 @@ def test_tf15_s42_the_verdict_list_claims_no_more_than_the_statistics() -> None:
     assert "inside" in nsd and "--max-mde" in nsd, nsd
 
 
-def test_tf15_s45_the_rebuilt_files_are_0_2_0() -> None:
-    """Two different files should not carry one version: the release is 0.2.0 throughout,
+def test_tf15_s45_the_rebuilt_files_are_0_3_0() -> None:
+    """Two different files should not carry one version: the release is 0.3.0 throughout,
     and the README names none of the pre-releases, 0.1.0a1, 0.1.0rc1 or 0.1.0rc2."""
     import tomllib
 
     import poisson_trace
 
-    assert poisson_trace.__version__ == "0.2.0"
-    assert tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"] == "0.2.0"
+    assert poisson_trace.__version__ == "0.3.0"
+    assert tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"] == "0.3.0"
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     assert "0.1.0a1" not in readme and "0.1.0rc2" not in readme and "0.1.0rc1" not in readme
-    assert "## 0.2.0 — " in (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## 0.3.0 — " in (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
