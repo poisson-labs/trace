@@ -1,0 +1,20 @@
+{
+  "axis_types": {
+    "scenario": "categorical"
+  },
+  "backend": "local",
+  "created_at": "2026-12-06T14:13:00Z",
+  "declared": null,
+  "environment": {
+    "made_by": "tests/fixtures/scenario-filter/make.py"
+  },
+  "name": "L2",
+  "poisson_prove_version": "0.4.0",
+  "retain_traces_for": null,
+  "run_id": "20261206T140600Z-5f0e",
+  "run_salt": "5f00000000000003",
+  "schema_version": 1,
+  "status": "complete",
+  "t_unit": "steps",
+  "target_id": "sf-l2"
+}

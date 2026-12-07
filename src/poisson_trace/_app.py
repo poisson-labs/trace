@@ -179,6 +179,12 @@ def _when(iso: str) -> str:
     return f"{iso[:10]} {iso[11:16]}" if len(iso) >= 16 and iso[10] == "T" else iso
 
 
+def _runs_of(v: core.SavedVerdict) -> str:
+    """The runs a saved verdict is about, by name, and the scenario when it read one."""
+    names = " → ".join(v.runs)
+    return names if v.scenario is None else f"{names} · scenario {v.scenario}"
+
+
 def _plain(text: str) -> str:
     return text.replace("**", "")
 
@@ -681,7 +687,7 @@ class TraceApp(Shell):
         saved = self.saved(path)
         page.message, page.keep_message = note, bool(note)
         items: list[tuple[str, list[str], Callable[[], None]]] = [
-            (v.saved_at, [v.kind, " → ".join(v.runs), v.verdict, "", v.id, _when(v.saved_at)],
+            (v.saved_at, [v.kind, _runs_of(v), v.verdict, "", v.id, _when(v.saved_at)],
              self.saved_opener(v, word, path))
             for v in saved
         ]
@@ -763,11 +769,15 @@ class TraceApp(Shell):
         """Enter on a saved verdict: the verdict worked out again and saved again under the
         same id; a saved where opens the run screen."""
 
+        # a verdict of one scenario is worked out again on that scenario, so it saves under the
+        # same id; a verdict of the whole runs passes no scenario at all
+        chosen = None if v.scenario is None else {"scenario": v.scenario}
+
         def opens() -> None:
             if v.kind == "where" or len(v.runs) < 2:
-                self.open_run(word, path, v.runs[0])
+                self.open_run(word, path, v.runs[0], chosen)
             else:
-                self.open_verdict(v.kind, word, path, v.runs[0], v.runs[1])
+                self.open_verdict(v.kind, word, path, v.runs[0], v.runs[1], chosen)
 
         return opens
 
@@ -831,7 +841,7 @@ class TraceApp(Shell):
                 page.bottom += [BLANK, text_line("saved verdicts", "dim")]
                 page.bottom += [
                     Line(
-                        f"  {v.kind.ljust(wide)}  {' → '.join(v.runs)}: {v.verdict}, saved "
+                        f"  {v.kind.ljust(wide)}  {_runs_of(v)}: {v.verdict}, saved "
                         f"{_when(v.saved_at)} ({v.id[:12]})",
                         [(2, 2 + len(v.kind), "dim")],
                         hang=wide + 4,
@@ -1234,8 +1244,11 @@ class TraceApp(Shell):
 
     # ---------- the verdicts, worked out beside the screen ----------
 
-    def open_run(self, word: str | None, path: str, run: str) -> None:
-        self.work("run", run, "where", word, path, lambda: api.where(word, run, **self.kw()), None)
+    def open_run(
+        self, word: str | None, path: str, run: str, extra: dict[str, Any] | None = None
+    ) -> None:
+        kwargs: dict[str, Any] = {**self.kw(), **(extra or {})}
+        self.work("run", run, "where", word, path, lambda: api.where(word, run, **kwargs), None)
 
     def open_verdict(
         self,

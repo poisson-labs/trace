@@ -10,9 +10,10 @@ docs check.
   fetches Tasks' tokenizer file, after the install of Trace and before the socket guard; never
   an editable install. The docs check, which runs every block of the page and with it the
   byte-for-byte comparison of what ``generate`` writes, comes after the guard (TF5-94).
-- TF20-73: the one pin of Tasks: the development extra holds it, and no other line of the
-  repository's packaging names another version; the page, the provenance and the job name the
-  same one; Prove is Trace's floor.
+- TF20-73: the one Tasks: the development extra declares its floor, the first release whose
+  task lines read without its verifiers extra, and no other line of the repository's packaging
+  names Tasks; the page, the provenance and the job name the one version the lanes hold; Prove
+  is Trace's floor.
 - TF20-74: the recipe's page and its folder are not in the wheel, and the folder is in the
   source archive; the folder holds no machine's path and nothing shaped like a key, by the
   release's own check.
@@ -30,7 +31,7 @@ import tomllib
 from pathlib import Path
 
 from docs_support import REPO, check, jobs, read
-from recipe_support import EXAMPLE, PAGE, PROVE_VERSION, PROVENANCE, TASKS_PIN, TASKS_VERSION
+from recipe_support import EXAMPLE, PAGE, PROVE_VERSION, PROVENANCE, TASKS_DEV, TASKS_PIN, TASKS_VERSION
 
 BIN = Path(sys.executable).parent
 PROJECT = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
@@ -135,7 +136,7 @@ def test_tf20_72_the_clean_install_installs_tasks_and_its_tokenizer_before_the_g
 
 def test_tf20_73_one_pin_of_tasks() -> None:
     dev = PROJECT["project"]["optional-dependencies"]["dev"]
-    assert [d for d in dev if d.replace(" ", "").startswith("poisson-tasks")] == [TASKS_PIN]
+    assert [d for d in dev if d.replace(" ", "").startswith("poisson-tasks")] == [TASKS_DEV]
     for extra, wanted in PROJECT["project"]["optional-dependencies"].items():
         if extra != "dev":
             assert not [d for d in wanted if "poisson-tasks" in d], extra

@@ -524,9 +524,11 @@ class _Counting:
 
 @dataclass(frozen=True)
 class WhereResult(_Counting):
-    """``poisson-trace where``: where in the workflow one run's episodes died."""
+    """``poisson-trace where``: where in the workflow one run's episodes died. ``scenario`` is
+    the scenario read, its name and rows, or None when the whole run was read."""
 
     run: dict[str, Any]
+    scenario: dict[str, Any] | None
     clock: dict[str, Any]
     curve: list[dict[str, Any]]
     median_step: int | None
@@ -574,8 +576,10 @@ class _TwoRuns(_Counting):
 
 @dataclass(frozen=True)
 class CompareResult(_TwoRuns):
-    """``poisson-trace compare``: a before (A) and an after (B), compared."""
+    """``poisson-trace compare``: a before (A) and an after (B), compared. ``scenario`` is the
+    scenario read, its name and each run's rows, or None when the whole runs were read."""
 
+    scenario: dict[str, Any] | None
     clock: dict[str, Any]
     at: list[dict[str, Any]]
     comparison: dict[str, Any]
@@ -834,11 +838,13 @@ def where(
     at: Sequence[int] = (),
     timings: bool = False,
     timings_of: Sequence[tuple[str, int]] = (),
+    scenario: str | None = None,
     boot: int = 1000,
     seed: int = 0,
     **reader_flags: Any,
 ) -> WhereResult:
-    """Where in the workflow the episodes of one stored run died."""
+    """Where in the workflow the episodes of one stored run died; with ``scenario``, of the
+    conversations of that one scenario alone."""
     keywords = {
         "event": _texts("event", event),
         "config": config,
@@ -846,6 +852,7 @@ def where(
         "at": _ints("at", at),
         "timings": _bool("timings", timings),
         "timings_of": _timings_of(timings_of),
+        "scenario": _scenario(scenario),
         **_whole({"boot": boot, "seed": seed}),
     }
     result: WhereResult = _counting(
@@ -866,12 +873,14 @@ def compare(
     at: Sequence[int] = (),
     timings: bool = False,
     timings_of: Sequence[tuple[str, int]] = (),
+    scenario: str | None = None,
     max_mde_hr: float | None = None,
     alpha: float = 0.05,
     verdicts: str | None = None,
     **reader_flags: Any,
 ) -> CompareResult:
-    """A before (A) and an after (B), compared."""
+    """A before (A) and an after (B), compared; with ``scenario``, the conversations of that one
+    scenario in each."""
     keywords = {
         "event": _texts("event", event),
         "config": config,
@@ -879,6 +888,7 @@ def compare(
         "at": _ints("at", at),
         "timings": _bool("timings", timings),
         "timings_of": _timings_of(timings_of),
+        "scenario": _scenario(scenario),
         "max_mde_hr": _optional_float("max_mde_hr", max_mde_hr),
         "alpha": _float("alpha", alpha),
         "verdicts": _optional_text("verdicts", verdicts),
@@ -1442,6 +1452,38 @@ def _timings_of_word(text: str) -> tuple[str, int]:
     if not colon or not config_hash or not (replicate.isascii() and replicate.isdigit()):
         raise ValueError(f'"{text}" is not HASH:REPLICATE, such as 3f9c0a1b2d4e5f60:0')
     return config_hash, int(replicate)
+
+
+def _scenario_word(text: str) -> str:
+    """``--scenario NAME`` read: a name a run can hold, by the rule a run's own name follows
+    (not empty, one line of at most 80 characters, no control character but the tab), or a
+    ``ValueError`` with the parser's words. The name is taken as typed: no trimming, no case
+    folding, no normalising."""
+    from poisson_trace import names
+
+    if not text:
+        raise ValueError(
+            '"" is not a scenario name; give the name as the run stores it, such as '
+            "on_time_complaint"
+        )
+    if len(text) > names.LONGEST:
+        raise ValueError(
+            f"a scenario name is at most {names.LONGEST} characters; this one has "
+            f"{look.count(len(text))}"
+        )
+    if names.unwritable(text):
+        raise ValueError("a scenario name is one line of text with no control character")
+    return text
+
+
+def _scenario(value: Any) -> str | None:
+    """The ``scenario`` keyword: None is the call without it; anything else is one name, as
+    the flag's NAME is read."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("scenario takes one scenario name, as the flag's NAME is read")
+    return _scenario_word(value)
 
 
 def _max_change_word(text: str) -> tuple[str, float]:

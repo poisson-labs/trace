@@ -10,7 +10,8 @@ the wrapper's contract is written once, in ``recipe_support``'s opening.
   its own and every connection refused, writes those two files byte for byte and nothing else.
 - TF20-12: ``PROVENANCE.md`` names the Tasks version and the command, word for word, and gives
   each file's SHA-256, which is the committed file's.
-- TF20-13: the environment has Tasks at the pin and Prove at Trace's.
+- TF20-13: the environment has Tasks at or above the dev extra's floor and Prove at or above
+  Trace's, each as pip orders versions.
 
 **The stand-in agent.**
 
@@ -71,7 +72,7 @@ from typing import Any
 import pytest
 
 from recipe_support import (
-    EXAMPLE, GENERATE, HORIZON, LEVELS, NETWORK, PROVE_VERSION, PROVENANCE, RUNS, SPECS, TARGETS, TASK_DIR, TASK_FILES, TASKS_PER_LEVEL, TASKS_VERSION, Ran,
+    EXAMPLE, GENERATE, HORIZON, LEVELS, NETWORK, PROVE_VERSION, PROVENANCE, RUNS, SPECS, TARGETS, TASK_DIR, TASK_FILES, TASKS_FLOOR, TASKS_PER_LEVEL, TASKS_VERSION, Ran,
     all_tasks, calls_of, every_command, imported, load, outcomes, pytest_file, rows, shared_run, store_of, tasks, toml,
 )
 
@@ -84,10 +85,10 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Ran]:
 
 
 def _verify(task: dict[str, Any], calls: list[tuple[str, dict[str, Any]]]) -> str:
-    from poisson_tasks.export import ExportTaskData, bundle_from_data
+    from poisson_tasks.task_lines import TaskLine, bundle_from_data
     from poisson_tasks.tasks import FormatSpec, Turn, verify
 
-    bundle = bundle_from_data(ExportTaskData.model_validate(task))
+    bundle = bundle_from_data(TaskLine.model_validate(task))
     turns = tuple(Turn("", ((name, arguments),), "tool_calls") for name, arguments in calls) + (Turn("Done.", (), "stop"),)
     return str(verify(bundle, turns, True, False, FormatSpec("direct", ())).label)
 
@@ -165,9 +166,14 @@ def test_tf20_12_the_provenance_names_the_version_the_command_and_the_digests() 
 def test_tf20_13_the_environment_has_the_pinned_versions() -> None:
     from importlib.metadata import version
 
-    from pin_support import RECORDED, at_or_above_the_floor
+    from pin_support import RECORDED, at_or_above_the_floor, release
 
-    assert version("poisson-tasks") == TASKS_VERSION
+    # Tasks at or above the floor the dev extra declares, not at one exact version: the lanes hold
+    # TASKS_VERSION, and the job of the newest Tasks runs whichever the index serves. A
+    # pre-release of the floor itself is below it, as pip orders versions.
+    tasks = version("poisson-tasks")
+    assert release(tasks) > release(TASKS_FLOOR) or (
+        release(tasks) == release(TASKS_FLOOR) and re.fullmatch(r"\d+(?:\.\d+)*", tasks)), tasks
     # Prove at the floor or above it, not at one exact version
     assert PROVE_VERSION == RECORDED and at_or_above_the_floor(version("poisson-prove")), version("poisson-prove")
 

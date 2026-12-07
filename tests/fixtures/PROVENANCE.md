@@ -1115,3 +1115,32 @@ user prompts or the model's answers are in the file. Every span of every file ca
 `host.id` (a hardware UUID) replaced by `00000000-0000-0000-0000-000000000000` and its `host.name` by
 `host`. A scan of every file for the user's name, home folder, temporary folders, host name, email
 addresses and key shapes, the binary files decoded, then found no hit.
+
+## Added for the scenario filter
+
+`scenario-filter/store/` is a Prove store of fourteen small runs, and `scenario-filter/verdicts.jsonl`
+a verdicts file beside it, written on 2026-12-06 by `scenario-filter/make.py` with poisson-prove
+0.4.0 (from PyPI) under Python 3.12.13, for the tests of `--scenario` on `where` and `compare`. No
+model was called and nothing was fetched: every trace is built by hand at fixed times and written
+through Prove's own `Store.create_run` and `Store.append`, as `steps-timings/store/` is. The run
+ids, salts, times, span ids and the manifests' creation times are fixed in the recipe, so a second
+run writes the same files byte for byte (checked: two runs, no difference). Nothing is edited
+after Prove wrote it.
+
+```
+python tests/fixtures/scenario-filter/make.py tests/fixtures/scenario-filter
+```
+
+The recipe's opening says what each run holds. `M` has four scenarios, each with its own deaths,
+ends, a timeout, a capped conversation, rows with no span and rows whose error is infrastructure's;
+`M-flow1`, `M-flow2`, `M-flow3` and `M-complaint` each hold exactly `M`'s rows of one scenario, so
+a reading of one scenario of `M` can be compared with a reading of a whole run. `M2` is a second
+version of `M`, and `M2-complaint` its complaint rows alone. `R` lacks one of `M`'s scenarios; `N`
+holds scenario values that differ only by a space, a case, a quote, a Unicode spelling or a line
+break, and rows whose scenario is a number, empty or absent; `Q` holds twelve scenarios; `P` and
+`P2` hold no scenario key; `L` and `L2` hold a scenario named by 80 characters and one by 81. Every
+run has a target of its own, so none has a run before it. `verdicts.jsonl` gives a score for each
+of `M`'s configs, which no stored row records.
+
+`scenario-filter/main-pins.json` holds what main (`1548adb`) prints and saves for the unfiltered
+readings the tests compare against, taken by `scenario-filter/make_main_pins.py` on main's tree.

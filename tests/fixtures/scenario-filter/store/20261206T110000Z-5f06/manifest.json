@@ -1,0 +1,41 @@
+{
+  "axis_types": {
+    "difficulty": "categorical",
+    "scenario": "categorical",
+    "tier": "categorical"
+  },
+  "backend": "local",
+  "created_at": "2026-12-06T11:00:00Z",
+  "declared": {
+    "gates": [],
+    "outcomes": [
+      "escalated",
+      "gave_up",
+      "resolved",
+      "unresolved"
+    ],
+    "steps": [
+      "lookup",
+      "rebook"
+    ]
+  },
+  "environment": {
+    "capture": {
+      "active": true,
+      "instrumented": [],
+      "max_spans": 8,
+      "reason": null,
+      "requested": true
+    },
+    "made_by": "tests/fixtures/scenario-filter/make.py"
+  },
+  "name": "M2",
+  "poisson_prove_version": "0.4.0",
+  "retain_traces_for": null,
+  "run_id": "20261206T110000Z-5f06",
+  "run_salt": "5f00000000000002",
+  "schema_version": 1,
+  "status": "complete",
+  "t_unit": "steps",
+  "target_id": "sf-m2"
+}

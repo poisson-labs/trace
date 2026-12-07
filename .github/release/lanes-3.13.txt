@@ -81,7 +81,7 @@ pillow==13.0.0
 platformdirs==4.14.8
 pluggy==1.7.0
 poisson-prove==0.4.0
-poisson-tasks==0.4.2
+poisson-tasks==0.4.4
 prime-pydantic-config==0.4.3
 prime-sandboxes==0.5.18
 prime-tunnel==0.1.18

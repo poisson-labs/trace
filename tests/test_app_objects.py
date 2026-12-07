@@ -24,7 +24,7 @@ import pytest
 from app_support import EV, RESULT_FILES, app_world, changed, cli, copy_world, ids, snapshot
 
 FIELDS = {
-    "SavedVerdict": ("kind", "id", "runs", "run_ids", "verdict", "sentence", "saved_at", "folder", "page"),
+    "SavedVerdict": ("kind", "id", "runs", "run_ids", "verdict", "sentence", "saved_at", "folder", "page", "scenario"),
     "RunSource": ("run_id", "target", "tool", "files", "target_or_tool"),
     "FoundResult": ("path", "tool", "said", "command", "fill", "imported"),
 }

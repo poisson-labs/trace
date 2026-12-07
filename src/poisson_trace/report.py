@@ -139,16 +139,47 @@ def _note_lines(run: Mapping[str, Any], label: str) -> list[str]:
     return [f"{label}: {note}"] if note else []
 
 
-def _header_lines(run: Mapping[str, Any], events: Sequence[str]) -> list[str]:
+def _scenario_of(d: Mapping[str, Any], side: str | None = None) -> dict[str, Any] | None:
+    """The scenario a reading read, with one run's rows of it (``side`` names the run of two):
+    its name, its rows and the run's rows. None when the whole run was read."""
+    held = d.get("scenario")
+    if not isinstance(held, Mapping):
+        return None
+    counts = held if side is None else held[side]
+    return {"name": held["name"], "rows": counts["rows"], "run_rows": counts["run_rows"]}
+
+
+def _titled(title: str, d: Mapping[str, Any]) -> str:
+    """A report's title, and the scenario it read after it."""
+    held = d.get("scenario")
+    return title if not isinstance(held, Mapping) else f"{title} · scenario {held['name']}"
+
+
+def _header_lines(
+    run: Mapping[str, Any],
+    events: Sequence[str],
+    chosen: Mapping[str, Any] | None = None,
+    side: str = "",
+) -> list[str]:
+    """A run's lines under its heading; under a scenario, the scenario's line right after the
+    run's, and its tally named the scenario's. ``side`` labels the run of two."""
     tally = run["tally"]
     placement = run["placement"]
     excluded = placement["excluded"]
     cap = "no cap" if run["cap"] is None else f"cap: {count(run['cap'])} spans"
+    scenario = []
+    if chosen is not None:
+        label = "scenario" if not side else f"scenario ({side})"
+        scenario.append(
+            f"- {label}: {chosen['name']} · {count(chosen['rows'])} of the run's "
+            f"{count(chosen['run_rows'])} rows"
+        )
     lines = [
         f"- run: {_named(run)} · target: {run['target_id']} · t_unit: {run['t_unit']} · "
         f"status: {run['status']} · {cap}",
+        *scenario,
         *_note_lines(run, "- note"),
-        f"- {_tallied(run)}: "
+        f"- {_tallied(run) if chosen is None else SCENARIO_TALLY}: "
         + " · ".join(
             f"{label} {count(tally[key])}"
             for label, key in (
@@ -265,6 +296,11 @@ def _gap(seconds: float) -> str:
         return f"{int(seconds)} s"
     hours, minutes = divmod(int(seconds // 60), 60)
     return f"{count(hours)} h {minutes} min" if hours else f"{minutes} min"
+
+
+#: Whose tally a run's header prints when one scenario of it was read: its rows counted by
+#: Prove's rule.
+SCENARIO_TALLY = "the scenario's tally"
 
 
 def _tallied(run: Mapping[str, Any]) -> str:
@@ -439,13 +475,13 @@ class WhereReport:
         by_label = "kind of step" if by == "kind" else "step name"
         cause_word = "kind" if by == "kind" else "step"
         lines = [
-            f"# Poisson Trace · where runs die · {_name(run)}",
+            _titled(f"# Poisson Trace · where runs die · {_name(run)}", d),
             "",
             *_plain_lines(d),
             "## Run",
             "",
         ]
-        lines += _header_lines(run, d["events"])
+        lines += _header_lines(run, d["events"], _scenario_of(d))
         if d.get("note") is not None:
             # a run with no traces: its one line, in place of an empty curve and causes table
             lines += ["", d["note"], "", *_cannot_say_lines(), ""]
@@ -562,17 +598,18 @@ class CompareReport:
         cause_word = "kind" if by == "kind" else "step"
         a, b = runs["a"], runs["b"]
         lines = [
-            f"# Poisson Trace · compare · {_name(a)} (before) and {_name(b)} (after)",
+            _titled(f"# Poisson Trace · compare · {_name(a)} (before) and {_name(b)} (after)", d),
             "",
             *_plain_lines(d),
             "## Run A (before)",
             "",
         ]
-        lines += _header_lines(a, d["events"])
+        chosen = d.get("scenario") is not None
+        lines += _header_lines(a, d["events"], _scenario_of(d, "a") if chosen else None, "A")
         for line in d.get("_event_notes", []):
             lines.append(f"- {line}")
         lines += ["", "## Run B (after)", ""]
-        lines += _header_lines(b, d["events"])
+        lines += _header_lines(b, d["events"], _scenario_of(d, "b") if chosen else None, "B")
         lines += ["", "## Comparison", ""]
         salt = ", though the runs share a run_salt" if d.get("_same_salt") else ""
         lines.append(
@@ -1113,9 +1150,11 @@ def _render_svg(report: WhereReport) -> str:
         f'<rect x="0" y="0" width="{_W}" height="{_H}" fill="{_SURFACE}"/>',
     ]
     placement = run["placement"]
+    chosen = _scenario_of(d)
+    scenario = "" if chosen is None else f" · scenario {escape(chosen['name'])}"
     parts.append(
         f'<text x="{_PAD_L}" y="22" fill="{_INK}" font-size="14" font-weight="600">'
-        f"{escape(_name(run))} · {escape(run['target_id'])}</text>"
+        f"{escape(_name(run))}{scenario} · {escape(run['target_id'])}</text>"
     )
     parts.append(
         f'<text x="{_PAD_L}" y="40" fill="{_INK2}">placed {count(placement["placed"])} · '

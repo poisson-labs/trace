@@ -59,6 +59,8 @@ and every number on a screen is the plain command's. The app works nothing out b
 | help | `?` on any screen | none | every key |
 
 Every verdict the app shows is saved in the store, as `--save` saves it, and a line says so.
+A saved verdict of one scenario, read with `--scenario`, is listed with `· scenario NAME`
+after its runs, and `enter` on it works it out again on that scenario, as it was read.
 The app draws no chart: where a result has one, the screen holds a link to its page, which
 `enter` opens in your browser.
 

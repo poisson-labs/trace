@@ -68,11 +68,16 @@ SPECS = {"before": EXAMPLE / "prove-before.toml", "after": EXAMPLE / "prove-afte
 TARGETS = {"before": "prove_rollout:before", "after": "prove_rollout:after"}
 RUNS = {"before": "agent before", "after": "agent after"}
 
-#: The versions the recipe uses: Tasks pinned here (Tasks 0.4.2 from PyPI), Prove at the floor
-#: Trace declares or above it.
-TASKS_VERSION = "0.4.2"
+#: The versions the recipe uses: Tasks pinned here (Tasks 0.4.4 from PyPI), the one the lanes,
+#: the page and the clean install hold; Prove at the floor Trace declares or above it.
+TASKS_VERSION = "0.4.4"
 PROVE_VERSION = "0.4.0"
 TASKS_PIN = f"poisson-tasks=={TASKS_VERSION}"
+#: The oldest Tasks the dev extra declares: the first release whose task lines read without its
+#: verifiers extra, as the recipe reads them. The dev extra asks for that extra, since one test
+#: reads the model calls a Tasks run allows, which Tasks keeps beside it.
+TASKS_FLOOR = "0.4.3"
+TASKS_DEV = f"poisson-tasks[verifiers]>={TASKS_FLOOR}"
 HORIZON = 32  # the model calls a Tasks run allows: poisson_tasks.taskset.MAX_MODEL_CALLS at the pin
 #: The page's ``generate`` command, word for word.
 GENERATE = ("poisson-tasks", "generate", "--knob", "depth", "--levels", "1,3", "--tasks-per-level", "10", "--out", "tasks/")

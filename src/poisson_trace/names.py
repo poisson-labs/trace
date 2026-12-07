@@ -111,6 +111,24 @@ def _unwritable(ch: str) -> bool:
     return ch != "\t" and unicodedata.category(ch) in ("Cc", "Cs")
 
 
+def unwritable(text: str) -> bool:
+    """Whether ``text`` holds a line break or a character a name never holds."""
+    return any(ch in _BREAKS or _unwritable(ch) for ch in text)
+
+
+def escaped_word(text: str) -> str:
+    """``text`` as ``look.word`` writes it, each line break and control character in it then
+    written as its escape (``\\n``, ``\\x07``), so a stored value of two lines is listed on one
+    and never reads as two words. A value holding none is ``look.word``'s."""
+    word = look.word(text)
+    if not unwritable(text):
+        return word
+    return "".join(
+        ch.encode("unicode_escape").decode("ascii") if ch in _BREAKS or _unwritable(ch) else ch
+        for ch in word
+    )
+
+
 def unfit(text: str) -> str | None:
     """Why ``text``, already trimmed, cannot be a name, or None when it can: a name is not
     empty, is one line of at most 80 characters of text, is not a word a verb reads before any

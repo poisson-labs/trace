@@ -264,10 +264,11 @@ def test_tf5_96_pyarrow_is_declared() -> None:
 
 def test_every_dependency_is_declared_with_a_floor() -> None:
     """Each requirement of the package and of its extras names the oldest version it is run
-    with, or one exact version: a bare name would let an install resolve to any version."""
+    with, or one exact version: a bare name would let an install resolve to any version. A
+    package's own extra may follow its name."""
     declared = [*PROJECT["dependencies"], *[d for extra in PROJECT["optional-dependencies"].values() for d in extra]]
     assert len(declared) >= 16, declared
-    bare = [d for d in declared if not re.fullmatch(r"[A-Za-z0-9_.-]+(>=|==)\d+(\.\d+)*", d.replace(" ", ""))]
+    bare = [d for d in declared if not re.fullmatch(r"[A-Za-z0-9_.-]+(\[[A-Za-z0-9_.,-]+\])?(>=|==)\d+(\.\d+)*", d.replace(" ", ""))]
     assert not bare, f"declared with no floor: {bare}"
 
 
@@ -295,14 +296,15 @@ def test_tf5_97_the_release_runs_the_same_lanes() -> None:
 def test_the_release_runs_its_lanes_on_every_python_declared() -> None:
     """A release runs the lanes, and installs the built wheel alone, on each Python the package
     says it runs on, and each installs through constraints recorded for it: one exact version a
-    line, Prove at the floor, and every package the package and its dev extra name."""
+    line, Prove at the floor, and every package the package and its dev extra name, by its name
+    with any extra asked for left off."""
     release = jobs((REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     declared = {c.rsplit(" ", 1)[1] for c in PROJECT["classifiers"] if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c)}
     for job in ("lanes", "lane-j"):
         matrix = re.search(r"(?m)^        python: \[(.+)\]$", release[job])
         assert matrix, f"the {job} job has no list of Pythons"
         assert set(re.findall(r"3\.\d+", matrix.group(1))) == declared, (job, matrix.group(1))
-    named = {re.split(r"[><=]", d.replace(" ", ""))[0].lower().replace("_", "-") for d in [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["dev"]]}
+    named = {re.split(r"[\[><=]", d.replace(" ", ""))[0].lower().replace("_", "-") for d in [*PROJECT["dependencies"], *PROJECT["optional-dependencies"]["dev"]]}
     (floor,) = [d.replace(" ", "").removeprefix("poisson-prove>=") for d in PROJECT["dependencies"] if d.startswith("poisson-prove")]
     for python in sorted(declared):
         path = REPO / ".github" / "release" / f"lanes-{python}.txt"

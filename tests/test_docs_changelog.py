@@ -2,15 +2,16 @@
 and the three readers merged after 0.1.0a1's entry was written; and OR-54's entry for the
 OpenTelemetry reader, the first build after 0.1.0.
 
-The shape: an entry for 0.2.0 at the top, holding the OpenTelemetry reader; under it 0.1.0's
+The shape: an entry for 0.3.0 at the top; under it 0.2.0's, holding the OpenTelemetry reader; under it 0.1.0's
 entry as it was released, written for a reader who saw no pre-release, holding a line for
 every build of that release; under it the three pre-release entries, as they were published,
 unchanged.
 
 - TF5-50: the file opens ``# Changelog``; every entry is headed ``## VERSION — `` and a date,
-  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.2.0,
-  0.1.0, 0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; 0.2.0's reads ``unreleased`` until the
-  package's version is 0.2.0, and a date from then; 0.1.0's carries its date.
+  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.3.0,
+  0.2.0, 0.1.0, 0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; an entry newer than 0.1.0 reads
+  ``unreleased`` until the package's version reaches it, and a date from then; 0.1.0's carries
+  its date. Entries are found by their version, not their place.
 - TF5-51: the three pre-release entries are byte for byte main's.
 - TF5-52: 0.1.0's entry holds a line (one item of a list) for every build: each of ``BUILDS``,
   by the commands, flags, files and names that line must carry, not by its wording.
@@ -39,7 +40,8 @@ VERSION = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["
 HEAD = re.compile(r"^## (\S+) — (\S+)$", re.M)
 PRE_RELEASES = "## 0.1.0a1 — pre-release"
 PRE_RELEASES_SHA256 = "5baf008c5026052ff31dc661aaed2552df48480379cf9147d4cdb8ad012530f0"
-#: The release the OpenTelemetry reader is first in, and the readers 0.1.0 has.
+#: The release the OpenTelemetry reader is first in, and the readers 0.1.0 has. Every entry is found
+#: by its version.
 NEXT = "0.2.0"
 RELEASED_WORDS = tuple(word for word in WORDS if word != "otel")
 
@@ -83,16 +85,22 @@ def _entries() -> list[tuple[str, str, str]]:
     return [(m.group(1), m.group(2), text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]) for i, m in enumerate(heads)]
 
 
+def _entry(version: str) -> tuple[str, str, str]:
+    found = [entry for entry in _entries() if entry[0] == version]
+    assert len(found) == 1, f"one entry is {version}'s"
+    return found[0]
+
+
 def _release() -> str:
-    entries = _entries()
-    assert len(entries) >= 2 and entries[1][0] == "0.1.0", "the second entry is 0.1.0's"
-    return entries[1][2]
+    return _entry("0.1.0")[2]
 
 
 def _next() -> str:
-    entries = _entries()
-    assert entries and entries[0][0] == NEXT, f"the first entry is {NEXT}'s"
-    return entries[0][2]
+    return _entry(NEXT)[2]
+
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
 
 
 def _items(entry: str) -> list[str]:
@@ -116,15 +124,17 @@ def test_tf5_50_the_shape() -> None:
     assert text.startswith("# Changelog\n")
     heads = [line for line in text.split("\n") if line.startswith("## ")]
     assert all(HEAD.fullmatch(line) for line in heads), [line for line in heads if not HEAD.fullmatch(line)]
+    versions = ["0.3.0", NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
     entries = _entries()
-    assert [version for version, _, _ in entries] == [NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
-    assert [when for _, when, _ in entries[2:]] == ["pre-release"] * 3
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", entries[1][1]), "0.1.0 is released and its entry dated"
-    when = entries[0][1]
-    if VERSION == NEXT:
-        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", when), "the release dates its entry"
-    else:
-        assert when == "unreleased", f"the package is {VERSION}: {NEXT}'s entry is not dated yet"
+    assert [version for version, _, _ in entries] == versions
+    when = {version: said for version, said, _ in entries}
+    assert [when[version] for version in versions[-3:]] == ["pre-release"] * 3
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", when["0.1.0"]), "0.1.0 is released and its entry dated"
+    for version in versions[:-4]:
+        if _numbers(VERSION) >= _numbers(version):
+            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", when[version]), f"the release dates {version}'s entry"
+        else:
+            assert when[version] == "unreleased", f"the package is {VERSION}: {version}'s entry is not dated yet"
 
 
 # ---------- TF5-51 ----------
