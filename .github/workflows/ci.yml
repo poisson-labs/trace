@@ -33,6 +33,14 @@
 #   as Trace expects. Every other lane installs through .github/release/lanes-*.txt, which
 #   hold the floor. It stays off pull requests, where a new Prove would fail every one open
 #   for something none of them changed.
+# - newest-tasks: on main and every night, never on a pull request: the pull-request lane on
+#   Python 3.12 with the newest poisson-tasks the package index serves, with the verifiers
+#   extra the dev extra asks for, installed over the one the lanes were last green with. The
+#   three-tools recipe and its tests run Poisson Tasks, and the dev extra declares the oldest
+#   Tasks they read and no cap, so a later Tasks installs beside Trace, and this is the lane
+#   that says so when one stops writing or reading the recipe's tasks as Trace expects. Every
+#   other lane installs the Tasks .github/release/lanes-*.txt hold. It stays off pull
+#   requests, as newest-prove does.
 # - lane-j: on main and every night, never on a pull request: the lane that reads the
 #   package index for other tools. It installs the real DeepEval and Ragas and runs the tests
 #   that run them, and the tests that the built wheel installs beside a Prove it reads.
@@ -308,6 +316,34 @@ jobs:
         run: |
           .venv/bin/python -m pip install --quiet --upgrade poisson-prove
           .venv/bin/poisson-trace --version | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
+        run: .venv/bin/poisson-tasks doctor --fix --yes
+      - name: Pull-request lane
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+
+  newest-tasks:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Environment
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --quiet -c .github/release/lanes-3.12.txt -e ".[dev]"
+          .venv/bin/python --version
+      # The constraints above hold the Tasks the lanes were last green with. This puts the newest
+      # Tasks over it, with the extra the dev extra asks for, no version named and no
+      # constraints, and the version line says which Tasks that is.
+      - name: The newest Tasks on the package index, over the lanes' one
+        run: |
+          .venv/bin/python -m pip install --quiet --upgrade "poisson-tasks[verifiers]"
+          .venv/bin/poisson-tasks --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
