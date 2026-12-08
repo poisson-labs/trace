@@ -735,8 +735,17 @@ def test_lc_31_the_recipe_writes_the_same_bytes_twice(tmp_path: Path) -> None:
     first, second = (tmp_path / f"t{n}" / "fixtures" for n in (1, 2))
     made = _files(first)
     assert made == _files(second)
-    assert {k: v for k, v in made.items() if k.startswith("lab-conversations/store/")} == {
-        f"lab-conversations/store/{k}": v for k, v in _files(STORE).items()}
+    # the committed files are the recipe's: a parquet file read as its table, since its bytes
+    # name the pyarrow that wrote it
+    import pyarrow.parquet as pq
+
+    store = first / "lab-conversations" / "store"
+    assert sorted(_files(store)) == sorted(_files(STORE))
+    for name in _files(STORE):
+        if name.endswith(".parquet"):
+            assert pq.read_table(store / name).equals(pq.read_table(STORE / name)), name
+        else:
+            assert (store / name).read_bytes() == (STORE / name).read_bytes(), name
     assert made["ingest/otel/lab-conversations/spans.jsonl"] == _files(OTLP.parent)["spans.jsonl"]
 
 
