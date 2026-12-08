@@ -204,10 +204,74 @@ def _whole(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+#: A simulated customer's turn: a span of this name marked by either attribute with the boolean true.
+CUSTOMER_TURN = "simulated_user.turn"
+CUSTOMER_MARKERS = ("poisson.simulated_user", "demo.simulated_user")
+
+
+def _attrs(span: Mapping[str, Any]) -> Mapping[str, Any]:
+    attrs = span.get("attrs")
+    return attrs if isinstance(attrs, Mapping) else {}
+
+
+def agent_spans(spans: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The spans that are not a simulated customer's: each customer turn and every span below it
+    are left out."""
+    theirs = {s["span_id"] for s in spans
+              if s.get("name") == CUSTOMER_TURN and any(_attrs(s).get(k) is True for k in CUSTOMER_MARKERS)}
+    grew = True
+    while grew:
+        more = {s["span_id"] for s in spans if s.get("parent_id") in theirs} - theirs
+        grew = bool(more)
+        theirs |= more
+    return [s for s in spans if s["span_id"] not in theirs]
+
+
 def leaves(spans: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The spans no span names as its parent, by start and then id."""
-    named = {s.get("parent_id") for s in spans}
-    return sorted((s for s in spans if s["span_id"] not in named), key=lambda s: (s["start_ns"], s["span_id"]))
+    """The agent's spans that no other of the agent's spans names as its parent, by start and
+    then id."""
+    agent = agent_spans(spans)
+    named = {s.get("parent_id") for s in agent}
+    return sorted((s for s in agent if s["span_id"] not in named), key=lambda s: (s["start_ns"], s["span_id"]))
+
+
+def is_handoff(span: Mapping[str, Any]) -> bool:
+    """A handoff between agents: a ``tool`` span of operation ``tool`` with no ``tool.name`` that
+    is text, named ``handoff`` or ``handoff to ...``."""
+    name = span.get("name")
+    return (span.get("kind") == "tool" and span.get("operation") == "tool"
+            and not isinstance(_attrs(span).get("tool.name"), str) and isinstance(name, str)
+            and (name == "handoff" or name.startswith("handoff to ")))
+
+
+def name_of(value: Any) -> str | None:
+    """A naming value as written: text of at most 80 printable characters with no space at either
+    end as it is, other text as ``sha256:`` and 16 hex of its digest; none for a value that is not
+    text or is empty after stripping."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    if value.isprintable() and len(value) <= 80 and value == value.strip():
+        return value
+    return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
+
+
+def own_name(span: Mapping[str, Any]) -> str | None:
+    """A span's own name: its step name; on a tool span that is no handoff its ``tool.name``, else
+    on an ``execute_tool`` span its name; then ``graph.node.id``, ``gen_ai.agent.name`` and
+    ``agent.name``; the first that gives one."""
+    if isinstance(span.get("step_name"), str):
+        return str(span["step_name"])
+    if span.get("kind") == "tool" and not is_handoff(span):
+        found = name_of(_attrs(span).get("tool.name"))
+        if found is None and span.get("operation") == "execute_tool":
+            found = name_of(span.get("name"))
+        if found is not None:
+            return found
+    for key in ("graph.node.id", "gen_ai.agent.name", "agent.name"):
+        found = name_of(_attrs(span).get(key))
+        if found is not None:
+            return found
+    return None
 
 
 def placed(run: str, row: Row) -> tuple[str | None, str | None]:
@@ -232,9 +296,11 @@ def placed(run: str, row: Row) -> tuple[str | None, str | None]:
 
 
 def label(leaf: Mapping[str, Any], spans: Sequence[Mapping[str, Any]], by: str) -> str:
-    """The step's label: the leaf's kind, or the nearest step name up its parents (a chain that
-    comes back on itself has none)."""
+    """The step's label: the leaf's kind, or ``handoff`` for a handoff; or the nearest own name up
+    its parents (a chain that comes back on itself has none)."""
     if by == "kind":
+        if is_handoff(leaf):
+            return "handoff"
         kind = leaf.get("kind")
         return kind if isinstance(kind, str) else "unknown"
     by_id = {s["span_id"]: s for s in spans}
@@ -242,8 +308,9 @@ def label(leaf: Mapping[str, Any], spans: Sequence[Mapping[str, Any]], by: str) 
     seen: list[int] = []
     while node is not None and id(node) not in seen:
         seen.append(id(node))
-        if isinstance(node.get("step_name"), str):
-            return str(node["step_name"])
+        name = own_name(node)
+        if name is not None:
+            return name
         parent = node.get("parent_id")
         node = by_id.get(parent) if isinstance(parent, str) else None
     return "unnamed"
@@ -282,7 +349,7 @@ def duration(span: Mapping[str, Any]) -> int | None:
 def expected_item(run: str, row: Row, by: str) -> dict[str, Any]:
     """What ``timings`` lists for a placed conversation, from its stored spans alone."""
     reason, _ = placed(run, row)
-    spans = row.spans
+    spans = agent_spans(row.spans)
     start = min(s["start_ns"] for s in spans)
     tree = followable(spans)
     ids = {s["span_id"] for s in spans}
