@@ -1051,3 +1051,12 @@ a76518c5505442bd36be5a2933b7327e0c2bde011a919b1f2db608448c1e7e09  ./scenario-fil
 b9ef64186eeb505ffd3569e171d7601a3b586a439d5883a8be9d2c9411c44fba  ./scenario-filter/store/20261206T140600Z-5f0e/episodes/part-00000.parquet
 92c78a745839774d3f1088285aefc44566bfe9c1ee9a652d9760bebf043cbd2c  ./scenario-filter/store/20261206T140600Z-5f0e/manifest.json
 424744ebf968c616b9b03f930a065f8c7fbc42d87133b418a51ae94d8fdade7c  ./scenario-filter/verdicts.jsonl
+6b4c7016018bd2c5cd8472002fcb699c29aa99d492597be7fba6c1a002ee511e  ./lab-conversations/store/20261208T100000Z-1ca0/episodes/part-00000.parquet
+69c226094e8df6942ae627f95b97db84f4b45df0db3085782392f3086f1af544  ./lab-conversations/store/20261208T100000Z-1ca0/manifest.json
+dba98c56a788c4d5e7f89e35b8de095934c2d4f7b1601207f4345db8e4d7db8a  ./lab-conversations/store/20261208T110000Z-1cb0/episodes/part-00000.parquet
+97108a1817753ebcb9d779e78bc691ca6418f00658c66bfa879d8438b2cbc72b  ./lab-conversations/store/20261208T110000Z-1cb0/manifest.json
+0a435cc35d38d7cf8e823dd4d04117db41167918b3c5e5d66be94d92869a787c  ./lab-conversations/store/20261208T120000Z-1cc0/episodes/part-00000.parquet
+8aad4b8f7b350a7d6e8609ea67f502ea80d745f05954adc88d1b73560ecb0786  ./lab-conversations/store/20261208T120000Z-1cc0/manifest.json
+2d6c5a39f6fc383b9334394220f8e7b84c4c310e538a81cc84453b3affa1bad9  ./lab-conversations/store/20261208T130000Z-1cd0/episodes/part-00000.parquet
+182dd6610727cf56645da8f1b6763892d5e4b23e72d86884a9268b7351f3185b  ./lab-conversations/store/20261208T130000Z-1cd0/manifest.json
+1efeed9251fc11682ac00206af5c134703a5a93df348fe6646dc6c21ce3580df  ./ingest/otel/lab-conversations/spans.jsonl
