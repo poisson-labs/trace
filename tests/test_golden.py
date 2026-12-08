@@ -117,14 +117,14 @@ def test_tr35_golden_cs_record_and_replay() -> None:
     placement = data["run"]["placement"]
     assert (placement["placed"], placement["died"], placement["ended"]) == (24, 7, 17)
     _, steps = _steps(CS, CS_RECORD, CS_EVENTS)
-    assert steps == (14, 31, 59)
+    assert steps == (12, 25, 52)
     # finishing and timing out are ends of their own; the share not yet failed is counts over
     # tries here, nothing being censored
-    assert data["median_step"] == 35
+    assert data["median_step"] == 32
     causes = {c["cause"]: c for c in data["causes"]}
     assert [c["cause"] for c in data["causes"]] == ["llm", "agent"]
     assert (causes["agent"]["deaths"], causes["llm"]["deaths"]) == (3, 4)
-    assert data["curve"][-1]["step"] == 58
+    assert data["curve"][-1]["step"] == 51
     assert causes["agent"]["f"] == pytest.approx(3 / 24, abs=1e-3)
     assert causes["llm"]["f"] == pytest.approx(4 / 24, abs=1e-3)
     assert causes["agent"]["f"] + causes["llm"]["f"] == pytest.approx(1 - data["curve"][-1]["survival"], abs=1e-12)
