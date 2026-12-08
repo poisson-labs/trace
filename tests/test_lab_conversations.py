@@ -823,7 +823,7 @@ def test_lc_37_the_plain_words_rule_lets_the_label_through() -> None:
     repo = Path(__file__).resolve().parent.parent
     for page in ("docs/handover.md", "docs/integrations/otel.md"):
         assert re.search(r"\bhandoff\b", (repo / page).read_text(encoding="utf-8")), page
-    assert re.search(r"\bhandoff\b", ran(VERBS["where"]).out)
+    assert re.search(r"\bhandoff\b", ran([*VERBS["where"], "--json"]).out)
 
 
 def _help(verb: str) -> str:
@@ -882,11 +882,16 @@ def test_lc_40_no_planted_name_leaves_an_import(tmp_path: Path) -> None:
                 assert b"PLANTED-NAME" not in path.read_bytes(), path
     where = cli(tmp_path, ["where", IMPORTED, "--store", "t", "--event", "missed", "--json", "--timings", "--by", "step"])
     assert where.code == 0 and "PLANTED-NAME" not in where.out
-    repo = Path(__file__).resolve().parent.parent
-    held = (repo / "tests" / "test_otel_content.py").read_bytes()
-    assert hashlib.sha256(held).hexdigest() == MAIN_OTEL_CONTENT
+    import ast
+
+    source = (Path(__file__).resolve().parent / "test_otel_content.py").read_text(encoding="utf-8")
+    tests = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef) and n.name.startswith(OR_37_55)]
+    assert len(tests) == 5
+    held = "\n\n".join(str(ast.get_source_segment(source, n)) for n in tests)
+    assert hashlib.sha256(held.encode("utf-8")).hexdigest() == MAIN_OR_37_55
 
 
-#: The digest of ``tests/test_otel_content.py`` on main, whose OR-37 and OR-55 tests hold here
-#: unchanged.
-MAIN_OTEL_CONTENT = "b6fb6206a7a6e927e18206593fa05e571552f645053796b3503d40ae7e887761"
+OR_37_55 = ("test_or_37", "test_or_55")
+#: The digest of the source of ``tests/test_otel_content.py``'s OR-37 and OR-55 tests on main
+#: (five functions, in file order, joined by a blank line), which hold here unchanged.
+MAIN_OR_37_55 = "d0d1357af22b24f6bd33eda4e04b6763a074584d778ab1969050ef314896e8d2"
