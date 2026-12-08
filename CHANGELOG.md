@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.4.0 — unreleased
+
+### Where runs die, and whether a change helped
+
+- **A simulated user's turns are not the agent's steps.** A span named `simulated_user.turn`
+  that carries `poisson.simulated_user` with the boolean value true (or the older
+  `demo.simulated_user`), and every span under it, is left out of a conversation's steps,
+  model calls, tool calls, tokens and error fields, on a run Prove swept and on `import otel`.
+  Before, a conversation the simulated user ended was read as stopping at the simulated
+  user's model call; now its last step is the agent's. Step counts on such a run are smaller,
+  so a `where` or `compare` saved by 0.3.0 does not match a new one of the same run. The
+  example in the README is such a run: its failures are at turns 20 to 51, where 0.3.0 printed
+  24 to 58.
+- **A handoff between agents is a step, not a tool call.** A tool span that names no tool and
+  is named `handoff` or `handoff to <Agent>`, as the OpenAI Agents instrumentation writes
+  one, has the new label `handoff` under `--by kind`, in `where` and `compare` and their JSON,
+  and a run whose tries stopped there is said to stop at "a handoff". It is no longer counted
+  among a try's tool calls, its tool errors or its retries. In `timings` its `kind` is still
+  `tool`. `import otel` stores such a span under the one word `handoff`. A handoff has nothing
+  to do with the `handover` command.
+- **Step names.** `--by step` labels a step by the nearest name at or above it: a step name,
+  else a tool's name, a graph node's id or an agent's name, where 0.3.0 read only a declared
+  step name and printed `unnamed` for the rest. On a run Prove swept a name is printed as
+  written, up to 80 characters; on an imported run a name of three or more words is the digest
+  the import stored. A run with declared step names prints as before. The `--by` help of
+  `where` and `compare` says so.
+- **A name a sweep cut is not read.** A sweep whose `max_observation_bytes` is under the
+  length of its agent and tool names stores those names cut, and `--by step` then labels the
+  step by the next name above it, or `unnamed`: never by the cut text.
+
+### Failures by kind
+
+- **No error field holds a span's error text.** On a run Prove swept, a try's error type is
+  the class its traceback names, else the fixed word `span_error`; a tool call's error type is
+  `span_error` too. An error type and the kind of the step that failed are set only on a try
+  that failed or errored, on a run Prove swept and on an imported one, and are read from the
+  agent's spans, never from a simulated user's turn.
+- **Three kinds of try can get a different failure kind than 0.3.0 gave them.** The rules,
+  their order and the taxonomy's id and digests are unchanged; what the rules are handed is
+  not. A try with an errored handoff was `tool_error` and is now what the other rules give,
+  `crash` where nothing else names a cause. A try whose only errored span is a simulated
+  user's was `crash` and is now classified by its outcome, `unclassified_error` where no label
+  names a kind. A try whose handoffs alone made a retry storm no longer has that signal.
+
+### Results from other tools
+
+- **OpenTelemetry traces.** `import otel` keeps the mark of a simulated user's turn on the
+  stored span, and reads a conversation's steps, calls, tokens, cost and errors from the
+  spans that are not a simulated user's. The case, the outcome, evaluation results and the
+  wall time are still read from every span. A run imported by 0.3.0 or earlier keeps its
+  reading until its files are imported again.
+
+### Saving a result, and showing it
+
+- Saved verdict ids carry Trace's major.minor version, so every id saved by 0.3.0 has a new
+  id in 0.4.0.
+
 ## 0.3.0 — 2026-12-07
 
 ### Where runs die, and whether a change helped
