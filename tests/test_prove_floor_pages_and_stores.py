@@ -224,6 +224,7 @@ MADE_WITH_PROVE = {
     f"prove-stores/prove-{RECORDED}": "Prove's own sweep on its mock agent, poisson-prove from PyPI at the floor",
     "steps-timings/store": "hand-built traces written through Prove's own store by poisson-prove at the floor, three of run D's rows edited after",
     "scenario-filter/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
+    "lab-conversations/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
 }
 
 
