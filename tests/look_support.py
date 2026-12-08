@@ -62,7 +62,7 @@ REPR = re.compile(
 INTERNAL = re.compile(
     r"\b(?:TR|IT|IL|IC|ID|IR|FD|LST|TF|CAL|MP|R|[XNGAE])\d+\b"
     r"|\b2\.\d defines\b|§|\bTG-(?:ADR|M)\d*"
-    r"|\b[Vv]ault\b|\bTaylor\b|\b[Rr]uling\b|\bhandoff\b|\b[Ff]rozen\b|\b[Oo]racle\b"
+    r"|\b[Vv]ault\b|\bTaylor\b|\b[Rr]uling\b|\bhandoff (?:file|note|doc|prompt)s?\b|\b[Ff]rozen\b|\b[Oo]racle\b"
     r"|\bSession [AB]\b"
 )
 
