@@ -536,15 +536,17 @@ def last_failed_leaf(spans: Sequence[Flat]) -> Flat | None:
 
 
 def error_type(spans: Sequence[Flat], failed: bool) -> str | None:
-    """The row's error type: the root's, else the last failed leaf's, else, for a failed
-    conversation, its last model call's finish reason's word."""
+    """The row's error type, on a failed conversation only: the root's, else the last failed
+    leaf's, else its last model call's finish reason's word."""
+    if not failed:
+        return None
     root = root_of(spans)
     if root is not None and exception_type(root) is not None:
         return exception_type(root)
     leaf = last_failed_leaf(spans)
     if leaf is not None and exception_type(leaf) is not None:
         return exception_type(leaf)
-    return finish_word(spans) if failed else None
+    return finish_word(spans)
 
 
 def tool_name(span: Flat) -> str:
