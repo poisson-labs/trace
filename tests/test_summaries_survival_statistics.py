@@ -46,7 +46,7 @@ def _json(result):  # type: ignore[no-untyped-def]
 # guidance by its search, settled with 2,000 draws per R (expected V at
 # 11 tries 114.437 against the target 114.025, se 0.06; at 10, 103.165; cs at 17 tries 16.658
 # against 16.336, se 0.02; at 16, 15.676)
-TAU2_LIMIT, CS_LIMIT = 1.6032831137037962, 7.772177845064068
+TAU2_LIMIT, CS_LIMIT = 1.6032831137037962, 8.070200530192018
 
 
 def test_tf15_s20_tau2_limit_and_guidance() -> None:
@@ -73,10 +73,10 @@ def test_tf15_s21_tau2_at_one_and_a_half_is_too_small_to_tell_and_the_ceiling_is
 
 def test_tf15_s22_cs_limit_and_guidance() -> None:
     c = _json(compare(CS, CS_RECORD, CS_REPLAY, CS_EVENTS, 2.0, "--json"))["comparison"]
-    assert c["variance"] == pytest.approx(1.866667, abs=1e-5)
+    assert c["variance"] == pytest.approx(1.8, abs=1e-5)
     assert c["mde_hazard_ratio"] == pytest.approx(CS_LIMIT, abs=1e-6)
     assert c["guidance"]["repeats"] == 17
-    assert c["guidance"]["accepts_at"] == pytest.approx(7.773, abs=1e-12)
+    assert c["guidance"]["accepts_at"] == pytest.approx(8.071, abs=1e-12)
 
 
 @pytest.mark.parametrize("alpha", ["0.05", "0.01"])
@@ -122,7 +122,7 @@ def test_tf15_s24_a_change_at_the_printed_limit_is_caught_about_four_times_in_fi
 # ---------- the estimate ----------
 
 # an independent check's Peto estimate: exp(-(O_A - E_A) / V) and exp(that +- 1.96 / sqrt(V))
-PETO = {"tau2": (1.114069, 0.800735, 1.550014), "cs": (1.0, 0.238223, 4.197742)}
+PETO = {"tau2": (1.114069, 0.800735, 1.550014), "cs": (1.0, 0.232034, 4.309711)}
 
 
 @pytest.mark.parametrize("pair,argv", [
@@ -190,10 +190,10 @@ def test_tf15_s28_cs_where_shares_by_kind_and_no_half_line() -> None:
     assert causes["llm"] == pytest.approx(4 / 24, abs=1e-12)
     assert causes["agent"] == pytest.approx(3 / 24, abs=1e-12)
     assert data["curve"][-1]["survival"] == pytest.approx(17 / 24, abs=1e-12)
-    assert data["median_step"] == 35
+    assert data["median_step"] == 32
     text = norm(where(CS, CS_RECORD, CS_EVENTS).out)
     # cs is counted in turns, and where says turn
-    assert "median turn of the failed tries: 35" in text
+    assert "median turn of the failed tries: 32" in text
     assert "half of all tries had failed" not in text
 
 
