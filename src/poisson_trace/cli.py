@@ -217,7 +217,8 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             default="kind",
             metavar="kind|step",
             help="label the step an episode died at by the kind of its last step, or by the "
-            "nearest declared step name (default: kind)",
+            "nearest name above it: a step name, a tool's, a graph node's or an agent's "
+            "(default: kind)",
         )
         p.add_argument(
             "--at",

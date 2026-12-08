@@ -152,6 +152,14 @@ def read_back(spans: Sequence[Mapping[str, Any]]) -> tuple[list[tuple[str, str |
     return [(span.span_id, span.parent_id, span.kind) for span in trace.spans], trace.dropped
 
 
+def stored_spans(spans: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """The spans a reader hands the writer as Prove stores them, each a mapping in the order
+    kept, and how many Prove dropped: what ``where`` later reads of the conversation, so that a
+    reader that tells whose a span is, or what it is, reads it as the clock will."""
+    trace = from_otel([_without_content(span) for span in spans])
+    return [dict(span) for span in trace.to_dict()["spans"]], trace.dropped
+
+
 def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
     """The ``poisson.trace-signals/1`` record of ``row`` as the repeat ``repeat`` of its case:
     every key of ``RECORD_KEYS`` in order, ``None`` kept where the source recorded nothing. Its

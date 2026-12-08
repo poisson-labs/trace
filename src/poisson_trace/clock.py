@@ -2,6 +2,11 @@
 
 Reads a run only through ``poisson_prove.store.Store``, ``poisson_prove.steps.declaration_check``
 and ``poisson_prove.trace.KINDS``. Spans are walked as plain mappings off the envelope.
+
+A simulated user's turns and the spans below them are not the conversation's: its steps are the
+leaves of the spans that remain. A handoff between agents is a step, labelled ``handoff`` by
+kind. By step, a label is the nearest name at or above the step: a step name, a tool's, a graph
+node's or an agent's.
 """
 
 from __future__ import annotations
@@ -12,6 +17,8 @@ from typing import Any, Literal
 
 import pandas as pd
 from poisson_prove.store import RunManifest, RunTally
+
+from poisson_trace.ingest.rows import HANDOFF, agent_spans, is_handoff, own_name
 
 REASONS: tuple[str, ...] = ("died", "ended", "timed out", "capped")
 EXCLUSIONS: tuple[str, ...] = (
@@ -64,8 +71,8 @@ def _spans_of(envelope: Any) -> list[Mapping[str, Any]] | None:
     return spans
 
 
-def _leaves(spans: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The spans that parent no other span, in ``(start_ns, span_id)`` order."""
+def _leaves(spans: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The spans that parent no other of the spans, in ``(start_ns, span_id)`` order."""
     parents = {span.get("parent_id") for span in spans}
     found = [span for span in spans if span["span_id"] not in parents]
     found.sort(key=lambda span: (span["start_ns"], span["span_id"]))
@@ -75,17 +82,20 @@ def _leaves(spans: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
 def _label(
     span: Mapping[str, Any], by_id: Mapping[str, Mapping[str, Any]], by: Literal["kind", "step"]
 ) -> str:
-    """A step's label: its span's kind, or the nearest step name up its parents. A parent chain
-    that comes back to a span it has passed carries no step name, so the walk stops there."""
+    """A step's label: its span's kind, or ``handoff`` for a handoff between agents; or the
+    nearest name at or above it. A parent chain that comes back to a span it has passed carries
+    no name, so the walk stops there."""
     if by == "kind":
+        if is_handoff(span):
+            return HANDOFF
         kind = span.get("kind")
         return kind if isinstance(kind, str) else _UNKNOWN_KIND
     node: Mapping[str, Any] | None = span
     passed: set[int] = set()
     while node is not None and id(node) not in passed:
         passed.add(id(node))
-        name = node.get("step_name")
-        if isinstance(name, str):
+        name = own_name(node)
+        if name is not None:
             return name
         parent = node.get("parent_id")
         node = by_id.get(parent) if isinstance(parent, str) else None
@@ -103,7 +113,8 @@ def _cap_of(manifest: RunManifest) -> int | None:
 @dataclass(frozen=True)
 class Conversation:
     """One row of a run: which conversation it is, where the clock placed it or why it did not,
-    its spans, and its steps: the leaves in the clock's order, each with its label."""
+    its spans less a simulated user's, and its steps: their leaves in the clock's order, each
+    with its label."""
 
     config_hash: str
     seed: int
@@ -143,6 +154,9 @@ def conversations(
         if spans is None:
             out.append(Conversation(*who, None, "unreadable trace", None))
             continue
+        # the run's span limit was applied to every span, a simulated user's among them
+        stored = len(spans)
+        spans = list(agent_spans(spans))
         found = _leaves(spans)
         if not found:
             out.append(Conversation(*who, None, "no leaf span", spans))
@@ -152,7 +166,7 @@ def conversations(
             continue
         if outcome is None:
             reason = "timed out"
-        elif cap is not None and len(spans) >= cap:
+        elif cap is not None and stored >= cap:
             reason = "capped"
         elif outcome in events:
             reason = "died"
@@ -197,13 +211,13 @@ def place(
 
 
 def _reached_by(rows: Sequence[Conversation]) -> dict[str, int]:
-    """For each ``step_name`` any span carries, the number of placed rows carrying it."""
+    """For each name that is some span's own, the number of placed rows with such a span."""
     counts: dict[str, int] = {}
     for row in rows:
         if row.placed is None or row.spans is None:
             continue
-        names = {span.get("step_name") for span in row.spans}
+        names = {own_name(span) for span in row.spans}
         for name in names:
-            if isinstance(name, str):
+            if name is not None:
                 counts[name] = counts.get(name, 0) + 1
     return counts
