@@ -403,8 +403,9 @@ options:
   --config PATH         the config file to read (default: trace.toml in the
                         current folder, if any)
   --by kind|step        label the step an episode died at by the kind of its
-                        last step, or by the nearest declared step name
-                        (default: kind)
+                        last step, or by the nearest name above it: a step
+                        name, a tool's, a graph node's or an agent's (default:
+                        kind)
   --at STEP             a step to read the curve at; repeatable (no default)
   --timings             also put each conversation's step times in the JSON:
                         when each step started and how long it took (no
@@ -495,8 +496,9 @@ options:
   --config PATH         the config file to read (default: trace.toml in the
                         current folder, if any)
   --by kind|step        label the step an episode died at by the kind of its
-                        last step, or by the nearest declared step name
-                        (default: kind)
+                        last step, or by the nearest name above it: a step
+                        name, a tool's, a graph node's or an agent's (default:
+                        kind)
   --at STEP             a step to read the curve at; repeatable (no default)
   --timings             also put each conversation's step times in the JSON:
                         when each step started and how long it took (no

@@ -89,13 +89,13 @@ Aalen–Johansen over leaf-span index: finishing without failing and timing out 
 
 | turn | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
-| 24 | 15 | 1 | 0.952 | 0.857 – 1.000 |
-| 30 | 12 | 1 | 0.905 | 0.714 – 1.000 |
-| 33 | 11 | 1 | 0.857 | 0.667 – 1.000 |
-| 35 | 10 | 1 | 0.810 | 0.619 – 1.000 |
-| 48 | 5 | 1 | 0.762 | 0.571 – 1.000 |
-| 50 | 4 | 1 | 0.714 | 0.429 – 1.000 |
-| 58 | 2 | 1 | 0.667 | 0.381 – 1.000 |
+| 20 | 15 | 1 | 0.952 | 0.857 – 1.000 |
+| 25 | 14 | 1 | 0.905 | 0.714 – 1.000 |
+| 29 | 11 | 1 | 0.857 | 0.667 – 1.000 |
+| 32 | 9 | 1 | 0.810 | 0.619 – 1.000 |
+| 41 | 5 | 1 | 0.762 | 0.571 – 1.000 |
+| 46 | 3 | 1 | 0.714 | 0.429 – 1.000 |
+| 51 | 2 | 1 | 0.667 | 0.381 – 1.000 |
 ```
 
 and the kind of step each failed try stopped at:
@@ -104,9 +104,9 @@ and the kind of step each failed try stopped at:
 ```
 ## Where they die, by kind of step
 
-Aalen–Johansen: each kind's share of tries failed by turn 59, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen: each kind's share of tries failed by turn 52, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
 
-| kind | tries | share by turn 59 | 95% band |
+| kind | tries | share by turn 52 | 95% band |
 |---|---|---|---|
 | llm | 4 | 0.190 | 0.000 – 0.381 |
 | agent | 3 | 0.143 | 0.000 – 0.286 |
