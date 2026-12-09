@@ -1068,9 +1068,11 @@ dba98c56a788c4d5e7f89e35b8de095934c2d4f7b1601207f4345db8e4d7db8a  ./lab-conversa
 b5fa8f52a28338cecc5f4ba0c930728f62846556cf979de63d568b4fc24bf81e  ./reader-follow-up/old-import/rf-old/manifest.json
 d519afc78da2934fd957a2151cc8cf4606ab9c6521c3553367f050c4c97e650b  ./reader-follow-up/otlp/handoff-recovered.jsonl
 93a1ddbd5b0c90f29216220a55fd5d9e0c5734ae7638c13493c13df950f0fd7f  ./reader-follow-up/otlp/last-leaf-crash.jsonl
+9f536e572349fdbd8b231b69bbca987b61e5f63d9019ccaa6133e0541016d7f9  ./reader-follow-up/otlp/limit-after-handoff.jsonl
 1ba74e62442abdb7f70f2f0bbac46d53fc321fd3523acc032460a78bf2cc3000  ./reader-follow-up/otlp/limit-error-type.jsonl
 3e4b24f35d34c3bfc944dc5c86257c599db403f672acd86a2becc500c7663030  ./reader-follow-up/otlp/limit-interior.jsonl
 4a65ef563180da9d6a7d77049329fe7666e06b329d689e5132f9070fcea2464d  ./reader-follow-up/otlp/limit-length.jsonl
+6a19a5ffce0f49e127a62cf48145d8e325d06f249f69e8166d9621d5b903b61a  ./reader-follow-up/otlp/limit-off-chain.jsonl
 d8f7991b7a7cd0c50095fb299292b26dec6ecb98613d035d8163ceae520861ac  ./reader-follow-up/otlp/limit-root.jsonl
 9708b59def90b1e8e3eb6a27bcf1b03e41f199eeaa51a672a0e766b622a9cffd  ./reader-follow-up/otlp/limit-storm.jsonl
 2460853284f34280ef36fd13dfa18aa59775b48b88df3fc1498ef466e2bf16a1  ./reader-follow-up/otlp/old.jsonl

@@ -107,9 +107,9 @@ def stored_records(root: Path, run_id: str) -> dict[str, dict[str, Any]]:
 
 
 def one_row(tmp: Path, trees: list[Any], outcome: str | None, *, error: str | None = None,
-            failed: Sequence[str] = RF_A_FAILED, **kw: Any) -> Any:
+            failed: Sequence[str] = RF_A_FAILED, meta: dict[str, Any] | None = None, **kw: Any) -> Any:
     """A Prove store of one row holding ``trees`` as its trace, read back as ``read_rows``
-    gives it: 3 steps of a horizon of 8, as ``rf-a``'s rows."""
+    gives it: 3 steps of a horizon of 8, as ``rf-a``'s rows. ``meta`` is added to the row's meta."""
     from poisson_prove.executor import derive_seed
     from poisson_prove.store import EpisodeRecord, RunManifest, Store, config_hash
     from poisson_prove.trace import Span, Trace
@@ -128,7 +128,7 @@ def one_row(tmp: Path, trees: list[Any], outcome: str | None, *, error: str | No
         for p in make.place(trees, 0, 0))
     config = {"row": "X"}
     h = config_hash(config)
-    meta = {"trace": Trace(spans=spans, source="record").to_dict()}
+    meta = {**(meta or {}), "trace": Trace(spans=spans, source="record").to_dict()}
     if error is not None:
         record = EpisodeRecord.errored(run_id=run_id, config=config, seed=derive_seed(salt, h, 0),
                                        replicate_index=0, error=error, wall_time=1.0, meta=meta)

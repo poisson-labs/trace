@@ -1181,7 +1181,7 @@ main's tree.
 
 `reader-follow-up/store/` is a Prove store of three runs, `rf-a`, `rf-declared` and `rf-carried`;
 `reader-follow-up/break-store/` is a Prove store of one run, `rf-break`, whose rows carry the
-record Break writes beside a row; and `reader-follow-up/otlp/` holds nine small OTLP JSON Lines
+record Break writes beside a row; and `reader-follow-up/otlp/` holds eleven small OTLP JSON Lines
 files, a line a trace. All were written on 2026-12-09 by `reader-follow-up/make.py` with
 poisson-prove 0.4.0 (from PyPI) under Python 3.12.13, for the tests of how a turn limit, an error
 the conversation went on past, Break's failure kinds, and token counts and cost are read. No model

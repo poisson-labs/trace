@@ -70,6 +70,10 @@ under a horizon of 120.
   ``PlannerError``.
 - ``old.jsonl``: ``handoff-recovered``'s and ``limit-interior``'s conversations, the source of
   ``old-import/``.
+- ``limit-after-handoff.jsonl``: ``T4``'s conversation: an errored handoff first, then the last
+  model call errored, its status message the limit.
+- ``limit-off-chain.jsonl``: an agent span off the ending chain errored with the limit in its
+  status message; the ending chain's last model call errored with a text no rule matches.
 """
 
 from __future__ import annotations
@@ -452,6 +456,8 @@ def otlp_files() -> list[tuple[str, list[tuple[str, str, list[Node]]]]]:
     last = llm(error=NO_RULE)
     last.error_type = "PlannerError"
     crashed = [workflow(agent(DESK, turn(llm(), tool("check_stock")), turn(last)))]
+    off_chain = [workflow(agent(DESK, turn(llm(), tool("check_stock")), error=LIMIT),
+                          agent(RETURNS, turn(llm(), tool("open_return")), turn(llm(error=NO_RULE))))]
     return [
         ("limit-interior.jsonl", [("O1", "app_error", interior())]),
         ("limit-root.jsonl", [("O2", "app_error", root_error)]),
@@ -462,6 +468,8 @@ def otlp_files() -> list[tuple[str, list[tuple[str, str, list[Node]]]]]:
         ("handoff-recovered.jsonl", [("O7", "unresolved", handed)]),
         ("last-leaf-crash.jsonl", [("O8", "app_error", crashed)]),
         ("old.jsonl", [("O7", "unresolved", handed), ("O1", "app_error", interior())]),
+        ("limit-after-handoff.jsonl", [("O9", "app_error", t4())]),
+        ("limit-off-chain.jsonl", [("O10", "app_error", off_chain)]),
     ]
 
 

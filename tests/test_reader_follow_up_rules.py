@@ -264,6 +264,19 @@ def test_rf_9_the_limit_as_an_error_type_reads_step_limit(tmp_path: Path) -> Non
     assert row.error_type == "MaxTurnsExceeded"
 
 
+def test_rf_9_on_import_the_limit_is_read_on_the_last_errored_span_of_the_ending_chain(tmp_path: Path) -> None:
+    _, rows = imported(tmp_path, "limit-after-handoff.jsonl")
+    (row,) = rows.values()
+    assert row.failure_kind == "step_limit"
+
+
+def test_rf_9_on_import_a_limit_off_the_ending_chain_is_not_read(tmp_path: Path) -> None:
+    _, rows = imported(tmp_path, "limit-off-chain.jsonl")
+    (row,) = rows.values()
+    assert row.result == "fail"
+    assert row.failure_kind == "unclassified_error"
+
+
 def test_rf_10_a_status_message_is_read_for_the_limit_alone(tmp_path: Path) -> None:
     _, rows = imported(tmp_path, "timed-out-message.jsonl")
     (row,) = rows.values()
@@ -370,6 +383,19 @@ def test_rf_19_cost_total_and_budget() -> None:
     over = rf_a(budgets=Budgets(max_total_tokens=252))
     assert "over_budget" in over["T8"].signals
     assert "over_budget" not in rf_a(budgets=Budgets(max_total_tokens=253))["T8"].signals
+
+
+@pytest.mark.parametrize(("cost", "read"), [
+    ("0." + "1" * 30, float("0." + "1" * 30)),
+    ("0." + "1" * 31, None),
+    (-0.5, None),
+    (float("inf"), None),
+    (0, 0.0),
+], ids=["text of 32 characters", "text of 33 characters", "a negative number", "infinity", "zero"])
+def test_rf_19_cost_text_is_at_most_32_characters_and_a_number_at_or_above_zero(
+        tmp_path: Path, cost: Any, read: float | None) -> None:
+    row = one_row(tmp_path, make_module().plain(), "resolved", meta={"cost_usd": cost})
+    assert row.cost_usd == read
 
 
 def test_rf_40_the_cs_runs_read_tokens_from_their_model_spans() -> None:
