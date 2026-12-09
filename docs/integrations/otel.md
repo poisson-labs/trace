@@ -138,6 +138,15 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
 - **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
   root spans started. A trace with two spans that have no parent is left out and counted,
   since Trace cannot tell which one the conversation is.
+- **A simulated user's turns.** Where a simulated user plays the customer, its turns are not
+  the agent's work. A span named `simulated_user.turn` that carries `poisson.simulated_user`
+  with the boolean value true is such a turn; `demo.simulated_user` is the older name of the
+  attribute and is still read. The turn and every span under it are left out of the
+  conversation's steps, model calls, tool calls, tokens and cost, and their errors are not the
+  conversation's. Any other value of the attribute (the text `"true"`, a number) is not the
+  mark, and neither is the attribute on a span of another name. The case, the outcome,
+  evaluation results and the wall time are still read from every span, so a conversation
+  whose last word was the simulated user's is still scored.
 - **Kinds of step.** Each span is a model call, a tool call, a retrieval, an agent step, a
   database call, an HTTP call or other, by its `gen_ai.operation.name`, then its
   `openinference.span.kind`, then its `traceloop.span.kind`. A step is a span with no span
@@ -152,18 +161,35 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   themselves define no cost attribute, so most traces record none.
 - **Tool calls.** The tool spans in the order they started, each with its name, whether it
   failed, how long it took and its error's type. A call that follows a failed call of the same
-  tool by the same agent is counted as a retry.
-- **Errors.** The root span's `error.type`, else the type of its `exception` event, else the
-  same of the last step that failed. Never a message or a stack trace. A conversation that
-  failed with no error type takes one from its last model call's finish reason:
-  `content_filter`, or `length`.
+  tool by the same agent is counted as a retry. A handoff between agents is a step and not a
+  tool call: a span whose `openinference.span.kind` is `TOOL`, with no `tool.name` and no
+  `gen_ai.tool.name`, named `handoff` or `handoff to <Agent>`. That is what
+  `openinference-instrumentation-openai-agents` 2.5.0 writes, the version tested; a later
+  version that names the span another way is read as a tool call again. It is stored under
+  the one word `handoff`, `where` and `compare` label it `handoff`, and where it is the step
+  that failed, the failure is one in an agent step. A handoff here is one agent passing the
+  conversation to another; it has nothing to do with the `poisson-trace handover` command.
+- **Step names.** `where --by step` labels a step by the nearest name at or above its span,
+  the first of: a step name (`graph.node.name` or `poisson_prove.step_name`), a tool's name
+  (`tool.name`, else the name of an `execute_tool` span), `graph.node.id`,
+  `gen_ai.agent.name`, `agent.name`. A tool call takes its tool's name; a model call or a
+  handoff takes its agent's. On import a name of three or more words is stored as a digest
+  and printed as that digest, where a run Prove swept prints the name as written.
+- **Errors.** Set only on a conversation that failed, and read only from the spans that are
+  not a simulated user's: the `error.type` of the last root span among them, else the type of
+  its `exception` event, else the same of the last step that failed. Never a message or a
+  stack trace. A conversation that failed with no error type takes one from its last model
+  call's finish reason: `content_filter`, or `length`.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
   Time to first token is read from `gen_ai.response.time_to_first_chunk` alone.
 - **What is kept of a span.** A fixed list: what it is, its model, tool and agent names, its
-  token and cost numbers, its finish reason, its error's type, and the attributes you named
-  with `attr:KEY`. Every other attribute is dropped, whatever tool wrote it, and the summary
+  token and cost numbers, its finish reason, its error's type, the mark of a simulated user's
+  turn, and the attributes you named with `attr:KEY`. Every other attribute is dropped, whatever tool wrote it, and the summary
   counts the keys left out. A name of more than two words or 80 characters is stored as a
   digest, since some frameworks put a person's words in a span's name.
+- **Runs imported before.** A run imported by an earlier release keeps what that import
+  stored: no mark of a simulated user's turns, and a handoff under its earlier name. Import
+  the files again to read them as above.
 - **Large files.** Measured, not promised: a JSON Lines file of 1.47 GB, holding 1,000,032
   spans in 181,824 conversations, was imported in 108 seconds with a peak of 6.2 GB of memory,
   on a laptop with an Apple M4 Max and 48 GB of memory, on macOS with Python 3.12.13. The

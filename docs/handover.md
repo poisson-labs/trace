@@ -161,9 +161,27 @@ cd my-agent && poisson-trace where latest --json
 | `died_by` | the tries that failed here, by the step's label: a list of `{label, count}` in the order of `causes`, with no zero counts |
 | `labels` | the tries that reached this step, by the label the step had for each of them: a list of `{label, count}` with no zero counts. Two tries' third steps can be of different kinds, so one step can have several labels |
 
-A label is the kind of the step's span under `--by kind`, and the nearest declared step name
-above it under `--by step`. `--by` changes the labels and nothing else: the step numbers and
-the counts are the same under both.
+A label is the kind of the step's span under `--by kind`, or `handoff` for a handoff between
+agents; under `--by step` it is the nearest name above it. `--by` changes the labels and
+nothing else: the step numbers and the counts are the same under both.
+
+A handoff is one agent passing the conversation to another, as the OpenAI Agents
+instrumentation records it: a tool span that names no tool and is named `handoff` or
+`handoff to <Agent>`. It is a step, and it has nothing to do with the `handover` command this
+page is about. In `timings` its `kind` is still `tool`, the kind stored.
+
+Under `--by step` a span's own name is the first of these it carries: a step name, a tool's
+name (`tool.name`, else the name of an `execute_tool` span), `graph.node.id`,
+`gen_ai.agent.name`, `agent.name`. A step with no name of its own takes its parent's, and so
+on up; a step with none above it is `unnamed`. So a tool call is labelled by its tool, and a
+model call or a handoff by its agent. A name is written as stored when it is printable, at
+most 80 characters and has no space at either end, else as `sha256:` and 16 hex digits of its
+digest. A sweep whose `max_observation_bytes` is under the length of its agent and tool names
+loses those names: such a step takes the next name above it.
+
+Steps do not include a simulated user's spans. A span named `simulated_user.turn` that carries
+`poisson.simulated_user` (or the older `demo.simulated_user`) with the boolean value true, and
+every span under it, is left out of `steps`, of `timings` and of the counts.
 
 The curve and the header agree with `steps`. The curve's points are the steps where a try
 failed, with `at_risk` equal to `reached` and `died` equal to `ends.died`; each row of
@@ -238,7 +256,7 @@ After these comes `items`, one object for each try listed. Shape only, with made
 | `items[].end` | how it ended: `died`, `ended`, `timed out` or `capped` |
 | `items[].cause` | the label of its last step when it died, else null |
 | `items[].steps` | its steps, from 1 to its own last step |
-| `offset_ns` | when the span started, in whole nanoseconds after the earliest start of any span of the try. It is never negative |
+| `offset_ns` | when the span started, in whole nanoseconds after the earliest start of any span of the try that is not a simulated user's. It is never negative |
 | `duration_ns` | the span's end less its start, in whole nanoseconds; null for a span with no recorded end, such as the one open when a try timed out |
 | `kind` | the span's kind: `llm`, `tool`, `retrieval`, `db`, `http`, `agent` or `other`, or `unknown` |
 | `label` | the step's label, the word `steps` and `causes` use |

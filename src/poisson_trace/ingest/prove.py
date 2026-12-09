@@ -5,16 +5,23 @@ writer put it there. A run Prove swept is read from Prove's own columns and its 
 is the condition's hash, as every verb pairs; the repeat is the replicate; the result is
 ``fail`` when the outcome is one of the words given as failures, ``censored`` for an errored
 row, else ``pass``; the time is the ``wall_time`` column; steps and the horizon are ``t`` and
-``horizon``; tokens are summed from the spans' ``in`` and ``out``; the LLM calls are the ``llm``
-spans; the tool calls are the ``tool`` spans; the error's type is the last line's class of a
-traceback, else the first failing span's error, and the span kind where it happened is that
-span's; a cost is read only from ``meta["cost_usd"]``. Nothing is read from a span's content.
+``horizon``; a cost is read only from ``meta["cost_usd"]``. Nothing is read from a span's
+content.
+
+A simulated user's turns and the spans below them are not the conversation's. Of the spans that
+remain: tokens are summed from their ``in`` and ``out``; the LLM calls are the ``llm`` spans; the
+tool calls are the ``tool`` spans that are not a handoff between agents, each named by its
+``tool.name``, else by its span's name. Error fields are set only on a failed or errored try: the
+type is the last line's class of a traceback, else the fixed word ``span_error`` when a span
+failed, and the span kind is the first failing span's, ``agent`` for a handoff. No field of a
+row holds a span's error text: a tool call's and a span record's error is ``span_error`` too.
 
 A failed or errored try of a run Prove swept takes its kind from the first of these that gives
 one: the kind its rollout recorded itself (``failure_kind`` in a ``poisson.trace-signals/1``
 record with no ``case``, one of the 13 kinds; nothing else of that record is read); Prove's own
 word ``timeout`` short of the step cap; the team's ``[[taxonomy.rules]]``, the first that
-matches in the order written; the built-in rules that find a cause; the kind its outcome label
+matches in the order written; the built-in rules that find a cause (these two read the first
+failing span's error text, which is then dropped); the kind its outcome label
 names (the team's ``[taxonomy.labels]``, else ``LABEL_KINDS``); ``wrong_answer`` for a graded
 try; else ``unclassified_error``. Every try, failed or not, is held to the team's
 ``[signals.budgets]`` by what it records: its wall time, its tokens in and out together when
@@ -30,10 +37,20 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from poisson_trace.ingest.rows import FAILURE_KINDS, Row, SpanRecord, ToolCallRecord
+from poisson_trace.ingest.rows import (
+    FAILURE_KINDS,
+    SPAN_ERROR,
+    Row,
+    SpanRecord,
+    ToolCallRecord,
+    agent_spans,
+    is_handoff,
+    tool_name,
+)
 from poisson_trace.ingest.taxonomy import LABEL_KINDS, Budgets, Rule, classify
 from poisson_trace.ingest.writer import RECORD_SCHEMA, stored
 
@@ -98,7 +115,7 @@ def _span_record(span: Mapping[str, Any]) -> SpanRecord:
         tokens=total,
         input_tokens=ins,
         output_tokens=outs,
-        error=_str(span.get("error")),
+        error=SPAN_ERROR if span.get("error") else _str(span.get("error")),
         code=_str(span.get("code")),
         operation=_str(span.get("operation")),
         step_name=_str(span.get("step_name")),
@@ -118,12 +135,13 @@ def _str(x: Any) -> str | None:
 def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
     start, end = span.get("start_ns"), span.get("end_ns")
     duration = None if end is None or start is None else max(0.0, (end - start) / 1e9)
-    error = _str(span.get("error"))
+    failed = bool(span.get("error"))
+    name = tool_name(span)
     return ToolCallRecord(
-        name=str(span.get("name") or ""),
-        status="error" if error else "ok",
+        name=str(span.get("name") or "") if name is None else name,
+        status="error" if failed else "ok",
         duration_s=duration,
-        error_type=error if error else None,
+        error_type=SPAN_ERROR if failed else None,
         attempt=_count(span.get("attempt")) or 1,
     )
 
@@ -143,14 +161,23 @@ def _class_of(error: str | None) -> str | None:
     return found.group(1) if found else None
 
 
+def _span_kind(span: Mapping[str, Any]) -> str:
+    """The kind of step a failing span is: its own, or ``agent`` for a handoff between agents,
+    which is a step of the agent handing off and no tool call."""
+    return "agent" if is_handoff(span) else str(span["kind"])
+
+
 def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) -> Row:
-    """A row of a run Prove swept, from its columns and its trace. ``own`` is the kind its
-    rollout recorded itself, if any: kept on a failed or errored try when it is one of the 13
-    kinds, before Prove's own ``timeout``."""
+    """A row of a run Prove swept, from its columns and its trace, as the classification reads
+    it: its error type is the first failing span's error text where no traceback names a class,
+    which ``_shown`` drops once the kind is decided. ``own`` is the kind its rollout recorded
+    itself, if any: kept on a failed or errored try when it is one of the 13 kinds, before
+    Prove's own ``timeout``."""
     meta = record.get("meta") if isinstance(record.get("meta"), Mapping) else {}
     outcome = _str(record.get("outcome"))
     error = _str(record.get("error"))
-    spans = _spans(meta)
+    every = _spans(meta)
+    spans = agent_spans(every)
     failing = [s for s in spans if s.get("error")]
     ins = [t for t in (_tokens(s, "in") for s in spans) if t is not None]
     outs = [t for t in (_tokens(s, "out") for s in spans) if t is not None]
@@ -181,20 +208,38 @@ def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) ->
         result=result,
         failure_kind=kind,
         error_type=error_type,
-        error_span_kind=str(failing[0]["kind"]) if failing else None,
+        error_span_kind=_span_kind(failing[0]) if failing else None,
         wall_time_s=_num(record.get("wall_time")),
         input_tokens=sum(ins) if ins else None,
         output_tokens=sum(outs) if outs else None,
         cost_usd=_num(cost) if _is_number(cost) else None,
         steps=steps,
         horizon=horizon,
-        llm_calls=sum(1 for s in spans if s.get("kind") == "llm") if spans else None,
-        tool_calls=tuple(_tool_call(s) for s in spans if s.get("kind") == "tool")
-        if spans
+        llm_calls=sum(1 for s in spans if s.get("kind") == "llm") if every else None,
+        tool_calls=tuple(
+            _tool_call(s) for s in spans if s.get("kind") == "tool" and not is_handoff(s)
+        )
+        if every
         else None,
         retries=sum(a - 1 for a in attempts) if attempts else None,
-        span_records=tuple(_span_record(s) for s in spans) if spans else None,
+        # every stored span, a simulated user's among them: the records mirror the trace
+        span_records=tuple(_span_record(s) for s in every) if every else None,
     )
+
+
+def _shown(row: Row, named: str | None) -> Row:
+    """A classified row of a run Prove swept with no span's error text left in it: its error
+    type is ``named``, the class its traceback names (read from the stored error, which the row
+    holds only the head of), else ``span_error`` where a span's text stood, and both error
+    fields are unset unless the try failed or errored."""
+    if row.result not in ("fail", "censored"):
+        error_type, span_kind = None, None
+    else:
+        error_type = named if named is not None or row.error_type is None else SPAN_ERROR
+        span_kind = row.error_span_kind
+    if (error_type, span_kind) == (row.error_type, row.error_span_kind):
+        return row
+    return replace(row, error_type=error_type, error_span_kind=span_kind)
 
 
 def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
@@ -262,5 +307,6 @@ def read_rows(
             # a rollout's own record of that schema carries no case: only its kind is read
             own = None if signals is None else signals.get("failure_kind")
             row = _swept(record, tuple(failed), own)
-            rows.append(classify(row, tuple(rules), budgets, labels=named))
+            classified = classify(row, tuple(rules), budgets, labels=named)
+            rows.append(_shown(classified, _class_of(_str(record.get("error")))))
     return tuple(rows)

@@ -142,7 +142,7 @@ def test_tf15_p16_where_on_a_run_counted_in_turns() -> None:
     assert s["Question"] == "At which turn do failing tries stop?"
     assert s["Answer"] == (
         "7 of 24 failed. Their last steps: 4 at a model call and 3 at an agent step (not necessarily the cause), "
-        "between turn 24 and turn 58."
+        "between turn 20 and turn 51."
     )
     # no run of the same target started before this one
     assert s["Next"].startswith(
@@ -321,7 +321,7 @@ def test_tf15_p24_the_import_line_says_passed_and_failed(tmp_path: Path) -> None
 def test_tf15_p26_where_on_a_run_counted_in_turns_says_turn() -> None:
     out = _ok(where(CS, CS_RECORD, CS_EVENTS))
     body = out.split("\n## Run\n", 1)[1]
-    assert "median turn of the failed tries: 35" in body, body
+    assert "median turn of the failed tries: 32" in body, body
     assert "| turn |" in body
     assert "median step" not in body and "| step |" not in body
     tau2 = _ok(where(TAU2, TAU2_A, TAU2_EVENTS)).split("\n## Run\n", 1)[1]

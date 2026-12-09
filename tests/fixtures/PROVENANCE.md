@@ -1144,3 +1144,35 @@ of `M`'s configs, which no stored row records.
 
 `scenario-filter/main-pins.json` holds what main (`1548adb`) prints and saves for the unfiltered
 readings the tests compare against, taken by `scenario-filter/make_main_pins.py` on main's tree.
+
+## Added for reading a simulated customer, handoffs and step names
+
+`lab-conversations/store/` is a Prove store of four small runs, `lc-a`, `lc-b`, `lc-plain` and
+`lc-plain-b`, and `ingest/otel/lab-conversations/spans.jsonl` holds `lc-a`'s conversations again as
+OTLP JSON Lines, a line a trace; both were written on 2026-12-08 by `lab-conversations/make.py`
+with poisson-prove 0.4.0 (from PyPI) under Python 3.12.13, for the tests of how a conversation
+with a simulated customer, handoffs between agents and named agents is read on both paths. No
+model was called and nothing was fetched or recorded: every span is a stand-in built by hand with
+the shapes the OpenAI Agents SDK's OpenInference instrumentation and a simulated customer write
+(span kinds, names, parents, operations, attribute keys, statuses and write order), at fixed
+times, and the store is written through Prove's own `Store.create_run` and `Store.append`. Agent
+and tool names are the public customer-service demo's; ids, times and seeds are made up; every
+error text is the canary `PLANTED-ERROR-TEXT req_PLANTED0000`, and one agent's name is
+`PLANTED-NAME stock desk agent`. No input, output, prompt or message is written, but a handoff's
+`input.value` and `output.value`, the names of the agent handing off and the agent handed to.
+The recipe writes the same files byte for byte on a second run (checked: two runs, no
+difference). Nothing is edited after it wrote them.
+
+```
+python tests/fixtures/lab-conversations/make.py tests/fixtures/lab-conversations
+```
+
+The recipe's opening says what each conversation of `lc-a` holds (`R0` to `R14`). `lc-b` is
+`lc-a` with its errored handoff not errored and one forbidden action resolved, for `compare`;
+`lc-plain` and `lc-plain-b` hold only Prove's own spans, no simulated customer, no handoff and no
+naming attribute.
+
+`lab-conversations/main-pins.json` holds what main (`f125f8a`) reads and prints on these runs and
+the older stores (`where` and `compare` of the two plain runs, each row's failure kind, and the
+taxonomy's digests of three fixed configs), taken by `lab-conversations/make_main_pins.py` on
+main's tree.

@@ -99,7 +99,8 @@ from saved_support import reseal_descriptor
 from steps_timings_support import (
     COMPARE_RUNS, EVENT, HEADER_KEYS, ITEM_KEYS, KINDS, MARKERS, MOST_STEPS, PARENT_KEYS,
     PROVE_WRITTEN, REASONS, STEP_KEYS, TAU2_EV, TAU2_PILOT, TIMED_KEYS, WHERE_RUNS, WHY,
-    bundled, compare_argv, details, doc, expected_item, fresh, label, leaves, numbers, pair, placed,
+    agent_spans, bundled, compare_argv, details, doc, expected_item, fresh, label, leaves, numbers, pair,
+    placed,
     placed_rows, ran, read_only, stored, strings, the_row, where_argv, written,
 )
 
@@ -327,7 +328,7 @@ def test_ts_10_by_moves_only_the_labels_and_the_deaths_by_label(run: str) -> Non
     assert len(kind) == len(step)
     for a, b in zip(kind, step, strict=True):
         assert {k: a[k] for k in ("step", "reached", "ended_here", "ends")} == {k: b[k] for k in ("step", "reached", "ended_here", "ends")}
-    assert {x["label"] for s in kind for x in s["labels"]} <= {*KINDS, "unknown"}
+    assert {x["label"] for s in kind for x in s["labels"]} <= {*KINDS, "unknown", "handoff"}
 
 
 @pytest.mark.parametrize("by", ["kind", "step"])
@@ -789,11 +790,12 @@ def test_ts_32_every_span_is_listed_once_as_a_step_or_a_parent(run: str) -> None
     for item in _where(run, "--timings")["timings"]["items"]:
         row = _row_of(run, item)
         listed = [s["span_id"] for s in item["steps"]] + [p["span_id"] for p in item["parents"]]
-        assert len(listed) == len(set(listed)) == len(row.spans)
-        parenting = {s.get("parent_id") for s in row.spans}
-        assert {p["span_id"] for p in item["parents"]} == {written(s["span_id"]) for s in row.spans if s["span_id"] in parenting}
+        agent = agent_spans(row.spans)
+        assert len(listed) == len(set(listed)) == len(agent)
+        parenting = {s.get("parent_id") for s in agent}
+        assert {p["span_id"] for p in item["parents"]} == {written(s["span_id"]) for s in agent if s["span_id"] in parenting}
     if run == "cs record":
-        assert sum(len(i["parents"]) for i in _where(run, "--timings")["timings"]["items"]) == 1894
+        assert sum(len(i["parents"]) for i in _where(run, "--timings")["timings"]["items"]) == 1777
 
 
 @pytest.mark.parametrize("run", ALL)

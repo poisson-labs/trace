@@ -45,6 +45,8 @@ KIND_WORDS = {
     "http": "an HTTP call",
     "agent": "an agent step",
     "other": "another kind of step",
+    # no kind of Prove's: the label of a handoff between agents
+    "handoff": "a handoff",
 }
 
 # the inputs a sentence names before it says how many more there are

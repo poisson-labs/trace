@@ -3,8 +3,9 @@
 ``steps`` counts, for every step on the clock, the conversations that reached it and those that
 ended there. ``timings`` lists each conversation's steps with when each started and how long it
 took, and the spans above them, so a reader can draw the tree. Both are made from the rows the
-clock has already read (``clock.conversations``), and carry times, kinds, ids, labels and counts
-only: no span name and nothing a span recorded.
+clock has already read (``clock.conversations``), so neither holds a simulated user's spans, and
+carry times, kinds, ids, labels and counts only. A label is a kind or, by step, a name; nothing
+else a span recorded is carried.
 """
 
 from __future__ import annotations
@@ -129,7 +130,7 @@ def _by_id(spans: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]] |
 
 def item_of(row: Conversation) -> dict[str, Any]:
     """A placed conversation in ``timings``: which it is, how it ended, each step's times, and
-    the spans above the steps. Offsets are from the earliest start of all its spans. A link to a
+    the spans above the steps. Offsets are from the earliest start of the spans listed. A link to a
     parent that is not a span of the trace is written as none, so the span reads as a root."""
     assert row.placed is not None and row.spans is not None
     spans = row.spans

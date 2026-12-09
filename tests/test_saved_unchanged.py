@@ -31,8 +31,8 @@ from saved_support import PROVE_013, argv012, env_ascii, write
 # store.
 PINNED: dict[str, tuple[list[str], str, str]] = {
     "where cs": (where_cs("--at", "20"),
-        "bfb5db225986b5eef9fb5346c318a60a854b38d8ea7d678971733ac7e0154dd9",
-        "747f52f7e750d2ac91762d6e135accf1cf070bbfe4aeff0aaf64fdb17bd2091e"),
+        "2e4c6a72fe17dd6752f14142b1431f08504ecbc3e2df51319df3b86e58bf71fb",
+        "c92838d5013ae324f45c86181ee1d1b082f2c005728816dd2aa74145d45f57e3"),
     "compare tau2": (compare_tau2("1.3", "--at", "10"),
         "9fd29c1f1cb2ec0ac3a3c9a359a34f064215ec4a37d16796d13768f71ede88ce",
         "b36d6db51251da2f1583fc36ad3aa8d56d52a8d1fdaca4d2276b5bef057f6d6c"),

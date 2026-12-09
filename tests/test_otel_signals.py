@@ -245,7 +245,7 @@ def test_or_34_the_error_type_and_the_kind_of_the_step_that_failed(tmp_path_fact
         failed = rec["outcome"] == "fail"
         assert rec["error_type"] == error_type(spans, failed), (tool, rec["case"], rec["error_type"])
         leaf = last_failed_leaf(spans)
-        assert rec["error_span_kind"] == (kind_word(leaf) if leaf is not None else None), (tool, rec["case"])
+        assert rec["error_span_kind"] == (kind_word(leaf) if leaf is not None and failed else None), (tool, rec["case"])
         assert rec["error_type"] is None or not PLANTED.search(rec["error_type"].encode()), rec
     by_case = {}
     for _spans, rec, _ in _world_rows(tmp_path_factory, tool, version):

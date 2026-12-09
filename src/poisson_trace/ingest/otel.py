@@ -23,6 +23,16 @@ each with its own figures or its nearest ``llm`` ancestor's, else the root's own
 the ``tool`` spans in start order; a call after a failed call of the same name made from the
 same agent is the next try.
 
+A simulated user's turn (a span named ``simulated_user.turn`` marked ``poisson.simulated_user``,
+or the older ``demo.simulated_user``, with the boolean true) and every span below it are not the
+conversation's: they are no step, model call or tool call, and their tokens, cost and errors are
+not its own. The case, the outcome, the evaluation results, the wall time and the measured text
+are still read from every span. A handoff between agents (an OpenInference ``TOOL`` span that
+names no tool and is named ``handoff`` or ``handoff to ...``) is stored under the one word
+``handoff``; it is a step and not a tool call, and where it is the step that failed, the kind
+of that step is ``agent``. An error's type and the kind of the step that failed are set only on
+a failed conversation, from the spans that are not a simulated user's.
+
 What is kept of a span is a fixed list: what it is, its model, tool and agent names, its
 numbers, its finish reason, its error's type, what it talked to (a URL cut to scheme, host and
 port) and the keys the command line names. Every other attribute, every event, link and status
@@ -49,7 +59,17 @@ from urllib.parse import urlsplit
 
 from poisson_trace.ingest import otel_files
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, digest_id
+from poisson_trace.ingest.rows import (
+    CUSTOMER_MARKERS,
+    HANDOFF,
+    Refusal,
+    Row,
+    Run,
+    ToolCallRecord,
+    agent_spans,
+    digest_id,
+    is_handoff,
+)
 from poisson_trace.look import option, why, word
 
 DESCRIPTION = """\
@@ -1207,7 +1227,10 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
     kept: dict[str, Any] = {}
     for key, value in attrs.items():
         found: Any = None
-        if key in _WORDS:
+        if key in CUSTOMER_MARKERS:
+            # the mark of a simulated user's turn: kept only as the boolean true
+            found = True if value is True else None
+        elif key in _WORDS:
             if isinstance(value, str):
                 found = stored_name(value)
             elif _is_number(value):
@@ -1415,6 +1438,15 @@ def _read_span(
     name = str(raw.get("name") or "")
     flags = raw.get("flags")
     step = attrs.get("openinference.span.kind")
+    if (
+        isinstance(step, str)
+        and step.upper() == "TOOL"
+        and "tool.name" not in attrs
+        and "gen_ai.tool.name" not in attrs
+        and (name == HANDOFF or name.startswith(HANDOFF + " to "))
+    ):
+        # a handoff between agents: stored under the one word, the agent handed to left out
+        name = HANDOFF
     step_kind = _STEP_KIND.get(step.upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
@@ -1752,12 +1784,16 @@ def _score_of(how: _How, value: Any, what: str) -> float:
 @dataclass
 class _Read:
     """What a conversation's spans say once Prove has read them: each span Prove keeps with its
-    kind, the leaves, and the model calls."""
+    kind, those of them that are not a simulated user's, the handoffs between agents, the
+    leaves, and the model calls."""
 
     spans: list[_Span]
     kind: dict[str, str]
     index: dict[str, _Span]
+    #: the spans that are not a simulated user's, and their leaves: the conversation's steps
+    agent: list[_Span]
     leaves: list[_Span]
+    handoffs: frozenset[str]
     dropped: int
 
     def ancestors(self, span: _Span) -> list[_Span]:
@@ -1772,9 +1808,13 @@ class _Read:
     def of_kind(self, kind: str) -> list[_Span]:
         return [span for span in self.spans if self.kind.get(span.id) == kind]
 
+    def agent_of_kind(self, kind: str) -> list[_Span]:
+        return [span for span in self.agent if self.kind.get(span.id) == kind]
+
     def calls(self) -> list[_Span]:
-        """The model calls: the ``llm`` spans with no ``llm`` span under them, in start order."""
-        llms = self.of_kind("llm")
+        """The model calls: the ``llm`` spans that are not a simulated user's with no ``llm``
+        span under them, in start order."""
+        llms = self.agent_of_kind("llm")
         over = {a.id for s in llms for a in self.ancestors(s) if self.kind.get(a.id) == "llm"}
         return [span for span in llms if span.id not in over]
 
@@ -1784,20 +1824,32 @@ class _Read:
 
 
 def _read_back(spans: Sequence[_Span]) -> _Read:
-    from poisson_trace.ingest.writer import read_back
+    from poisson_trace.ingest.writer import stored_spans
 
-    kept, dropped = read_back([span.stored() for span in spans])
-    kind = {span_id: said for span_id, _, said in kept}
-    parents = {parent for _, parent, _ in kept}
+    kept, dropped = stored_spans([span.stored() for span in spans])
+    kind = {str(made["span_id"]): str(made["kind"]) for made in kept}
+    ours = agent_spans(kept)
+    own = {str(made["span_id"]) for made in ours}
+    parents = {made.get("parent_id") for made in ours}
     held = [span for span in spans if span.id in kind]
     index = {span.id: span for span in held}
-    return _Read(held, kind, index, [span for span in held if span.id not in parents], dropped)
+    agent = [span for span in held if span.id in own]
+    return _Read(
+        held,
+        kind,
+        index,
+        agent,
+        [span for span in agent if span.id not in parents],
+        frozenset(str(made["span_id"]) for made in ours if is_handoff(made)),
+        dropped,
+    )
 
 
 def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[str, str]]:
     """Tokens and cost, summed over the model calls, each call's own figures or its nearest
-    ``llm`` ancestor's with each ancestor counted once; else the roots' own. What nothing
-    recorded stays None."""
+    ``llm`` ancestor's with each ancestor counted once; else the roots' own. A simulated user's
+    spans are read for neither: ``roots`` are the roots that are not one. What nothing recorded
+    stays None."""
     names = ("input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens")
     signals: dict[str, Any] = dict.fromkeys(names)
     sources: dict[str, str] = {}
@@ -1862,13 +1914,16 @@ def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[st
 
 
 def _tool_calls(read: _Read) -> tuple[tuple[ToolCallRecord, ...], int]:
-    """The tool calls in start order, and the retries. A call that follows a failed call of the
-    same name made from the same place (its nearest ``agent`` span, else the top of its trace)
-    is the next try and one retry; a try number stamped on the span is the one written."""
+    """The tool calls in start order, and the retries: the ``tool`` spans that are neither a
+    simulated user's nor a handoff between agents. A call that follows a failed call of the same
+    name made from the same place (its nearest ``agent`` span, else the top of its trace) is the
+    next try and one retry; a try number stamped on the span is the one written."""
     calls: list[ToolCallRecord] = []
     last: dict[tuple[str, str | None], tuple[bool, int]] = {}
     retries = 0
-    for tool in read.of_kind("tool"):
+    for tool in read.agent_of_kind("tool"):
+        if tool.id in read.handoffs:
+            continue
         above = read.ancestors(tool)
         place = next((a.id for a in above if read.kind.get(a.id) == "agent"), None)
         if place is None and above:
@@ -2007,22 +2062,33 @@ def _row(
                 outcome = how.cut.outcome(score)
     result = "pass" if outcome == MET else "fail" if outcome == MISSED else None
 
-    roots = [trace.root for trace in conversation.traces if trace.root is not None]
+    # the roots that are not a simulated user's turn: a conversation the simulated user ended
+    # has that turn as its last root, and its tokens, cost and error are not the conversation's
+    own = {span.id for span in read.agent}
+    roots = [
+        trace.root
+        for trace in conversation.traces
+        if trace.root is not None and trace.root.id in own
+    ]
     signals, sources = _usage(read, roots)
     calls, retries = _tool_calls(read)
     model_calls = read.calls()
-    failed_leaves = [leaf for leaf in read.leaves if leaf.status == 2]
-    leaf = failed_leaves[-1] if failed_leaves else None
-    error_type = last.error_type if last is not None else None
-    if error_type is None and leaf is not None:
-        error_type = leaf.error_type
-    if error_type is None and result == "fail" and model_calls:
-        error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
-    span_kind = None
-    if lifecycle:
-        span_kind = "lifecycle"
-    elif leaf is not None:
-        span_kind = leaf.step_kind or read.kind.get(leaf.id)
+    # the error's type and the kind of the step that failed: set on a failed conversation only
+    error_type = span_kind = None
+    if result == "fail":
+        failed_leaves = [leaf for leaf in read.leaves if leaf.status == 2]
+        leaf = failed_leaves[-1] if failed_leaves else None
+        error_type = roots[-1].error_type if roots else None
+        if error_type is None and leaf is not None:
+            error_type = leaf.error_type
+        if error_type is None and model_calls:
+            error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
+        if lifecycle:
+            span_kind = "lifecycle"
+        elif leaf is not None and leaf.id in read.handoffs:
+            span_kind = "agent"
+        elif leaf is not None:
+            span_kind = leaf.step_kind or read.kind.get(leaf.id)
     wall = None
     if first is not None and last is not None and last.end is not None and last.end >= first.start:
         wall = (last.end - first.start) / 1e9
@@ -2031,7 +2097,7 @@ def _row(
         chunk = next(
             (s.first_chunk for s in read.holders(model_calls[0]) if s.first_chunk is not None), None
         )
-        began = min(span.start for span in read.spans)
+        began = min(span.start for span in read.agent)
         if chunk is not None:
             ttft = (model_calls[0].start - began) / 1e9 + chunk
     counts["spans Prove dropped"] += read.dropped

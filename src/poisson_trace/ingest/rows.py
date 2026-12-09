@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import math
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
 
@@ -427,3 +427,109 @@ def case_id(text: str) -> str:
     if len(text) <= _OWN_ID and text.isprintable():
         return text
     return digest_id(text)
+
+
+# ---------- a stored span: whose it is, what it is, and its name ----------
+
+#: A simulated user's turn: a span of this name carrying one of the markers as the boolean true.
+#: ``demo.simulated_user`` is the older marker.
+CUSTOMER_TURN = "simulated_user.turn"
+CUSTOMER_MARKERS: tuple[str, ...] = ("poisson.simulated_user", "demo.simulated_user")
+#: The label of a handoff between agents, and the name ``import otel`` stores one under.
+HANDOFF = "handoff"
+_HANDOFF_TO = "handoff to "
+#: What an error field holds in place of a span's own error text.
+SPAN_ERROR = "span_error"
+#: The attributes that name a graph node or an agent, in the order they are tried.
+_NAMED_BY: tuple[str, ...] = ("graph.node.id", "gen_ai.agent.name", "agent.name")
+_NAME_MAX = 80
+
+
+def _attrs(span: Mapping[str, Any]) -> Mapping[str, Any]:
+    attrs = span.get("attrs")
+    return attrs if isinstance(attrs, Mapping) else {}
+
+
+def is_customer_turn(span: Mapping[str, Any]) -> bool:
+    """Whether a stored span is a simulated user's turn: named ``simulated_user.turn`` and
+    marked with the boolean true. Any other value of the marker, or the marker on a span of
+    another name, is not one."""
+    if span.get("name") != CUSTOMER_TURN:
+        return False
+    attrs = _attrs(span)
+    return any(attrs.get(marker) is True for marker in CUSTOMER_MARKERS)
+
+
+def agent_spans(spans: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any]]:
+    """The spans that are not a simulated user's, in the order given: each turn of a simulated
+    user and every span below it is left out. A conversation with no such turn comes back as it
+    was given."""
+    theirs = {span.get("span_id") for span in spans if is_customer_turn(span)}
+    if not theirs:
+        return spans
+    below: dict[Any, list[Any]] = {}
+    for span in spans:
+        below.setdefault(span.get("parent_id"), []).append(span.get("span_id"))
+    reach = list(theirs)
+    while reach:
+        for child in below.get(reach.pop(), ()):
+            if child not in theirs:
+                theirs.add(child)
+                reach.append(child)
+    return [span for span in spans if span.get("span_id") not in theirs]
+
+
+def is_handoff(span: Mapping[str, Any]) -> bool:
+    """Whether a stored span is a handoff between agents: a ``tool`` span of operation ``tool``
+    that names no tool (no ``tool.name`` that is text) and is named ``handoff`` or
+    ``handoff to ...``, as OpenInference's OpenAI Agents instrumentation writes one. Nothing of
+    its content is read."""
+    name = span.get("name")
+    return (
+        span.get("kind") == "tool"
+        and span.get("operation") == "tool"
+        and not isinstance(_attrs(span).get("tool.name"), str)
+        and isinstance(name, str)
+        and (name == HANDOFF or name.startswith(_HANDOFF_TO))
+    )
+
+
+def written_name(value: Any) -> str | None:
+    """A name as it is printed: text that is printable, at most 80 characters and has no space
+    at either end, as written; any other text as its digest. None for a value that is not text
+    or is blank, a value a sweep cut among them."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    if value.isprintable() and len(value) <= _NAME_MAX and value == value.strip():
+        return value
+    return digest_id(value)
+
+
+def tool_name(span: Mapping[str, Any]) -> str | None:
+    """The name a ``tool`` span that is no handoff gives its tool: its ``tool.name``, else its
+    own name when it is an ``execute_tool`` span. None for any other span, and for a tool span
+    that names no tool."""
+    if span.get("kind") != "tool" or is_handoff(span):
+        return None
+    found = written_name(_attrs(span).get("tool.name"))
+    if found is None and span.get("operation") == "execute_tool":
+        found = written_name(span.get("name"))
+    return found
+
+
+def own_name(span: Mapping[str, Any]) -> str | None:
+    """A stored span's own name, the first of these that gives one: its step name, as stored;
+    its tool's name; its ``graph.node.id``, ``gen_ai.agent.name`` or ``agent.name``. None when
+    it has none."""
+    step = span.get("step_name")
+    if isinstance(step, str):
+        return step
+    found = tool_name(span)
+    if found is not None:
+        return found
+    attrs = _attrs(span)
+    for key in _NAMED_BY:
+        found = written_name(attrs.get(key))
+        if found is not None:
+            return found
+    return None

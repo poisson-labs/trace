@@ -61,9 +61,11 @@ def outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Ran]:
 
 
 def test_tf0_21_every_output_of_the_corpus_is_in_plain_words(outputs: dict[str, Ran]) -> None:
-    for internal in ("TR11", "IC10", "ID13", "IR5", "FD8", "LST2", "TF0", "R17", "Session A", "frozen", "the vault", "§9.2", "Taylor", "ruling"):
+    for internal in ("TR11", "IC10", "ID13", "IR5", "FD8", "LST2", "TF0", "R17", "Session A", "frozen", "the vault", "§9.2", "Taylor", "ruling",
+                     "handoff file"):
         assert INTERNAL.search(internal), f"the pattern misses {internal}"
-    for fine in ("20260915T210140Z-4847", "gpt-4.1-mini", "HumanEval/129", "poisson-trace 0.1.0", "Python 3.11.7", "p = 2.3e-08", "B = 1,000", "S(20)"):
+    for fine in ("20260915T210140Z-4847", "gpt-4.1-mini", "HumanEval/129", "poisson-trace 0.1.0", "Python 3.11.7", "p = 2.3e-08", "B = 1,000", "S(20)",
+                 "handoff", "a handoff", "handoff to Triage Agent"):
         assert not INTERNAL.search(fine), f"the pattern catches {fine}"
     hits = {label: plain(result.text) for label, result in outputs.items() if plain(result.text)}
     assert hits == {}, hits

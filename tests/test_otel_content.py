@@ -157,6 +157,7 @@ KEPT_EXACT = frozenset((
     "code.lineno", "poisson_prove.step_name", "poisson_prove.outcome", "poisson_prove.outcome_by", "poisson_prove.attempt",
     "poisson_prove.gate", "db.system", "http.request.method", "url.full", "source.type",
     "otel.trace_id", "otel.status_code", "poisson_prove.error_type",
+    "poisson.simulated_user", "demo.simulated_user",
 ))
 KEPT_PREFIXES = ("gen_ai.usage.", "gen_ai.aggregated_usage.", "llm.usage.", "llm.token_count.", "decision.token_count.", "llm.cost.",
                  "gen_ai.cost.")

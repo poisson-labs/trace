@@ -128,14 +128,49 @@ def test_tf21_39_cs_tool_calls_from_tool_spans() -> None:
     rows = {(r.case, r.repeat): r for r in read_rows(CS, CS_RECORD, failed=("unresolved",))}
     for h, rep, meta in zip(df["config_hash"], df["replicate_index"], df["meta"], strict=True):
         spans = sorted(_spans(meta), key=lambda s: (s["start_ns"], s["span_id"]))
-        tools = [s for s in spans if s["kind"] == "tool"]
+        theirs = _customer_ids(spans)
+        tools = [s for s in spans if s["kind"] == "tool" and not _is_handoff(s) and s["span_id"] not in theirs]
         want = tuple(
-            ToolCallRecord(s["name"], "error" if s.get("error") else "ok",
+            ToolCallRecord(_tool_name(s), "error" if s.get("error") else "ok",
                            None if s.get("end_ns") is None else (s["end_ns"] - s["start_ns"]) / 1e9,
-                           s.get("error"), s.get("attempt") or 1)
+                           "span_error" if s.get("error") else None, s.get("attempt") or 1)
             for s in tools
         )
         assert rows[(h, int(rep))].tool_calls == want
+    # the record run's tool spans: 66 tool calls and 97 handoffs between agents, which are no tool call
+    spans = [s for meta in df["meta"] for s in _spans(meta) if s["kind"] == "tool"]
+    assert (len(spans), sum(1 for s in spans if _is_handoff(s))) == (163, 97)
+
+
+def _customer_ids(spans: list[dict[str, Any]]) -> set[str]:
+    """A simulated customer's spans: each span named simulated_user.turn marked by either
+    attribute with the boolean true, and every span below it."""
+    found = {s["span_id"] for s in spans if s.get("name") == "simulated_user.turn"
+             and any((s.get("attrs") or {}).get(k) is True for k in ("poisson.simulated_user", "demo.simulated_user"))}
+    grew = True
+    while grew:
+        more = {s["span_id"] for s in spans if s.get("parent_id") in found} - found
+        grew = bool(more)
+        found |= more
+    return found
+
+
+def _is_handoff(span: dict[str, Any]) -> bool:
+    """A handoff between agents: a tool span of operation tool, no tool.name that is text, named
+    handoff or handoff to an agent."""
+    name = span.get("name")
+    return (span.get("kind") == "tool" and span.get("operation") == "tool"
+            and not isinstance((span.get("attrs") or {}).get("tool.name"), str) and isinstance(name, str)
+            and (name == "handoff" or name.startswith("handoff to ")))
+
+
+def _tool_name(span: dict[str, Any]) -> str:
+    """A tool call's name: its tool.name, else an execute_tool span's name, else its own name (the
+    tool names here are identifiers, written as they are)."""
+    held = (span.get("attrs") or {}).get("tool.name")
+    if isinstance(held, str) and held.strip():
+        return held
+    return str(span.get("name") or "")
 
 
 # ---------- TF21-40: prove-0.1.3's own store: tool errors and the step cap ----------
@@ -150,8 +185,10 @@ def test_tf21_40_prove_0_1_2_kinds(run: str) -> None:
         row = rows[(h, int(rep))]
         spans = sorted(_spans(meta), key=lambda s: (s["start_ns"], s["span_id"]))
         failing = [s for s in spans if s.get("error")]
-        assert row.error_span_kind == (failing[0]["kind"] if failing else None)
-        assert row.error_type == (failing[0]["error"] if failing else None)
+        # the error fields are set on a failed or errored try only, and never hold a span's text
+        set_here = bool(failing) and row.result in ("fail", "censored")
+        assert row.error_span_kind == (failing[0]["kind"] if set_here else None)
+        assert row.error_type == ("span_error" if set_here else None)
         if o == "completed":
             assert row.result == "pass" and row.failure_kind is None
         elif o == "timeout" and t < hz:
@@ -209,7 +246,7 @@ def test_tf21_40_a_timeout_short_of_the_cap_stays_a_timeout(tmp_path: Path) -> N
     capped = rows[config_hash({"task_id": "capped"})]
     assert (short.result, short.steps, short.horizon) == ("fail", 3, 20)
     assert short.failure_kind == "timeout" and "over_budget" in short.signals
-    assert (short.error_type, short.error_span_kind) == ("ToolError", "tool")
+    assert (short.error_type, short.error_span_kind) == ("span_error", "tool")
     assert capped.failure_kind == "step_limit" == ref_kind(capped)
     # the word is a failure only when given as one
     assert {r.failure_kind for r in read_rows(root, "r", failed=())} == {None}
