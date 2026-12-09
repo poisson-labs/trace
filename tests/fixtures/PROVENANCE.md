@@ -1176,3 +1176,37 @@ naming attribute.
 the older stores (`where` and `compare` of the two plain runs, each row's failure kind, and the
 taxonomy's digests of three fixed configs), taken by `lab-conversations/make_main_pins.py` on
 main's tree.
+
+## Added for the turn limit, Break's kinds, and tokens and cost on swept runs
+
+`reader-follow-up/store/` is a Prove store of three runs, `rf-a`, `rf-declared` and `rf-carried`;
+`reader-follow-up/break-store/` is a Prove store of one run, `rf-break`, whose rows carry the
+record Break writes beside a row; and `reader-follow-up/otlp/` holds nine small OTLP JSON Lines
+files, a line a trace. All were written on 2026-12-09 by `reader-follow-up/make.py` with
+poisson-prove 0.4.0 (from PyPI) under Python 3.12.13, for the tests of how a turn limit, an error
+the conversation went on past, Break's failure kinds, and token counts and cost are read. No model
+was called and nothing was fetched or recorded: every span is a stand-in built by hand with the
+shapes the OpenAI Agents SDK's OpenInference instrumentation writes (span kinds, names, parents,
+operations, attribute keys, statuses and write order), at fixed times, and the stores are written
+through Prove's own `Store.create_run` and `Store.append`. Break is not installed: its records are
+the literal mappings Break 0.3.1 writes. Ids, times, seeds, names and error texts are made up,
+except the agent SDK's own turn-limit message, which holds nothing of a conversation. No input,
+output, prompt or message is written. The recipe writes the same files byte for byte on a second
+run (checked: two runs, no difference). Nothing is edited after it wrote them.
+
+```
+python tests/fixtures/reader-follow-up/make.py tests/fixtures/reader-follow-up
+```
+
+The recipe's opening says what each row and each file holds.
+
+`reader-follow-up/old-import/` is `otlp/old.jsonl` imported as run `rf-old` by poisson-trace 0.4.0
+at `63fd9fc`, whose built-in rules are `poisson.trace-taxonomy/1`, taken once by
+`reader-follow-up/make_old_import.py` and kept as written, so the tests can read a run whose kinds
+and digest were decided by the rules before the turn-limit rule. Its `.poisson/store.json` and
+`rf-old/events.jsonl` carry the time of the import, so a second run of that script differs in
+those two files only; its manifest and episodes are the same.
+
+`reader-follow-up/main-pins.json` holds what `63fd9fc` reads on the older stores (each row's
+failure kind, error type and error span kind, the rows of each run, a row's fields) and the keys
+an import writes, taken by `reader-follow-up/make_main_pins.py` on that tree.
