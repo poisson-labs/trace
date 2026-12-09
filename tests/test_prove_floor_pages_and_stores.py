@@ -48,9 +48,13 @@ VERSION = re.compile(r"(?<![\w.])" + re.escape(RECORDED) + r"(?![\w.])")
 # ---------- PF-8 ----------
 
 
+# the lines that state Trace's own version, which is not the floor even when the two are equal
+OWN_VERSION = re.compile(r'^(?:version|__version__) = "[^"]*"$')
+
+
 def _written(path: Path) -> list[str]:
     return [f"{path.relative_to(REPO)}:{n}" for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-            if VERSION.search(line)]
+            if VERSION.search(line) and not OWN_VERSION.match(line)]
 
 
 def test_pf_8_the_floor_is_written_in_one_place() -> None:
