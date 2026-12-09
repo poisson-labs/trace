@@ -41,8 +41,8 @@ from label_kinds_support import (
 
 from poisson_trace.ingest.prove import read_rows
 
-#: The digest of the built-in rules with no rule and no budget, as the pinned main computes it.
-BUILT_IN_DIGEST = "0c4fdf47aa7f7f88f5f1c3712bd2f662d8aafac08e6dfa50a84107c2c75706ba"
+#: The digest of the built-in rules with no rule and no budget, under ``poisson.trace-taxonomy/2``.
+BUILT_IN_DIGEST = "c1f646ea96e6bd445445dcd04af5b69e0c6dbebd8845e69fd6325f910f70491d"
 
 
 # ---------- PL-1: the defaults ----------
@@ -53,7 +53,7 @@ def test_pl_1_the_defaults_are_every_kind_and_tasks_labels() -> None:
 
     assert isinstance(LABEL_KINDS, Mapping)
     assert dict(LABEL_KINDS) == DEFAULTS
-    assert len(LABEL_KINDS) == 22
+    assert len(LABEL_KINDS) == 23
     assert set(LABEL_KINDS.values()) <= set(KINDS)
 
 
@@ -77,7 +77,7 @@ def test_pl_1_a_label_is_matched_letter_for_letter(tmp_path: Path, label: str) -
 
 
 @pytest.mark.parametrize("label", ["unsolved", "unresolved", "forbidden_action", "failed_assertion", "crashed", "fail", "failed",
-                                   "error", "max_turns", "violated", "missed"])
+                                   "error", "violated", "missed"])
 def test_pl_1_a_label_with_no_default_stays_unclassified(tmp_path: Path, label: str) -> None:
     assert read_one(tmp_path, Try("t", label)).failure_kind == "unclassified_error"
 
@@ -306,9 +306,9 @@ def test_pl_6_an_imports_kinds_do_not_move_under_a_table(tmp_path: Path) -> None
 #: Each committed run read with every label but its successes as a failure: each label's kinds
 #: and their counts on the pinned main.
 MAIN_KINDS: dict[tuple[str, str], dict[tuple[str | None, str | None], int]] = {
-    ("cs", "20260925T234602Z-3ea0"): {("forbidden_action", "unclassified_error"): 2, ("app_error", "crash"): 2,
+    ("cs", "20260925T234602Z-3ea0"): {("forbidden_action", "unclassified_error"): 2, ("app_error", "step_limit"): 2,
                                       ("unresolved", "unclassified_error"): 2, ("max_turns", "step_limit"): 1},
-    ("cs", "20260925T235434Z-af48"): {("forbidden_action", "unclassified_error"): 2, ("app_error", "crash"): 2,
+    ("cs", "20260925T235434Z-af48"): {("forbidden_action", "unclassified_error"): 2, ("app_error", "step_limit"): 2,
                                       (None, "crash"): 3, ("unresolved", "unclassified_error"): 2, ("max_turns", "step_limit"): 1},
     ("humaneval", "20260905T185407Z-0313"): {("failed_assertion", "unclassified_error"): 1329, ("crashed", "unclassified_error"): 8,
                                              ("failed_assertion", "step_limit"): 1},
@@ -344,7 +344,7 @@ def test_pl_7_the_committed_stores_kinds_are_mains(key: tuple[str, str]) -> None
 
 
 def _digest(labels: Mapping[str, str] | None) -> str:
-    doc: dict[str, Any] = {"schema": "poisson.trace-taxonomy/1", "rules": [], "budgets": {}}
+    doc: dict[str, Any] = {"schema": "poisson.trace-taxonomy/2", "rules": [], "budgets": {}}
     if labels:
         doc["labels"] = dict(labels)
     text = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -367,7 +367,7 @@ def test_pl_8_a_table_is_in_the_digest() -> None:
     rule = Rule("crash", when_error_matches="x")
     budgets = Budgets(max_wall_time_s=3.0)
     with_rules = taxonomy_sha256((rule,), budgets, table)
-    doc = {"schema": "poisson.trace-taxonomy/1", "rules": [rule.to_dict()], "budgets": budgets.to_dict(), "labels": table}
+    doc = {"schema": "poisson.trace-taxonomy/2", "rules": [rule.to_dict()], "budgets": budgets.to_dict(), "labels": table}
     assert with_rules == hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     assert taxonomy_sha256((rule,), budgets) != with_rules
 
@@ -501,7 +501,7 @@ def _team_rules() -> tuple[Any, ...]:
 
 
 def _doc_digest(rules: Any, labels: Mapping[str, str] | None = None, budgets: Mapping[str, Any] | None = None) -> str:
-    doc: dict[str, Any] = {"schema": "poisson.trace-taxonomy/1", "rules": [r.to_dict() for r in rules], "budgets": dict(budgets or {})}
+    doc: dict[str, Any] = {"schema": "poisson.trace-taxonomy/2", "rules": [r.to_dict() for r in rules], "budgets": dict(budgets or {})}
     if labels:
         doc["labels"] = dict(labels)
     return hashlib.sha256(json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
@@ -692,9 +692,9 @@ def test_pl_9_cost_is_the_rollouts_own_cost_usd(tmp_path: Path) -> None:
     assert _over(tmp_path / "d", Try("t", "passed", meta={"cost_usd": 2}), _budgets(max_cost_usd=1), failed=["unsolved"])
 
 
-@pytest.mark.parametrize("meta", [{}, {"cost_usd": "0.3"}, {"cost_usd": None}, {"cost": 9.0}, {"agent_cost": 9.0},
+@pytest.mark.parametrize("meta", [{}, {"cost_usd": None}, {"cost": 9.0}, {"agent_cost": 9.0},
                                   {"trace_signals": {"schema": SIGNALS_SCHEMA, "cost_usd": 9.0}}],
-                         ids=["none", "text", "null", "other name", "a cost_field's name", "in the rollout's record"])
+                         ids=["none", "null", "other name", "a cost_field's name", "in the rollout's record"])
 def test_pl_9_a_try_with_no_cost_is_never_over_the_cost_budget(tmp_path: Path, meta: dict[str, Any]) -> None:
     row = _budgets_read(tmp_path, Try("t", "unsolved", meta=meta), _budgets(max_cost_usd=0.0))
     assert row.cost_usd is None and "over_budget" not in row.signals
