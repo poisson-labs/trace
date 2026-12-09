@@ -465,9 +465,7 @@ def write(
     found = run.found or ((False, False),) * total
     try:
         for row, (limit_found, recovered) in zip(run.rows, found, strict=True):
-            classified = classify(
-                row, rules, budgets, limit_found=limit_found, recovered=recovered
-            )
+            classified = classify(row, rules, budgets, limit_found=limit_found, recovered=recovered)
             records.append(_record(run.name, classified, seen[row.case]))
             seen[row.case] += 1
             if row.outcome is None:
