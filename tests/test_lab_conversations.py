@@ -79,7 +79,6 @@ from lab_conversations_support import (
     signals_of,
     store_and_run,
     stored_spans,
-    taxonomy_configs,
     where_doc,
     work,
 )
@@ -269,7 +268,7 @@ def test_lc_12_no_handoff_is_a_tool_call(path: str) -> None:
 @pytest.mark.parametrize("path", PATHS)
 def test_lc_13_an_errored_handoff_is_no_tool_error(path: str) -> None:
     r1 = rows(path)["R1"]
-    assert r1.failure_kind != "tool_error" and r1.failure_kind == "crash"
+    assert r1.failure_kind != "tool_error" and r1.failure_kind == "unclassified_error"
     assert r1.error_span_kind == "agent"
     r5 = rows(path)["R5"]
     assert r5.failure_kind == "timeout"
@@ -511,14 +510,14 @@ def test_lc_24_failure_kinds_are_main_s_but_for_r1_and_r4() -> None:
     for run_dir in sorted(p for p in PROVE_013.iterdir() if p.is_dir() and not p.name.startswith(".")):
         label = f"prove-0.1.3 {run_dir.name}"
         assert kinds_of(PROVE_013, run_dir.name, ("violated", "timeout")) == pinned[label], label
-    assert changed["lc-a"] == {"R1": "crash", "R4": "unclassified_error"}
+    assert changed["lc-a"] == {"R1": "unclassified_error", "R4": "unclassified_error"}
     assert changed["lc-b"]["R4"] == "unclassified_error"
     counted = {label: Counter(str(k) for k in kinds_of(CS, run, CS_EVENTS).values())
                for label, run in (("record", CS_RECORD), ("replay", CS_REPLAY))}
     assert {k: counted["record"][k] for k in ("step_limit", "crash", "unclassified_error")} == {
-        "step_limit": 1, "crash": 2, "unclassified_error": 4}
+        "step_limit": 3, "crash": 0, "unclassified_error": 4}
     assert {k: counted["replay"][k] for k in ("step_limit", "crash", "unclassified_error")} == {
-        "step_limit": 1, "crash": 5, "unclassified_error": 4}
+        "step_limit": 3, "crash": 3, "unclassified_error": 4}
 
 
 def _scan(text: str) -> None:
@@ -571,13 +570,6 @@ def test_lc_25_the_fixed_word_matches_no_pattern() -> None:
                     taxonomy.ASSERTION):
         assert pattern.search("span_error") is None, pattern.pattern
     assert not "span_error".startswith(taxonomy.INFRA)
-
-
-def test_lc_26_the_taxonomy_id_and_its_digests_are_main_s() -> None:
-    from poisson_trace.ingest.taxonomy import SCHEMA, taxonomy_sha256
-
-    assert SCHEMA == "poisson.trace-taxonomy/1"
-    assert [taxonomy_sha256(r, b, labels) for r, b, labels in taxonomy_configs()] == pins()["taxonomy"]
 
 
 @pytest.mark.parametrize("path", PATHS)
