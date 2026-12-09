@@ -78,14 +78,14 @@ def test_rf_1_the_rule_set_is_2_and_its_digest_is_its_document() -> None:
     assert plain != DIGEST_1
     # the document holds the id, the team's rules and budgets, and its labels when it names one;
     # nothing else, so the three configs main pinned move only by the id
-    old = lab_pins()["taxonomy"]
-    assert old[0] == DIGEST_1
-    for (rules, budgets, labels), before in zip(taxonomy_configs(), old, strict=True):
+    old, new = lab_pins()["taxonomy"], lab_pins()["taxonomy_2"]
+    assert old[0] == DIGEST_1 and new[0] == plain
+    for (rules, budgets, labels), before, after in zip(taxonomy_configs(), old, new, strict=True):
         doc: dict[str, Any] = {"schema": SCHEMA_2, "rules": [r.to_dict() for r in rules],
                                "budgets": {} if budgets is None else budgets.to_dict()}
         if labels:
             doc["labels"] = dict(labels)
-        assert taxonomy_sha256(rules, budgets, labels) == sha256(compact(doc))
+        assert taxonomy_sha256(rules, budgets, labels) == sha256(compact(doc)) == after
         assert sha256(compact({**doc, "schema": "poisson.trace-taxonomy/1"})) == before
 
 
