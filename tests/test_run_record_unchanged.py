@@ -130,43 +130,43 @@ MAIN_FAST: dict[str, str] = {
     "fix-check junit-a junit-b --event missed --inputs all --max-mde 0.5":
         "94a44a83f89185b38aaa8abbd06ed9e2cecbb00abafcb96066571f0162932c70",
     "fix-check junit-a junit-b --event missed --inputs all --max-mde 0.5 --json":
-        "56b337d90497dab491681a7fee5be99fe1a6bb1391c560be331e91c5eded263b",
+        "3e46a4bfe739c3b99b3a0dfbf48bfc0a9c4f9a39a9ed6b4bf1ece273a641a50e",
     "changes junit-a junit-b --event missed":
         "7c068abd33af08d24eb8172a8d19401750a41fe3abece507f6c87f6b48f6343f",
     "changes junit-a junit-b --event missed --json":
-        "aa1d3d19d222fe2f37ef0222dc2db2e706482fb30a1c572ed4f98e6fa7127f73",
+        "b44f896c5ec3b4a2e01a87f8da26740b3175fafae265a93271b9acd00175a713",
     "fix-check ragas-base ragas-raft --event missed --inputs all --max-mde 0.5":
         "b144013bf9f5dcb5abed72b5a986a23e0d1ce119324a7d32f1713190eb4a0aaf",
     "fix-check ragas-base ragas-raft --event missed --inputs all --max-mde 0.5 --json":
-        "aa197f0551206175c647afa157e32dfafd845a11284afdc621f8ef7c02409bcd",
+        "48d4fa65cbe721d6f3ad45ae6ad25ee54be54362eff46d3044af3b2f021d891d",
     "changes ragas-base ragas-raft --event missed":
         "5b3486b74e33334687a60b14b3e45496c215fa0b59ee124dc9f6ca599ad2b55d",
     "changes ragas-base ragas-raft --event missed --json":
-        "e963002e824491298d0556fe365d6b53746714000e073a4605e9044727344105",
+        "a8890f330d4bfa2860e41b88a08f6926db0307f4a6c3a15754c0185dfd55157e",
     "fix-check promptfoo-old promptfoo-new --event missed --inputs all --max-mde 0.5":
         "948a5c702342e07a5ac24a0a4a17606b94ee27901a21591c1a6993bfc6bd8baa",
     "fix-check promptfoo-old promptfoo-new --event missed --inputs all --max-mde 0.5 --json":
-        "be3e524f071c74e25f92c4d852e0fd1057dc5bbe2b07e83cc1f41f1df6901c24",
+        "d3607db434c3ef692bfa67e6fe2dc3b94d303dc81d5bb0623dd7cd91f0388dfc",
     "changes promptfoo-old promptfoo-new --event missed":
         "ba89d2cb1a1a9998a4f498f41490c9e3eb427650957c9718fe0fdfe670c7a852",
     "changes promptfoo-old promptfoo-new --event missed --json":
-        "5c79f2f9972df2fc48b8d68668c3d2b1a91ff74cdc09f5fe6227b0d96e07c547",
+        "81ce781f309f7c45c96e4c9e026cc1c5c309a5aa3560e87c102b10251ca6441c",
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5":
         "83db41fc74332dae4c176310e43f09752d4761662ab3c5d54188e6d55c56aba7",
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5 --json":
-        "0634e28ddb2b7707a88ec855101e2bd085279631b3b40c0e837dfbc76f3c8afc",
+        "c09747aa1eec55e9edb7c0cac27c58c769ef7a82c087f03ca7022ba96ddf791d",
     "changes openai-evals-old openai-evals-new --event missed":
         "7639f7af6303284f13564833ac52bc3b5508fe91c012207a00784eb481f025b3",
     "changes openai-evals-old openai-evals-new --event missed --json":
-        "e42baef8ca0d59f634954a7f1e89e6e4bd6ab7eda6cdd4c1a52da453b58639b6",
+        "93ccb0ae3f64e52dbd063ce9b42aa36738f6e51bb00f0a515ff226de2c57b18e",
     "fix-check inspect-eval inspect-json --event missed --inputs all --max-mde 0.5":
         "99e89214b3f63ce286395b4d458260050a4b7cdd3321c28e0a844cafd1310441",
     "fix-check inspect-eval inspect-json --event missed --inputs all --max-mde 0.5 --json":
-        "cd3c2bb2736636cb8e69bd9e6c75d3f66680893c3a094b0d5a4edf08883e31ce",
+        "8f26a78b2cbc95665a6d6277dd9a7edbb00b091541b56062280b5348706f07ed",
     "changes inspect-eval inspect-json --event missed":
         "23f69f7ea8df989f6e0b188a753b6da40e714153942588ed37f7e8ba7210445f",
     "changes inspect-eval inspect-json --event missed --json":
-        "2e8fd15f2c7ad42cbf037e084453ed99539d2dd6ca54efe5ff3c73ea877d801c",
+        "37d2047c0a7ce6dc66761203f2b82b5ecdca98810a94b1a8b4dc45c78ea00459",
     "compare junit-a junit-b --event missed --max-mde-hr 1.5":
         "4dc033049cbcbca467979cd788935ef6aad3f2a2dbd5e662dd959821a15549e2",
     "compare junit-a junit-b --event missed --max-mde-hr 1.5 --json":
