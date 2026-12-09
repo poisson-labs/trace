@@ -411,6 +411,11 @@ class Run:
     # what the reader found that the summary says before a user acts on the run and that is
     # not one of its counts: each a name and whether it holds
     noted: Mapping[str, bool] = field(default_factory=dict)
+    # what the reader found beside each row for the classifier, in the rows' order: whether the
+    # agent's turn limit was found where the row's text cannot show it, and whether the try went
+    # on past the error its type was read from. Read only when the rows are classified; never a
+    # field of a row, never written. Empty for a reader that finds neither.
+    found: tuple[tuple[bool, bool], ...] = ()
 
 
 def digest_id(text: str) -> str:

@@ -438,9 +438,10 @@ def write(
 ) -> Written:
     """Write ``run`` as one new run of the store at ``root``; ``form`` is how the store's runs
     are named from their manifests, for the check that no other run answers to its name. Each
-    row is classified with ``rules`` and ``budgets`` (the config's, or none) before it is
-    written, and their digest is recorded in the manifest; so is ``verdicts``, what a
-    ``--verdicts`` join did, when one was given."""
+    row is classified with ``rules`` and ``budgets`` (the config's, or none), and with what the
+    reader found beside it (``run.found``), before it is written, and the digest of the rules
+    and budgets is recorded in the manifest; so is ``verdicts``, what a ``--verdicts`` join did,
+    when one was given."""
     if run.started_from not in STARTED_FROM:
         raise Refusal(f"the start time's source is one of {', '.join(STARTED_FROM)}")
     store = Store(root)
@@ -461,9 +462,13 @@ def write(
     seen: Counter[str] = Counter()
     records = []
     kept = errored = 0
+    found = run.found or ((False, False),) * total
     try:
-        for row in run.rows:
-            records.append(_record(run.name, classify(row, rules, budgets), seen[row.case]))
+        for row, (limit_found, recovered) in zip(run.rows, found, strict=True):
+            classified = classify(
+                row, rules, budgets, limit_found=limit_found, recovered=recovered
+            )
+            records.append(_record(run.name, classified, seen[row.case]))
             seen[row.case] += 1
             if row.outcome is None:
                 errored += 1
