@@ -370,8 +370,11 @@ def test_tr40_the_new_modules_read_neither_column() -> None:
 
 
 def _snapshot(root: Path) -> dict[str, tuple[int, int, str]]:
+    """Every file under ``root`` but bytecode: other tests import ``ingest/otel/task.py`` from
+    the fixtures, and Python writes its ``__pycache__`` beside it while this test runs."""
     out = {}
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+    files = (p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.relative_to(root).parts)
+    for path in sorted(files):
         st = path.stat()
         out[str(path.relative_to(root))] = (st.st_size, st.st_mtime_ns, hashlib.sha256(path.read_bytes()).hexdigest())
     return out
