@@ -40,6 +40,19 @@
 - **A cost written as text.** `meta["cost_usd"]` is read when it is a plain decimal in text,
   such as `"0.051876"`, as well as when it is a number from `0`. Anything else is no cost.
 
+### Where runs die, and whether a change helped
+
+- **An event a run declares is known though no try carries it.** A name in the outcomes,
+  failures or successes a run declares in its manifest is now accepted by `--event` on
+  `where`, `compare`, `fix-check`, `changes` and `runs`, as a name a try carries always was.
+  0.4.0 refused it as an unknown event. `where` answers that none of the tries failed, with
+  exit 0; `compare` of two runs neither of which carries it gives its refusal that there is
+  no death in either run; `fix-check` and `changes` answer and note
+  `event E: carried by neither run`. A name no run named carries or declares is refused as
+  before, with the same sentence, and an imported run, which declares nothing, is unchanged.
+  With `--scenario`, the line that says the run's other conversations carry an event the
+  scenario lacks names only events another conversation carries.
+
 ## 0.4.0 — 2026-12-08
 
 ### Where runs die, and whether a change helped
