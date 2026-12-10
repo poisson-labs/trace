@@ -2094,10 +2094,11 @@ def runs(ns: argparse.Namespace) -> Listed:
         carried.update(outcomes)
         if events:
             try:
-                declared.update(_declared(store.manifest(run.run_id)))
+                manifest = store.manifest(run.run_id)
             except Exception:
                 # a manifest that cannot be read declares nothing; the run still lists
-                pass
+                manifest = None
+            declared.update(_declared(manifest))
         rows.append(
             {
                 "number": run.number,
