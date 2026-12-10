@@ -143,6 +143,7 @@ RENAMES: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "cache-write tokens": ({"gen_ai.usage.cache_creation.input_tokens": 3}, {"gen_ai.usage.cache_write.input_tokens": 3}),
     "cache-read tokens": ({"gen_ai.usage.cache_read_input_tokens": 2}, {"gen_ai.usage.cache_read.input_tokens": 2}),
     "reasoning tokens": ({"gen_ai.usage.reasoning_tokens": 5}, {"gen_ai.usage.reasoning.output_tokens": 5}),
+    "OpenLLMetry reasoning tokens": ({"llm.usage.reasoning_tokens": 5}, {"gen_ai.usage.reasoning.output_tokens": 5}),
     "provider": ({"gen_ai.system": "openai"}, {"gen_ai.provider.name": "openai"}),
     "openinference cost": ({"llm.cost.input": 0.1, "llm.cost.output": 0.2, "llm.cost.total": 0.3},
                            {"llm.cost.prompt_details.input": 0.1, "llm.cost.completion_details.output": 0.2, "llm.cost.total": 0.3}),
