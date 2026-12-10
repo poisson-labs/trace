@@ -92,7 +92,9 @@ default for any of them.
   harness sets. `input`: a short key made from the input's text, never the text. `none`: every
   conversation is read as one input, which is right only if both versions saw the same mix of
   inputs.
-- **What says it failed**, `--outcome-from`. `status`: its root span ended in error. `attr:KEY`:
+- **What says it failed**, `--outcome-from`. `status`: its root span ended in error; in a
+  conversation of several traces, the root span of the agent's last trace, which is the last
+  trace that is not a simulated user's. `attr:KEY`:
   an attribute, with `--failed VALUE` for a value that means failed, or `--cut X --below` (or
   `--above`) for a score. `evaluation:NAME`: an evaluation result of that name, read the same
   two ways. `verdicts`: nothing in the trace; the outcomes come from the file you give with
@@ -109,10 +111,38 @@ Two more things are yours to say when they apply.
   or a Collector dropped the span, or the file was cut short: OpenTelemetry cannot say which.
   By default such a conversation has no outcome, is counted, and is left out of every
   comparison. `--never-ended failed` counts it as a failure, which is right when your own run
-  was the only thing that could have stopped it.
+  was the only thing that could have stopped it. In a conversation of several traces the
+  ending is read from the agent's last trace, as `status` is: a simulated user's trace that
+  never ended does not leave the conversation unended, and one that ended does not end it.
 - **Which version**, `--select attr:KEY=VALUE`. One import is one version of your agent. When
   the files hold two values of `service.version`, the import stops and prints the command for
   each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it.
+
+## Files with no conversation id
+
+Many instrumentations write one trace a turn and no id that ties the turns of a chat
+together. Trace joins nothing by guesswork: not by time, not by service, not by the order of
+the spans.
+
+- **`--episode-from trace` gives one row a trace.** A chat of several turns is then several
+  rows, one a turn, and `--outcome-from status` passes or fails each turn on its own.
+- **Set an id, and name it.** Put one value on every span of a conversation, under
+  `gen_ai.conversation.id`, `session.id` or a key of your own, and import with
+  `--episode-from attr:KEY`.
+- **The import says when an id was there.** With `--episode-from trace`, when two or more
+  traces carry the same value of `gen_ai.conversation.id`, `session.id`, `gen_ai.session.id`
+  or `traceloop.association.properties.session_id`, the summary's "Before you act on this"
+  names the key, how many traces carry it, how many values it has among them, and the flag
+  that reads the traces that share a value as one conversation. The import still writes one
+  row a trace. The id is compared while the files are read and is not kept.
+- **An id must be unique across runs.** Every trace that carries one value is one
+  conversation. If two runs of your test harness reuse an id, their conversations are joined,
+  and Trace cannot tell that from one long conversation: import one run's files at a time, or
+  make the id unique to the run.
+- **`status` sees only what the instrumentation marked.** A span's status is an error when
+  the code raised one. An agent that broke a policy, or gave a wrong answer, with no error
+  has no errored span, so by `status` it passed: read the outcome from an attribute, an
+  evaluation or a verdicts file.
 
 ## Import and compare
 
@@ -133,8 +163,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
 
 - **Files.** `.json`, `.jsonl`, `.pb`, `.binpb` and `.proto`, each also as `.gz` or `.zst`.
   JSON Lines and protobuf streams are read a record at a time. One JSON document is read
-  whole, and one of more than 256 MB is refused: write JSON Lines instead. Phoenix's span
-  export is read too.
+  whole, and one of more than 256 MB is refused: write JSON Lines instead. A line of JSON
+  Lines is held to the same 256 MB, in a file and in a Collector's compressed batch; the line
+  ending is not counted. Phoenix's span export is read too.
 - **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
   root spans started. A trace with two spans that have no parent is left out and counted,
   since Trace cannot tell which one the conversation is.
@@ -144,17 +175,28 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   attribute and is still read. The turn and every span under it are left out of the
   conversation's steps, model calls, tool calls, tokens and cost, and their errors are not the
   conversation's. Any other value of the attribute (the text `"true"`, a number) is not the
-  mark, and neither is the attribute on a span of another name. The case, the outcome,
-  evaluation results and the wall time are still read from every span, so a conversation
-  whose last word was the simulated user's is still scored.
+  mark, and neither is the attribute on a span of another name. The case, an outcome read
+  from an attribute, evaluation results and the wall time are still read from every span, so
+  a conversation whose last word was the simulated user's is still scored. An outcome read
+  from `status`, and whether the conversation ended, are read from the agent's last trace: a
+  simulated user's turn that ended in error does not fail the conversation. A conversation
+  whose every trace is a simulated user's is read from its last trace.
 - **Kinds of step.** Each span is a model call, a tool call, a retrieval, an agent step, a
   database call, an HTTP call or other, by its `gen_ai.operation.name`, then its
   `openinference.span.kind`, then its `traceloop.span.kind`. A step is a span with no span
-  under it; an agent span that wraps model and tool calls is not a step.
+  under it; an agent span that wraps model and tool calls is not a step. An HTTP call is
+  told by `http.request.method`, or by its older name `http.method`; the address it called
+  is read from `url.full`, or the older `http.url`, and only its scheme, host and port are
+  kept.
 - **Tokens.** Summed over the model calls, from `gen_ai.usage.input_tokens` and
   `gen_ai.usage.output_tokens`, their older names, or OpenInference's `llm.token_count.*`.
   Where a framework's model-call span wraps the client library's own, the pair is one call
-  with one set of counts.
+  with one set of counts. Reasoning tokens are read from a model call's
+  `gen_ai.usage.reasoning.output_tokens`, its older names, OpenInference's
+  `llm.token_count.completion_details.reasoning` or OpenLLMetry's
+  `llm.usage.reasoning_tokens`. A total over an agent's whole run, such as the
+  `gen_ai.aggregated_usage.details.reasoning_tokens` Logfire writes on the agent span, is not
+  a count on a call and is not read.
 - **Cost.** Read only where a span records one, in US dollars: `llm.cost.total`,
   `gen_ai.usage.cost`, `operation.cost`, `gen_ai.usage.cost.amount` or
   `gen_ai.cost.total_cost`. Trace never turns tokens into dollars, and the conventions
@@ -179,14 +221,33 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   not a simulated user's: the `error.type` of the last root span among them, else the type of
   its `exception` event, else the same of the last step that failed. Never a message or a
   stack trace. A conversation that failed with no error type takes one from its last model
-  call's finish reason: `content_filter`, or `length`.
+  call's finish reason: `content_filter`, or `length`. The status message of a span that
+  ended in error is read for one thing, whether it says the agent reached its own turn limit,
+  and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
   Time to first token is read from `gen_ai.response.time_to_first_chunk` alone.
+  `gen_ai.server.time_to_first_token` is not read, since tools write it in different units,
+  so rows from Strands and from OpenLIT have no time to first token.
 - **What is kept of a span.** A fixed list: what it is, its model, tool and agent names, its
   token and cost numbers, its finish reason, its error's type, the mark of a simulated user's
   turn, and the attributes you named with `attr:KEY`. Every other attribute is dropped, whatever tool wrote it, and the summary
   counts the keys left out. A name of more than two words or 80 characters is stored as a
   digest, since some frameworks put a person's words in a span's name.
+- **Input that cannot be taken as written.** The import reads it by a rule or refuses the
+  file; it does not stop in a traceback. A text that is not valid Unicode (it holds half of
+  a surrogate pair) is compared as it is and stored as a digest; a URL with such a host is
+  not kept. A number written in more than 4,300 digits is no number: a time is no time, a
+  status code is unset. An attribute value nested more than 64 levels deep is not read.
+  JSON nested too deeply to decode is refused when it is a line or a document of the file,
+  and is read as text that is not JSON when it is inside an attribute.
+- **The summary's counts.** Two of them count more than their names say. "spans Prove
+  dropped" is the spans left out because the store holds one span an id in a conversation:
+  it includes a span whose id another trace of the same conversation already holds. Of two
+  such spans the one that started first is kept, then the one in the trace that started
+  first, whatever order the files hold them in; the other is counted there, and no figure
+  of the row counts it. "values not read" is the values the import could not take: a token
+  count or a cost that is not a number from zero, an attribute value nested more than 64
+  levels deep, and JSON text in an attribute nested too deeply to decode.
 - **Runs imported before.** A run imported by an earlier release keeps what that import
   stored: no mark of a simulated user's turns, and a handoff under its earlier name. Import
   the files again to read them as above.
@@ -297,6 +358,8 @@ ok  wrote run openllmetry to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passe
 ```
 
 These spans carry no cost. With `TRACELOOP_TRACE_CONTENT=false` they carry no content either.
+Older versions name a tool only in `traceloop.entity.name`; the stored step takes that name
+as its tool's, so `where --by step` labels it as the row's tool call is named.
 
 ### OpenLIT
 
@@ -314,7 +377,9 @@ ok  wrote run openlit to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6
 ```
 
 These spans carry a cost (`gen_ai.usage.cost`), which OpenLIT works out from its own price
-list. They record no input for a model call that failed.
+list. They record no input for a model call that failed. Their rows have no time to first
+token: OpenLIT writes `gen_ai.server.time_to_first_token`, which is not read. Its HTTP
+spans carry the older `http.method` and `http.url`, and are read as HTTP calls.
 
 ### MLflow
 
@@ -334,7 +399,9 @@ poisson-trace import otel tests/fixtures/ingest/otel/mlflow/old.jsonl \
 ok  wrote run mlflow to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 failed
 ```
 
-In the GenAI form these spans carry no cost and no count of cached tokens.
+In the GenAI form these spans carry no cost and no count of cached tokens. In MLflow's own
+form a model call's token counts are read from `mlflow.chat.tokenUsage` and its model from
+`mlflow.llm.model`, and the stored step carries both.
 
 ### CrewAI
 
@@ -392,7 +459,8 @@ ok  wrote run strands to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6
 
 These spans carry no cost and no conversation id of their own. A chat of several turns is
 several traces: set a session id on every span and import with `--episode-from
-attr:session.id`.
+attr:session.id`. Their rows have no time to first token: Strands writes
+`gen_ai.server.time_to_first_token`, which is not read.
 
 ## The worked example
 
