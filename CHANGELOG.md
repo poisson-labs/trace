@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.5.0 — unreleased
+
+### Failures by kind
+
+- **The built-in rules are `poisson.trace-taxonomy/2`.** The id stands for the built-in rules
+  and moves with them; `taxonomy_sha256` changes with the id and for no other reason, so the
+  `--json` output and saved verdicts of `compare`, `fix-check` and `changes` carry a new
+  digest. A run imported earlier keeps the kinds and the digest recorded at its import, and
+  importing its files again gives the new kinds. `compare`, `fix-check` and `changes` of a run
+  read under `/1` and one read under `/2` say the rules differ and print no counts by kind, as
+  for any two rule sets. `docs/config.md` has the table of what moved.
+- **An agent's turn limit is `step_limit`.** An error that says the agent reached its own turn
+  or step limit (`MaxTurnsExceeded`, "Max turns exceeded", "turn limit") reads `step_limit`,
+  or `loop_detected` with a retry storm, after the timeout, rate-limit and context rules.
+  0.4.0 read it as `crash`. The outcome label `max_turns` gives `step_limit` too. On
+  `import otel` the status message of the step that failed is read for this rule alone, and
+  never kept.
+- **An error a try recovered from is no crash.** An error type read from a step gives `crash`
+  only when the try ended on that step. A conversation whose handoff failed and that went on
+  to its end was `crash` and is now what its other evidence says, `unclassified_error` where
+  nothing names a cause. A traceback still gives `crash`. No error type and no kind of the
+  step that failed moves.
+- **A run Break made.** A try Break made takes the kind of its Break failure kind, read from
+  its `poisson_break.run/1` record: `crashed` is `crash`, `hung` is `timeout`, `ran_out` is
+  `step_limit`, `gave_up` is `tool_error`, `retry_storm` is `loop_detected`, and `wrong`,
+  `forbidden_call`, `followed_plant` and `duplicate_write` are `wrong_answer`. A line of
+  `[taxonomy.labels]` that names a Break kind wins over these; a Break try's outcome label is
+  never looked up. 0.4.0 did not read Break's kind.
+
+### Tokens and cost
+
+- **Tokens on runs Prove swept.** Where Prove recorded no token count on a model call, Trace
+  reads the OpenInference counts the span carries (`llm.token_count.prompt` and
+  `llm.token_count.completion`). A run instrumented with OpenInference now has tokens in, out
+  and their total in `fix-check --measures`, a save and the Python API, and a
+  `max_total_tokens` budget reads them, so such a try over it now has the signal
+  `over_budget`. A simulated user's model calls are not counted.
+- **A cost written as text.** `meta["cost_usd"]` is read when it is a plain decimal in text,
+  such as `"0.051876"`, as well as when it is a number from `0`. Anything else is no cost.
+
 ## 0.4.0 — 2026-12-08
 
 ### Where runs die, and whether a change helped

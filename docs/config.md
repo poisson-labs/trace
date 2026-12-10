@@ -144,13 +144,53 @@ when_error_matches = "BookingServiceError"
 
 Your `rules` apply to a run Prove swept as they do to an import, after any kind the try
 recorded itself, and so do your `budgets` under `[signals]`. A try of a run Prove swept is held
-to `max_wall_time_s` by its wall time, to `max_total_tokens` by its steps' tokens in and out
-together, and to `max_cost_usd` by the `cost_usd` its rollout records; a try that does not
-record one of these is never over it.
+to `max_wall_time_s` by its wall time, to `max_total_tokens` by its total tokens, and to
+`max_cost_usd` by the `cost_usd` its rollout records; a try that does not record one of these
+is never over it.
+
+A try of a run Prove swept has its tokens in and out summed over its steps: each side is
+Prove's own count where Prove recorded one, else, on a model call, the OpenInference count the
+span carries (`llm.token_count.prompt` for tokens in, `llm.token_count.completion` for tokens
+out) when it is a whole number. Its total tokens are the two added, and empty when either side
+is. Its `cost_usd` is read when the rollout writes it as a number from `0`, or as a plain
+decimal in text such as `"0.051876"`: digits with at most one point, no sign, no exponent, no
+spaces, at most 32 characters. Anything else, `null` among it, is no cost.
 
 The thirteen kinds are `timeout`, `rate_limit`, `context_overflow`, `loop_detected`,
 `step_limit`, `guardrail_blocked`, `tool_error`, `retrieval_error`, `format_error`,
 `abstained`, `crash`, `wrong_answer` and `unclassified_error`.
+
+The built-in rules are the rule set `poisson.trace-taxonomy/2`. The id stands for the built-in
+rules themselves, so a change to them comes with a new id. An import records a digest of the id
+with your `rules`, `budgets` and `labels`, and `compare`, `fix-check` and `changes` say when two
+runs were read under different rules and then print no counts by kind. A run imported under
+`poisson.trace-taxonomy/1` keeps the kinds it was given then; importing its files again gives
+the kinds of `/2`. A run Prove swept is classified when it is read, by the rules of the Trace
+that reads it.
+
+Two of the built-in rules say what they mean in so many words:
+
+- **The agent's turn limit.** A try whose error says the agent reached its own turn or step
+  limit (`MaxTurnsExceeded`, "Max turns exceeded", "turn limit", "step limit", in any case,
+  with a space, `_`, `-` or nothing between the words) is `step_limit`, or `loop_detected` when
+  it also shows a retry storm. The rule comes after the timeout, rate-limit and context rules,
+  and before the one that reads steps at the limit. On `import otel`, the status message of the
+  step that failed is read for this rule alone, and never kept.
+- **An error the try recovered from is not a crash.** An error type read from a step gives
+  `crash` only when the try ended on that step: its last step or a step above it. A handoff
+  that failed and was followed by more of the conversation reads by the rest of its record. A
+  traceback, Prove's `infra:` errors and a conversation `--never-ended failed` counts as
+  failed still give `crash`.
+
+What moved from `/1` to `/2`:
+
+| The try | Under `/1` | Under `/2` |
+|---|---|---|
+| its error says the agent's turn limit was reached | `crash` | `step_limit` |
+| on `import otel`, the turn limit in the status message of the step that failed | `unclassified_error` | `step_limit` |
+| its outcome label is `max_turns` | the rules after the label's | `step_limit` |
+| its error type came from a step it went on past | `crash` | what its other evidence says |
+| a try Break made, with Break's kind in its record | `unclassified_error` | Break's kind, by the table below |
 
 `labels` names the kind of a Prove run's outcome labels. A run Prove swept records each try's
 outcome as a label, and a failed try takes its label's kind when nothing on its record says why
@@ -167,11 +207,44 @@ A label that is the name of a kind gives that kind without a line here, and so d
 Poisson Tasks gives a failure: `wrong_state`, `overshoot` and `collateral_mutation` give
 `wrong_answer`, `malformed_call` gives `format_error`, `turn_limit` gives `step_limit`,
 `wall_timeout` gives `timeout`, and `api_error`, `verifier_error` and `replay_mismatch` give
-`crash`. A line of yours wins over these. A label is matched letter for letter.
+`crash`. So does `max_turns`, the word an agent's run writes when it reached its turn limit: it
+gives `step_limit`. A line of yours wins over these. A label is matched letter for letter.
+
+**A run Break made.** A try Break made records its failure kind in its own record, under the
+record id `poisson_break.run/1`, and its outcome label says only `ok` or `failed`. Trace reads
+that kind and gives the try the kind in this table, as it would a kind the try recorded itself:
+
+| Break's kind | Trace's kind |
+|---|---|
+| `crashed` | `crash` |
+| `hung` | `timeout` |
+| `ran_out` | `step_limit` |
+| `wrong` | `wrong_answer` |
+| `forbidden_call` | `wrong_answer` |
+| `followed_plant` | `wrong_answer` |
+| `duplicate_write` | `wrong_answer` |
+| `gave_up` | `tool_error` |
+| `retry_storm` | `loop_detected` |
+| `failed`, `over_budget`, any `own:` kind | none: the try goes on to your `rules` and the built-in rules |
+
+A line of `[taxonomy.labels]` may name any of Break's kinds, an `own:` kind among them, and wins
+over the table:
+
+```toml
+[taxonomy.labels]
+forbidden_call = "guardrail_blocked"
+"own:refund_twice" = "wrong_answer"
+```
+
+On a try Break made, a label is matched on Break's kind and on nothing else: its outcome label
+is never looked up. A line `failed = "wrong_answer"` gives that kind to the tries whose Break
+kind is `failed`, and to no other try Break made. A record of any other number is not read, and
+its tries take no kind from it or from a label.
 
 A failed try of a run Prove swept takes its kind from the first of these that gives one: the
-kind the try recorded itself, Prove's own `timeout` short of the step limit, your `rules`, the
-built-in rules that find a cause on the try's record, then its label's kind. A try none of
+kind the try recorded itself, the kind its Break record gives, Prove's own `timeout` short of
+the step limit, your `rules`, the built-in rules that find a cause on the try's record, then
+its label's kind (never on a try Break made). A try none of
 these names is `wrong_answer` when it was graded and `unclassified_error` otherwise, and the
 report's `Failures by kind` names the labels left without a kind. `labels` applies only to
 runs Prove swept: an import's kinds were decided when it was imported.

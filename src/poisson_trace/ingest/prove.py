@@ -5,27 +5,37 @@ writer put it there. A run Prove swept is read from Prove's own columns and its 
 is the condition's hash, as every verb pairs; the repeat is the replicate; the result is
 ``fail`` when the outcome is one of the words given as failures, ``censored`` for an errored
 row, else ``pass``; the time is the ``wall_time`` column; steps and the horizon are ``t`` and
-``horizon``; a cost is read only from ``meta["cost_usd"]``. Nothing is read from a span's
-content.
+``horizon``; a cost is read only from ``meta["cost_usd"]``, a finite number from zero or a plain
+decimal written as text. Nothing is read from a span's content.
 
 A simulated user's turns and the spans below them are not the conversation's. Of the spans that
-remain: tokens are summed from their ``in`` and ``out``; the LLM calls are the ``llm`` spans; the
-tool calls are the ``tool`` spans that are not a handoff between agents, each named by its
-``tool.name``, else by its span's name. Error fields are set only on a failed or errored try: the
-type is the last line's class of a traceback, else the fixed word ``span_error`` when a span
-failed, and the span kind is the first failing span's, ``agent`` for a handoff. No field of a
-row holds a span's error text: a tool call's and a span record's error is ``span_error`` too.
+remain: tokens are summed from their ``in`` and ``out``, and where Prove recorded no count of a
+side on an ``llm`` span, from the OpenInference count its attributes carry
+(``llm.token_count.prompt`` and ``.completion``); the total is the two sides added when both
+are read; the LLM calls are the ``llm`` spans; the tool calls are the ``tool`` spans that are
+not a handoff between agents, each named by its ``tool.name``, else by its span's name. Error
+fields are set only on a failed or errored try: the type is the last line's class of a
+traceback, else the fixed word ``span_error`` when a span failed, and the span kind is the
+first failing span's, ``agent`` for a handoff. No field of a row holds a span's error text: a
+tool call's and a span record's error is ``span_error`` too.
+
+The try's ending is its last leaf span in start order, then span id, and that span's ancestors.
+The failing span whose error text is read is the last on the ending, else the first. When no
+traceback names a class and that span is not on the ending, the try went on past the error, and
+the error does not make it a crash.
 
 A failed or errored try of a run Prove swept takes its kind from the first of these that gives
 one: the kind its rollout recorded itself (``failure_kind`` in a ``poisson.trace-signals/1``
-record with no ``case``, one of the 13 kinds; nothing else of that record is read); Prove's own
-word ``timeout`` short of the step cap; the team's ``[[taxonomy.rules]]``, the first that
-matches in the order written; the built-in rules that find a cause (these two read the first
-failing span's error text, which is then dropped); the kind its outcome label
-names (the team's ``[taxonomy.labels]``, else ``LABEL_KINDS``); ``wrong_answer`` for a graded
-try; else ``unclassified_error``. Every try, failed or not, is held to the team's
-``[signals.budgets]`` by what it records: its wall time, its tokens in and out together when
-both are recorded, and its ``cost_usd``. An imported run's rows are not classified again.
+record with no ``case``, one of the 13 kinds; nothing else of that record is read); the kind a
+run Break made records (``failure.kind`` of a ``poisson_break.run/1`` record, by the team's
+``[taxonomy.labels]``, else ``BREAK_KINDS``); Prove's own word ``timeout`` short of the step
+cap; the team's ``[[taxonomy.rules]]``, the first that matches in the order written; the
+built-in rules that find a cause (these two read the failing span's error text, which is then
+dropped); the kind its outcome label names (the team's ``[taxonomy.labels]``, else
+``LABEL_KINDS``), never on a Break row, whose outcome says only ``ok`` or ``failed``;
+``wrong_answer`` for a graded try; else ``unclassified_error``. Every try, failed or not, is
+held to the team's ``[signals.budgets]`` by what it records: its wall time, its total tokens,
+and its ``cost_usd``. An imported run's rows are not classified again.
 
 Reading writes nothing, and goes through the writer's ``stored``, so that the writer stays the
 one module under ``ingest/`` that imports ``poisson_prove``. This is not an import tool:
@@ -51,7 +61,7 @@ from poisson_trace.ingest.rows import (
     is_handoff,
     tool_name,
 )
-from poisson_trace.ingest.taxonomy import LABEL_KINDS, Budgets, Rule, classify
+from poisson_trace.ingest.taxonomy import BREAK_KINDS, LABEL_KINDS, Budgets, Rule, classify
 from poisson_trace.ingest.writer import RECORD_SCHEMA, stored
 
 #: The class a traceback's last line names, ``package.module.Error: message`` or the class alone.
@@ -61,6 +71,17 @@ INFRA = "infra:"
 #: Prove's outcome word for a try its executor stopped at its time or step cap: read as the
 #: source's own ``timeout`` when the try did not reach its step cap.
 TIMEOUT_WORD = "timeout"
+#: The OpenInference token counts of a model span, read for a side Prove recorded no count of.
+TOKEN_ATTRS = {"in": "llm.token_count.prompt", "out": "llm.token_count.completion"}
+#: A cost written as text: a plain decimal, no sign, no exponent, no spaces.
+DECIMAL = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
+#: The longest cost text read.
+DECIMAL_CHARS = 32
+#: The record a run Break made keeps under ``meta["poisson_break"]``, and the one number of it
+#: whose failure kind is read.
+BREAK = "poisson_break"
+BREAK_SCHEMA = "poisson_break.run/"
+BREAK_READ = "poisson_break.run/1"
 
 
 def _num(x: Any) -> float | None:
@@ -71,10 +92,6 @@ def _num(x: Any) -> float | None:
     except (TypeError, ValueError):
         return None
     return None if math.isnan(value) else value
-
-
-def _is_number(x: Any) -> bool:
-    return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
 def _count(x: Any) -> int | None:
@@ -100,6 +117,69 @@ def _tokens(span: Mapping[str, Any], side: str) -> int | None:
     if not isinstance(tokens, Mapping):
         return None
     return _count(tokens.get(side))
+
+
+def _row_tokens(span: Mapping[str, Any], side: str) -> int | None:
+    """A side of a span's tokens as the row sums them: Prove's own count; else, on a model
+    span only, the OpenInference count in its attributes when that is a whole number from zero.
+    A span that repeats its children's counts in its attributes is never read for them."""
+    own = _tokens(span, side)
+    if own is not None or span.get("kind") != "llm":
+        return own
+    attrs = span.get("attrs")
+    value = attrs.get(TOKEN_ATTRS[side]) if isinstance(attrs, Mapping) else None
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value if value >= 0 else None
+    if isinstance(value, float) and math.isfinite(value) and value.is_integer() and value >= 0:
+        return int(value)
+    return None
+
+
+def _cost(meta: Mapping[str, Any]) -> float | None:
+    """``meta["cost_usd"]``: a finite number from zero, or a plain decimal of at most 32
+    characters written as text; anything else is no cost."""
+    cost = meta.get("cost_usd")
+    if isinstance(cost, (int, float)) and not isinstance(cost, bool):
+        value = float(cost)
+        return value if math.isfinite(value) and value >= 0 else None
+    if isinstance(cost, str) and len(cost) <= DECIMAL_CHARS and DECIMAL.fullmatch(cost):
+        return float(cost)
+    return None
+
+
+def _break_word(meta: Mapping[str, Any]) -> tuple[bool, str | None]:
+    """Whether the row is one Break made (its ``poisson_break`` a mapping whose ``schema``
+    starts ``poisson_break.run/``), and the failure kind it records when that record is
+    ``poisson_break.run/1``."""
+    record = meta.get(BREAK)
+    if not isinstance(record, Mapping):
+        return False, None
+    schema = record.get("schema")
+    if not isinstance(schema, str) or not schema.startswith(BREAK_SCHEMA):
+        return False, None
+    failure = record.get("failure")
+    if schema != BREAK_READ or not isinstance(failure, Mapping):
+        return True, None
+    word = failure.get("kind")
+    return True, word if isinstance(word, str) else None
+
+
+def _ending(spans: Sequence[Mapping[str, Any]]) -> set[str]:
+    """The ids of the try's ending: its last leaf span in start order, then span id, and that
+    span's ancestors. ``spans`` are in that order."""
+    by_id = {str(s.get("span_id")): s for s in spans}
+    parents = {_str(s.get("parent_id")) for s in spans}
+    leaves = [s for s in spans if str(s.get("span_id")) not in parents]
+    if not leaves:
+        return set()
+    out: set[str] = set()
+    at: str | None = str(leaves[-1].get("span_id"))
+    while at is not None and at in by_id and at not in out:
+        out.add(at)
+        at = _str(by_id[at].get("parent_id"))
+    return out
 
 
 def _span_record(span: Mapping[str, Any]) -> SpanRecord:
@@ -167,20 +247,26 @@ def _span_kind(span: Mapping[str, Any]) -> str:
     return "agent" if is_handoff(span) else str(span["kind"])
 
 
-def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) -> Row:
+def _swept(
+    record: Mapping[str, Any], failed: Sequence[str], own: Any = None, by_break: Any = None
+) -> tuple[Row, bool]:
     """A row of a run Prove swept, from its columns and its trace, as the classification reads
-    it: its error type is the first failing span's error text where no traceback names a class,
-    which ``_shown`` drops once the kind is decided. ``own`` is the kind its rollout recorded
-    itself, if any: kept on a failed or errored try when it is one of the 13 kinds, before
-    Prove's own ``timeout``."""
+    it, and whether the try went on past the error its type was read from. Its error type is
+    the failing span's error text where no traceback names a class, which ``_shown`` drops once
+    the kind is decided. ``own`` is the kind its rollout recorded itself, if any: kept on a
+    failed or errored try when it is one of the 13 kinds, before Prove's own ``timeout``;
+    ``by_break`` is the kind its Break record gives, kept after it."""
     meta = record.get("meta") if isinstance(record.get("meta"), Mapping) else {}
     outcome = _str(record.get("outcome"))
     error = _str(record.get("error"))
     every = _spans(meta)
     spans = agent_spans(every)
     failing = [s for s in spans if s.get("error")]
-    ins = [t for t in (_tokens(s, "in") for s in spans) if t is not None]
-    outs = [t for t in (_tokens(s, "out") for s in spans) if t is not None]
+    ending = _ending(spans)
+    on_ending = [s for s in failing if str(s.get("span_id")) in ending]
+    chosen = on_ending[-1] if on_ending else failing[0] if failing else None
+    ins = [t for t in (_row_tokens(s, "in") for s in spans) if t is not None]
+    outs = [t for t in (_row_tokens(s, "out") for s in spans) if t is not None]
     attempts = [a for a in (_count(s.get("attempt")) for s in spans) if a is not None]
     steps, horizon = _count(record.get("t")), _count(record.get("horizon"))
     if error is not None:
@@ -191,13 +277,16 @@ def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) ->
     at_cap = steps is not None and horizon is not None and horizon > 0 and steps >= horizon
     if result in ("fail", "censored") and isinstance(own, str) and own in FAILURE_KINDS:
         kind = own
+    elif result in ("fail", "censored") and isinstance(by_break, str):
+        kind = by_break
     elif result == "fail" and outcome == TIMEOUT_WORD and not at_cap:
         kind = TIMEOUT_WORD
     error_type = _class_of(error)
-    if error_type is None and failing:
-        error_type = _str(failing[0].get("error"))
-    cost = meta.get("cost_usd") if isinstance(meta, Mapping) else None
-    return Row(
+    recovered = False
+    if error_type is None and chosen is not None:
+        error_type = _str(chosen.get("error"))
+        recovered = not on_ending
+    row = Row(
         str(record["config_hash"]),
         outcome,
         error,
@@ -212,7 +301,7 @@ def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) ->
         wall_time_s=_num(record.get("wall_time")),
         input_tokens=sum(ins) if ins else None,
         output_tokens=sum(outs) if outs else None,
-        cost_usd=_num(cost) if _is_number(cost) else None,
+        cost_usd=_cost(meta) if isinstance(meta, Mapping) else None,
         steps=steps,
         horizon=horizon,
         llm_calls=sum(1 for s in spans if s.get("kind") == "llm") if every else None,
@@ -225,6 +314,7 @@ def _swept(record: Mapping[str, Any], failed: Sequence[str], own: Any = None) ->
         # every stored span, a simulated user's among them: the records mirror the trace
         span_records=tuple(_span_record(s) for s in every) if every else None,
     )
+    return row, recovered
 
 
 def _shown(row: Row, named: str | None) -> Row:
@@ -294,6 +384,7 @@ def read_rows(
     signals were decided at the import, and none of the four is read for it."""
     frame = stored(root, run_id)
     named = {**LABEL_KINDS, **(labels or {})}
+    breaks = {**BREAK_KINDS, **(labels or {})}
     rows = []
     for record in frame.to_dict("records"):
         meta = record.get("meta")
@@ -306,7 +397,16 @@ def read_rows(
         else:
             # a rollout's own record of that schema carries no case: only its kind is read
             own = None if signals is None else signals.get("failure_kind")
-            row = _swept(record, tuple(failed), own)
-            classified = classify(row, tuple(rules), budgets, labels=named)
+            made_by_break, word = _break_word(meta) if isinstance(meta, Mapping) else (False, None)
+            by_break = None if word is None else breaks.get(word)
+            row, recovered = _swept(record, tuple(failed), own, by_break)
+            # a Break row's outcome says only ok or failed: it names no label
+            classified = classify(
+                row,
+                tuple(rules),
+                budgets,
+                labels=None if made_by_break else named,
+                recovered=recovered,
+            )
             rows.append(_shown(classified, _class_of(_str(record.get("error")))))
     return tuple(rows)
