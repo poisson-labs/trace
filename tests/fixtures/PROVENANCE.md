@@ -1210,3 +1210,26 @@ those two files only; its manifest and episodes are the same.
 `reader-follow-up/main-pins.json` holds what `63fd9fc` reads on the older stores (each row's
 failure kind, error type and error span kind, the rows of each run, a row's fields) and the keys
 an import writes, taken by `reader-follow-up/make_main_pins.py` on that tree.
+
+## Added for import otel's ids, endings and malformed input
+
+`reader-follow-up/otlp/` also holds 64 small OTLP files for the tests of how `import otel` reads a
+conversation of several traces, a file with no conversation id, input it cannot take as written,
+and each instrumentation's own attributes: `ending-*`, `ids-*`, `surrogate-*`, `digits-*`,
+`shared-*`, `deep-*`, `deepest-*`, `no-model-call.jsonl`, `http-*`, `reasoning.jsonl`, `entity-*`
+and `mlflow-tokens.jsonl`. They were written on 2026-12-09 by `reader-follow-up/make.py`
+(`import_files`, written after the eleven files above, none of which it touches) under Python
+3.12.13. No model was called and nothing was fetched or recorded: every span is a stand-in built
+by hand at fixed times, with the shapes the OpenAI Agents SDK's OpenInference instrumentation,
+OpenLLMetry 0.47 and MLflow's own tracing write (span kinds, names, parents, attribute keys and
+statuses). Ids, times, names and texts are made up. A lone surrogate is written as its `\u`
+escape, so every file is ASCII. The `deepest-*` files hold JSON nested 100,000 deep, written as
+text; `deepest-batches.jsonl.zst` is two of the Collector's framed batches, each a Zstandard frame
+of raw (stored) blocks written by the recipe itself, so its bytes do not depend on a Zstandard
+build. The recipe writes the same files byte for byte on a second run (checked: two runs, no
+difference, and the eleven files above unchanged). Nothing is edited after it wrote them.
+
+The files at the 256 MB line limit are not here: the tests make them, sparse where the file
+system allows, and pack the framed one with Zstandard.
+
+The recipe's opening says what each file holds.
