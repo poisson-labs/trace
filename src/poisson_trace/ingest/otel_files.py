@@ -206,13 +206,27 @@ def _stream_documents(
 # ---------- text: JSON Lines, or one document ----------
 
 
+#: The most a line ending holds: what is read past the limit to see a line end at it.
+_ENDING = len(b"\r\n")
+_TOO_DEEP = "nested too deeply to read"
+
+
+def _content(text: bytes) -> int:
+    """The length of a line, or of a document, not counting one line ending at its end."""
+    if text.endswith(b"\r\n"):
+        return len(text) - 2
+    if text.endswith(b"\n"):
+        return len(text) - 1
+    return len(text)
+
+
 def _line(path: Path, stream: BinaryIO) -> bytes | None:
-    """The next line, or None at the end; a line that has not ended at the 256 MB mark is
-    refused there."""
-    line = stream.readline(MOST + 1)
+    """The next line, or None at the end; a line whose content, not counting its line ending,
+    is more than 256 MB is refused once that much of it is read."""
+    line = stream.readline(MOST + _ENDING)
     if not line:
         return None
-    if len(line) > MOST and not line.endswith(b"\n"):
+    if _content(line) > MOST:
         raise _too_long(path)
     return line
 
@@ -233,10 +247,14 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
         number += 1
         if line.strip():
             break
+    deep = False
     try:
         doc = json.loads(_decoded(path, line, first=True))
     except ValueError:
         doc = None
+    except RecursionError:
+        # nested past what the decoder holds: a line of JSON Lines, or a document on one line
+        doc, deep = None, True
     if marked(doc):
         assert isinstance(doc, Mapping)
         yield doc
@@ -251,22 +269,30 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
                 doc = json.loads(_decoded(path, line))
             except ValueError:
                 raise _not_otlp(path, f"line {number} is not JSON") from None
+            except RecursionError:
+                raise _not_otlp(path, f"line {number} is {_TOO_DEEP}") from None
             if not isinstance(doc, Mapping):
                 raise _not_otlp(path, f"line {number} is not a JSON object")
             yield doc
     # one document, read whole: refused from its length where the length is known
-    if size is not None and size > MOST:
+    if size is not None and size > MOST + _ENDING:
         raise Refusal(
             f"{path} is one JSON document of {spelt(size)}, which is read whole, and the most "
             f"read whole is 256 MB: {_JSON_LINES}"
         )
-    rest = stream.read(MOST + 1 - len(line))
-    if len(line) + len(rest) > MOST:
+    rest = stream.read(MOST + _ENDING + 1 - len(line))
+    if deep and rest.strip():
+        # more follows the line: it is a line of JSON Lines, and is named as one
+        raise _not_otlp(path, f"line {number} is {_TOO_DEEP}")
+    whole = line + rest if rest else line
+    if _content(whole) > MOST:
         raise _too_long(path)
     try:
-        doc = json.loads(_decoded(path, line + rest, first=True))
+        doc = json.loads(_decoded(path, whole, first=True))
     except ValueError:
         raise _not_otlp(path, "it is not JSON") from None
+    except RecursionError:
+        raise _not_otlp(path, f"it is {_TOO_DEEP}") from None
     if not marked(doc):
         raise _not_otlp(path, "it holds no resourceSpans")
     assert isinstance(doc, Mapping)
@@ -274,14 +300,19 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
 
 
 def _batch_documents(path: Path, raw: bytes, where: str) -> Iterator[Mapping[str, Any]]:
-    """The documents of one unpacked batch of JSON text: a document a line."""
+    """The documents of one unpacked batch of JSON text: a document a line, each line held to
+    the limit a line of a file is."""
     for line in raw.splitlines():
+        if len(line) > MOST:
+            raise _too_long(path)
         if not line.strip():
             continue
         try:
             doc = json.loads(_decoded(path, line, first=True))
         except ValueError:
             raise _not_otlp(path, f"{where} is not JSON") from None
+        except RecursionError:
+            raise _not_otlp(path, f"{where} is {_TOO_DEEP}") from None
         if not isinstance(doc, Mapping):
             raise _not_otlp(path, f"{where} is not a JSON object")
         yield doc
@@ -455,11 +486,14 @@ def _zstandard_documents(path: Path, told: Form) -> Iterator[Mapping[str, Any]]:
                 frame = _exactly(raw, n) if 0 < n <= MOST else b""
                 if not frame or len(frame) < n:
                     raise _not_otlp(path, "it is neither a Zstandard stream nor framed batches")
+                # a batch of text is unpacked with room for the ending of a line at the limit,
+                # and its lines are then measured; a protobuf message is measured whole
+                room = MOST + _ENDING if decode is None else MOST
                 declared = zstandard.frame_content_size(frame)
-                if declared > MOST:
+                if declared > room:
                     raise _too_long(path) if decode is None else _too_big_a_message(path)
-                batch = zstandard.ZstdDecompressor().decompress(frame, max_output_size=MOST + 1)
-                if len(batch) > MOST:
+                batch = zstandard.ZstdDecompressor().decompress(frame, max_output_size=room + 1)
+                if len(batch) > room:
                     raise _too_long(path) if decode is None else _too_big_a_message(path)
                 if decode is None:
                     yield from _batch_documents(path, batch, f"batch {number}")

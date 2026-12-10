@@ -409,8 +409,8 @@ class Run:
     # it saved: the address, the raw copy's folder, what it holds
     pull: Mapping[str, Any] | None = None
     # what the reader found that the summary says before a user acts on the run and that is
-    # not one of its counts: each a name and whether it holds
-    noted: Mapping[str, bool] = field(default_factory=dict)
+    # not one of its counts: each a name and whether it holds, or the facts its sentence states
+    noted: Mapping[str, Any] = field(default_factory=dict)
     # what the reader found beside each row for the classifier, in the rows' order: whether the
     # agent's turn limit was found where the row's text cannot show it, and whether the try went
     # on past the error its type was read from. Read only when the rows are classified; never a

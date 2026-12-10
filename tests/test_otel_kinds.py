@@ -30,6 +30,8 @@ PAIRS = [(tool, version) for tool in TOOLS for version in VERSIONS]
 #: The attributes that decide a span's kind.
 KIND_KEYS = ("gen_ai.operation.name", "openinference.span.kind", "traceloop.span.kind", "llm.request.type", "db.system",
              "db.system.name", "http.request.method", "url.full")
+#: The older HTTP names, and the newer ones the reader reads them as when the newer is absent.
+OLDER_HTTP = {"http.method": "http.request.method", "http.url": "url.full"}
 
 
 def _import(files: Any, root: Path, *extra: Any, **kw: Any) -> dict[str, Any]:
@@ -63,6 +65,8 @@ def test_or_27_every_stored_kind_is_prove_s_and_the_tables(tmp_path_factory: Any
     from poisson_prove.trace import from_otel
 
     root, _ = world(tmp_path_factory, tool, version)
+    # keyed by span id alone: no capture has one span id in two traces (a span id two traces of a
+    # conversation share is test_rf_24's, in test_reader_follow_up_import.py)
     source = {s.span_id: s for s in otlp(primary(tool, version))}
     raw = {}
     for line in primary(tool, version).read_text(encoding="utf-8").splitlines():
@@ -74,8 +78,12 @@ def test_or_27_every_stored_kind_is_prove_s_and_the_tables(tmp_path_factory: Any
     for row in rows(root, "r"):
         for stored in stored_spans(row):
             original = raw[stored["span_id"]]
-            cut = {**original, "attributes": [a for a in original.get("attributes", []) if a["key"] in KIND_KEYS],
-                   "parentSpanId": "", "events": [], "links": []}
+            held = [a for a in original.get("attributes", []) if a["key"] in KIND_KEYS or a["key"] in OLDER_HTTP]
+            newer = {a["key"] for a in held}
+            # renamed as the reader renames them before Prove sees the span
+            held = [{**a, "key": OLDER_HTTP.get(a["key"], a["key"])} for a in held
+                    if a["key"] not in OLDER_HTTP or OLDER_HTTP[a["key"]] not in newer]
+            cut = {**original, "attributes": held, "parentSpanId": "", "events": [], "links": []}
             (prove,) = from_otel([cut]).spans
             assert stored["kind"] == prove.kind == kind_word(source[stored["span_id"]]), (stored["name"], stored["kind"])
             seen += 1

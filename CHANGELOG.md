@@ -53,6 +53,60 @@
   With `--scenario`, the line that says the run's other conversations carry an event the
   scenario lacks names only events another conversation carries.
 
+### Results from other tools
+
+- **`import otel` reads the outcome and the ending from the agent.** In a conversation of
+  several traces, `--outcome-from status` reads the root span of the agent's last trace, and
+  whether the conversation ended is read from that trace: the last trace that holds a span
+  that is not a simulated user's. 0.4.0 read both from the conversation's last trace, so a
+  simulated user's turn that ended in error failed the conversation, and one that never ended
+  left it with no outcome. A conversation whose every trace is a simulated user's is read from
+  its last trace, as before. Importing such files again can move a row between passed, failed
+  and never ended.
+- **`import otel` says when a conversation id was there and not used.** With
+  `--episode-from trace`, when two or more traces carry the same value of
+  `gen_ai.conversation.id`, `session.id`, `gen_ai.session.id` or
+  `traceloop.association.properties.session_id`, the summary's "Before you act on this" names
+  the key, how many traces carry it, how many values it has among them, and the flag that
+  reads them as one conversation, `--episode-from attr:KEY`. The import still writes one row a
+  trace. The id is not kept, and the `--json` document has no new key.
+  `docs/integrations/otel.md` has a new part, "Files with no conversation id".
+- **`import otel` reads more of what the instrumentations write.**
+  - `http.method` and `http.url`, the older names of `http.request.method` and `url.full`,
+    make a span an HTTP call, with the URL kept as its scheme, host and port alone. On
+    OpenLIT's files such a step was `other`; a failed conversation that ended on one now has
+    `http` as the kind of the step that failed.
+  - `llm.usage.reasoning_tokens`, which older OpenLLMetry writes, is read as a model call's
+    reasoning tokens.
+  - A tool span named only by `traceloop.entity.name`, as older OpenLLMetry writes one, is
+    stored with that name as its tool's, so the stored step and the row's tool call carry the
+    same name.
+  - A model span in MLflow's own attributes is stored with its token counts
+    (`mlflow.chat.tokenUsage`) and under its model's name (`mlflow.llm.model`). The row
+    already read both.
+  - Still not read: a reasoning-token total on an agent span
+    (`gen_ai.aggregated_usage.details.reasoning_tokens`, as Logfire writes it), which is no
+    count on a call, and `gen_ai.server.time_to_first_token`, which tools write in different
+    units.
+- **`import otel` no longer stops in a traceback on input it cannot take as written.** Each
+  of these ended with exit 3, or gave a row and a stored trace that disagreed. Each now has
+  one reading, or a refusal with exit 1 that names the file.
+  - A text that holds half of a surrogate pair, in a name, a case, an outcome, an evaluation,
+    a schema URL or a flag: it is compared as it is and written as its digest. A text that
+    can be encoded is stored as before.
+  - A number written in more than 4,300 digits: a time is no time, a status code is unset,
+    and an index inside an attribute key makes the key one the reader does not know.
+  - One span id in two traces of one conversation: the span that started first is kept, then
+    the one in the trace that started first, whatever the order of the files. The other is
+    left out before anything is counted and is added to "spans Prove dropped". 0.4.0 counted
+    both in the row's steps, model calls and tokens while the store held one.
+  - An attribute value nested more than 64 levels deep, and JSON text in an attribute nested
+    too deeply to decode: not read, and counted under "values not read". A line or a document
+    nested too deeply to decode is refused as "nested too deeply to read".
+  - A line of exactly 256 MB that ends in a carriage return and a line feed, and any line of
+    exactly 256 MB in a Collector's compressed batch, were refused as too long. The line
+    ending is no longer counted.
+
 ## 0.4.0 — 2026-12-08
 
 ### Where runs die, and whether a change helped
