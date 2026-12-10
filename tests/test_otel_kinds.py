@@ -65,6 +65,8 @@ def test_or_27_every_stored_kind_is_prove_s_and_the_tables(tmp_path_factory: Any
     from poisson_prove.trace import from_otel
 
     root, _ = world(tmp_path_factory, tool, version)
+    # keyed by span id alone: no capture has one span id in two traces (a span id two traces of a
+    # conversation share is test_rf_24's, in test_reader_follow_up_import.py)
     source = {s.span_id: s for s in otlp(primary(tool, version))}
     raw = {}
     for line in primary(tool, version).read_text(encoding="utf-8").splitlines():

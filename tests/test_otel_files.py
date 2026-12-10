@@ -149,6 +149,8 @@ def test_or_2_every_spelling_gives_the_same_rows(tmp_path: Path, spelling: str) 
 def test_or_2_every_stored_id_is_its_own_lower_case_hex(tmp_path: Path) -> None:
     payload = _built()
     _import(write_jsonl(tmp_path / "in" / "b64.jsonl", respell(payload, ids="base64")), tmp_path / "s")
+    # keyed by span id alone: the built file has no span id in two traces (a span id two traces
+    # of a conversation share is test_rf_24's, in test_reader_follow_up_import.py)
     built = {s["spanId"]: s["traceId"] for rs in payload["resourceSpans"] for ss in rs["scopeSpans"] for s in ss["spans"]}
     seen = set()
     for row in rows(tmp_path / "s", RUN):
