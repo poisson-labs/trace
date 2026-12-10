@@ -544,10 +544,10 @@ MAX_MDE_ADVICE = (
 )
 
 
-def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, bool]) -> list[str]:
+def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, Any]) -> list[str]:
     """What to know of an OpenTelemetry import, each only when it holds: the conversations
     that never ended, a run whose roots set no status, the spans whose conventions disagree,
-    and files with no text to measure."""
+    files with no text to measure, and traces read one by one that carry a conversation id."""
     said: list[str] = []
     declared, counts = d["declared"], d["counts"]
     never = counts.get("never ended", 0)
@@ -586,10 +586,18 @@ def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, bool]) -> list[str]:
             "The spans hold no input or output text (the instrumentation captured no content), "
             "so the lengths are not recorded."
         )
+    unused = noted.get("conversation id")
+    if unused:
+        key, traces, values = unused
+        said.append(
+            f"{traces} traces carry {key}, with {_plural(values, 'value', 'values')} among "
+            "them, and each trace was read as a conversation of its own; if the traces that "
+            f"share a value are one conversation, read them as one: --episode-from attr:{key}"
+        )
     return said
 
 
-def _caveats(d: Mapping[str, Any], noted: Mapping[str, bool] | None = None) -> list[str]:
+def _caveats(d: Mapping[str, Any], noted: Mapping[str, Any] | None = None) -> list[str]:
     """What to know before acting on the import: where its start came from, the values counted
     as a pass, the tests left out, what the reader noted of the files, and the ceiling to
     choose before comparing."""
@@ -711,7 +719,7 @@ def _markdown(
     d: Mapping[str, Any],
     cells: Mapping[str, int],
     reach: Sequence[str],
-    noted: Mapping[str, bool] | None = None,
+    noted: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         f"{d['verdict']}  {d['sentence']}",

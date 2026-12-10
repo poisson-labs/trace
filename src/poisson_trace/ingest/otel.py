@@ -26,8 +26,11 @@ same agent is the next try.
 A simulated user's turn (a span named ``simulated_user.turn`` marked ``poisson.simulated_user``,
 or the older ``demo.simulated_user``, with the boolean true) and every span below it are not the
 conversation's: they are no step, model call or tool call, and their tokens, cost and errors are
-not its own. The case, the outcome, the evaluation results, the wall time and the measured text
-are still read from every span. A handoff between agents (an OpenInference ``TOOL`` span that
+not its own. The case, an outcome read from an attribute, the evaluation results, the wall time
+and the measured text are still read from every span. The outcome read from a status, and
+whether the conversation ended, are read from the root of the agent's last trace: the last
+trace that holds a span that is not a simulated user's, or the last trace where every one is a
+simulated user's. A handoff between agents (an OpenInference ``TOOL`` span that
 names no tool and is named ``handoff`` or ``handoff to ...``) is stored under the one word
 ``handoff``; it is a step and not a tool call, and where it is the step that failed, the kind
 of that step is ``agent``. An error's type and the kind of the step that failed are set only on
@@ -48,18 +51,27 @@ message is read only for whether it says the turn limit, and never kept. Input a
 output text is measured, keyed and dropped in the function that reads the span. A name of more
 than two words or 80 characters is stored as a digest. No prompt, message, tool argument, tool
 result, document or error text is kept.
+
+Input that cannot be taken as written is read by a rule, never by a traceback. A text that
+cannot be encoded as UTF-8 (it holds a lone surrogate) is compared as it is and written as its
+digest. A number of more digits than Python converts is no number: a time is no time, a status
+code is unset, an index in a key makes the key one the reader does not know. An attribute value
+nested more than 64 levels, and JSON text in an attribute nested too deeply to decode, is not
+read and is counted. Where two traces of one conversation hold a span of the same id, the one
+Prove would keep is kept and each other is left out and counted before anything is summed.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import json
 import math
 import re
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -75,7 +87,6 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     agent_spans,
-    digest_id,
     is_handoff,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
@@ -334,6 +345,7 @@ _REASONING_TOKENS = (
     "gen_ai.usage.reasoning_tokens",
     "gen_ai.usage.details.reasoning_tokens",
     "gen_ai.usage.reasoning_output_tokens",
+    "llm.usage.reasoning_tokens",
 )
 _TOTAL_TOKENS = ("llm.token_count.total", "llm.usage.total_tokens", "gen_ai.usage.total_tokens")
 # MLflow's own token usage, a JSON text: its key for each number above, in the same order
@@ -597,22 +609,88 @@ def _how(ns: argparse.Namespace) -> _How:
 def _flags(ns: argparse.Namespace) -> list[str]:
     """The flags that read the files as this call reads them, for a command to run next."""
     words = [
-        option("--episode-from", str(ns.episode_from)),
-        option("--case-from", str(ns.case_from)),
-        option("--outcome-from", str(ns.outcome_from)),
+        option("--episode-from", _said(str(ns.episode_from))),
+        option("--case-from", _said(str(ns.case_from))),
+        option("--outcome-from", _said(str(ns.outcome_from))),
     ]
     if ns.cut is not None:
         words += [option("--cut", str(ns.cut)), "--below" if ns.below else "--above"]
-    words += [option("--failed", str(value)) for value in ns.failed or ()]
+    words += [option("--failed", _written(str(value))) for value in ns.failed or ()]
     if getattr(ns, "never_ended", "no-outcome") != "no-outcome":
         words.append(option("--never-ended", str(ns.never_ended)))
-    words += [option("--select", str(chosen)) for chosen in ns.select or ()]
+    words += [option("--select", _said(str(chosen))) for chosen in ns.select or ()]
     return words
 
 
 def holds_content(key: str) -> bool:
     """Whether an attribute key is one a convention or a tool carries content in."""
     return key in _CONTENT or key.startswith(_CONTENT_PREFIXES)
+
+
+# ---------- text and numbers that cannot be taken as written ----------
+
+#: The deepest an attribute value is read: an array or a list of keys inside a value is one
+#: level more than the value. A value nested deeper is not read, and is counted.
+_DEPTH = 64
+#: The most digits of a number written as text that are read as a number: Python converts no
+#: more by default, and the reader converts no more whatever the interpreter is set to.
+_DIGITS = 4300
+
+
+class _TooDeep(Exception):
+    """An attribute value nested past ``_DEPTH``."""
+
+
+#: The texts of the span being read that hold JSON nested too deeply to decode, by identity, so
+#: that a text decoded for two readings is counted once. Emptied before and after each span.
+_deep_texts: set[int] = set()
+
+
+def _encodes(text: str) -> bool:
+    """Whether a text can be written as UTF-8: one that holds a lone surrogate cannot."""
+    if text.isascii():
+        return True
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _digest(text: str) -> str:
+    """``sha256:`` and 16 hex of a text's UTF-8 bytes, a lone surrogate written as the three
+    bytes it would be: the digest every reader gives a text that can be encoded, and one for a
+    text that cannot."""
+    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+def _written(text: str) -> str:
+    """A text as the import writes or prints it: as it is, or its digest when it cannot be
+    encoded as UTF-8."""
+    return text if _encodes(text) else _digest(text)
+
+
+def _said(value: str) -> str:
+    """A flag's value as it is recorded and printed: ``attr:KEY``, ``evaluation:NAME`` and
+    ``attr:KEY=VALUE`` keep their form, with each part that cannot be encoded as its digest."""
+    if _encodes(value):
+        return value
+    where, colon, rest = value.partition(":")
+    if not colon or not _encodes(where):
+        return _written(value)
+    key, equals, wanted = rest.partition("=")
+    return where + colon + _written(key) + equals + (_written(wanted) if equals else "")
+
+
+def _whole(digits: str) -> int | None:
+    """A number written as digits; None for more digits than are read as a number, and for
+    digits that are no number."""
+    if len(digits) > _DIGITS:
+        return None
+    try:
+        return int(digits)
+    except ValueError:
+        return None
 
 
 # ---------- OTLP's values ----------
@@ -628,8 +706,11 @@ def _get(raw: Mapping[str, Any], *names: str) -> Any:
     return None
 
 
-def _any_value(held: Any) -> Any:
-    """An OTLP ``AnyValue`` as a plain value; a member written as null is not the value."""
+def _any_value(held: Any, depth: int = 1) -> Any:
+    """An OTLP ``AnyValue`` as a plain value; a member written as null is not the value. A
+    value at more than ``_DEPTH`` levels raises ``_TooDeep``."""
+    if depth > _DEPTH:
+        raise _TooDeep
     if not isinstance(held, Mapping):
         return None
     value = _get(held, "stringValue", "string_value")
@@ -652,20 +733,36 @@ def _any_value(held: Any) -> Any:
         return bool(value)
     value = _get(held, "arrayValue", "array_value")
     if isinstance(value, Mapping):
-        return [_any_value(item) for item in value.get("values") or ()]
+        return [_any_value(item, depth + 1) for item in value.get("values") or ()]
     value = _get(held, "kvlistValue", "kvlist_value")
     if isinstance(value, Mapping):
-        return _attributes(value.get("values"))
+        return _keyed_values(value.get("values"), depth + 1)
     return None
 
 
-def _attributes(items: Any) -> dict[str, Any]:
+def _keyed_values(items: Any, depth: int) -> dict[str, Any]:
+    """The keys and values of a list of them, each value at ``depth``."""
     out: dict[str, Any] = {}
     if not isinstance(items, (list, tuple)):
         return out
     for item in items:
         if isinstance(item, Mapping) and isinstance(item.get("key"), str):
-            out[item["key"]] = _any_value(item.get("value"))
+            out[item["key"]] = _any_value(item.get("value"), depth)
+    return out
+
+
+def _attributes(items: Any, missed: list[int]) -> dict[str, Any]:
+    """The attributes of a span, a resource, a scope, an event or a log record as plain values.
+    A value nested too deeply is not read: its key is left out and it is counted in ``missed``."""
+    out: dict[str, Any] = {}
+    if not isinstance(items, (list, tuple)):
+        return out
+    for item in items:
+        if isinstance(item, Mapping) and isinstance(item.get("key"), str):
+            try:
+                out[item["key"]] = _any_value(item.get("value"))
+            except _TooDeep:
+                missed[0] += 1
     return out
 
 
@@ -698,7 +795,7 @@ def _nanos(value: Any) -> int | None:
     if isinstance(value, float):
         return int(value) if value.is_integer() else None
     if isinstance(value, str) and value.strip().isdigit():
-        return int(value.strip())
+        return _whole(value.strip())
     return None
 
 
@@ -708,7 +805,7 @@ def _status(raw: Mapping[str, Any]) -> int:
     code = held.get("code") if isinstance(held, Mapping) else None
     if isinstance(code, str):
         if code.strip().isdigit():
-            code = int(code.strip())
+            code = _whole(code.strip())
         else:
             return 2 if "ERROR" in code.upper() else 1 if "OK" in code.upper() else 0
     if isinstance(code, bool) or not isinstance(code, int):
@@ -744,11 +841,15 @@ def _float(value: Any) -> float | None:
 
 def _decoded(value: Any) -> Any:
     """A value that may be JSON text, as the value it encodes; None when it is text that is
-    not JSON."""
+    not JSON. JSON nested too deeply for the decoder is text that is not JSON, and is noted
+    for the count of values not read."""
     if isinstance(value, str):
         try:
             return json.loads(value)
         except ValueError:
+            return None
+        except RecursionError:
+            _deep_texts.add(id(value))
             return None
     return value
 
@@ -762,18 +863,18 @@ def stored_name(text: str) -> str:
     instrumentation can put a person's words in a name."""
     if text.isprintable() and len(text) <= 80 and text.count(" ") <= 1 and text == text.strip():
         return text
-    return digest_id(text)
+    return _digest(text)
 
 
 def _typed(text: str) -> str:
     """An error's type or a code location: as written, or its digest when it is longer than a
     type is or not printable."""
-    return text if text.isprintable() and len(text) <= _TYPE_MAX else digest_id(text)
+    return text if text.isprintable() and len(text) <= _TYPE_MAX else _digest(text)
 
 
 def _own(text: str) -> str:
     """A value of a key the command line names: as written up to 80 printable characters."""
-    return text if text.isprintable() and len(text) <= 80 else digest_id(text)
+    return text if text.isprintable() and len(text) <= 80 else _digest(text)
 
 
 def _origin(url: str) -> str | None:
@@ -787,7 +888,9 @@ def _origin(url: str) -> str | None:
         return None
     if ":" in host:
         host = f"[{host}]"
-    return f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
+    origin = f"{parts.scheme}://{host}" + ("" if port is None else f":{port}")
+    # an origin that cannot be encoded is not kept, like a URL with no host
+    return origin if _encodes(origin) else None
 
 
 # ---------- what is measured of a text, and then left out ----------
@@ -795,9 +898,13 @@ def _origin(url: str) -> str | None:
 
 def _measured(text: str) -> tuple[int, str]:
     """A text's characters and its input key (``input:`` and 12 hex): all that is kept of it."""
-    from poisson_trace.ingest.verdicts import input_case
+    from poisson_trace.ingest.verdicts import INPUT_PREFIX, input_case
 
-    return len(text), input_case(text)
+    if _encodes(text):
+        return len(text), input_case(text)
+    # the same key, 12 hex, over the bytes a lone surrogate would be written as
+    held = hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+    return len(text), INPUT_PREFIX + held[:12]
 
 
 def _parts(value: Any, roles: tuple[str, ...] | None) -> list[str] | None:
@@ -838,8 +945,9 @@ def _indexed(
         if not key.startswith(prefix):
             continue
         number, dot, rest = key[len(prefix) :].partition(".")
-        if dot and rest and number.isdigit():
-            found.setdefault(int(number), {})[rest] = value
+        index = _whole(number) if dot and rest and number.isdigit() else None
+        if index is not None:
+            found.setdefault(index, {})[rest] = value
     if not found:
         return None
     out: list[str] = []
@@ -851,11 +959,12 @@ def _indexed(
         elif content_key == "message.content":
             # OpenInference writes a message of several parts under message.contents.N
             parts = [
-                (int(at), value)
+                (nth, value)
                 for key, value in entry.items()
                 if key.startswith("message.contents.")
                 and key.endswith(".message_content.text")
                 and (at := key[len("message.contents.") : -len(".message_content.text")]).isdigit()
+                and (nth := _whole(at)) is not None
             ]
             out += [str(value) for _, value in sorted(parts) if isinstance(value, str)]
     return out
@@ -912,7 +1021,14 @@ def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     if key not in attrs:
         return None
     decoded = _decoded(attrs[key])
-    return _measured(decoded if isinstance(decoded, str) else json.dumps(decoded))
+    if isinstance(decoded, str):
+        return _measured(decoded)
+    try:
+        return _measured(json.dumps(decoded))
+    except RecursionError:
+        # a value the decoder held and the encoder cannot: measured as the text it was written as
+        _deep_texts.add(id(attrs[key]))
+        return _text_of(attrs[key])
 
 
 _Measure = tuple[int, str] | None
@@ -1123,6 +1239,14 @@ class _Reading:
     scopes: set[str]
     #: the keys some span of the files carries, of those the command line names
     carried: set[str]
+    #: of each conversation id key some span carries: each trace that carries it, with the
+    #: digests of its values there. Compared when the files are read, never written
+    ids: dict[str, dict[str, set[bytes]]]
+    #: the values nested too deeply to read that no held span counts: a resource's, a scope's,
+    #: a log record's, and those of a span that is not held
+    not_read: int = 0
+    #: of each held span with values nested too deeply to read, how many
+    too_deep: dict[tuple[str, str], int] = field(default_factory=dict)
 
 
 def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
@@ -1266,6 +1390,17 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
             found = _words(value)
         elif key == "url.full":
             found = _origin(value) if isinstance(value, str) else None
+        elif key == "http.method" and "http.request.method" not in attrs:
+            # the older name of the method, kept under the name in use now
+            if isinstance(value, str):
+                kept["http.request.method"] = stored_name(value)
+                continue
+        elif key == "http.url" and "url.full" not in attrs:
+            # the older name of the URL, cut to its origin and kept under the name in use now
+            origin = _origin(value) if isinstance(value, str) else None
+            if origin is not None:
+                kept["url.full"] = origin
+                continue
         elif key == "db.system.name":
             if "db.system" not in attrs and isinstance(value, str):
                 kept["db.system"] = stored_name(value)
@@ -1278,7 +1413,17 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
         if found is None:
             left_out.add(key)
         else:
-            kept[key] = found
+            kept[_written(key)] = found
+    entity = attrs.get("traceloop.entity.name")
+    if (
+        isinstance(entity, str)
+        and str(attrs.get("traceloop.span.kind", "")).lower() == "tool"
+        and "gen_ai.tool.name" not in attrs
+        and "tool.name" not in attrs
+    ):
+        # OpenLLMetry's older tool spans name their tool here alone: the stored span carries the
+        # name the row's tool call has
+        kept["tool.name"] = stored_name(entity)
     return kept
 
 
@@ -1313,14 +1458,37 @@ def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str
             continue
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
             kept[ours] = value
+    if own_type is not None and _MLFLOW_OPERATION.get(own_type) == "chat":
+        _mlflow_model_call(kept, attrs)
     return kept, own_type
 
 
-def _events(raw: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+def _mlflow_model_call(kept: dict[str, Any], attrs: Mapping[str, Any]) -> None:
+    """MLflow's own counts and model on a model span, under the keys Prove reads: each count
+    where the span carries it under no spelling the row reads first, so that the stored span and
+    the row agree, and the model where the span names none."""
+    usage = _decoded(attrs.get("mlflow.chat.tokenUsage"))
+    if isinstance(usage, Mapping):
+        for spellings, theirs, ours in (
+            (_INPUT_TOKENS, "input_tokens", "gen_ai.usage.input_tokens"),
+            (_OUTPUT_TOKENS, "output_tokens", "gen_ai.usage.output_tokens"),
+        ):
+            if _count_of(attrs, spellings, [0]) is not None:
+                continue
+            count = _count_of(usage, (theirs,), [0])
+            if count is not None:
+                kept[ours] = count
+    # the model is written as JSON text, with its quote marks
+    model = _decoded(attrs.get("mlflow.llm.model"))
+    if isinstance(model, str) and model and "gen_ai.request.model" not in kept:
+        kept["gen_ai.request.model"] = stored_name(model)
+
+
+def _events(raw: Mapping[str, Any], missed: list[int]) -> list[tuple[str, dict[str, Any]]]:
     out = []
     for event in raw.get("events") or ():
         if isinstance(event, Mapping):
-            out.append((str(event.get("name") or ""), _attributes(event.get("attributes"))))
+            out.append((str(event.get("name") or ""), _attributes(event.get("attributes"), missed)))
     return out
 
 
@@ -1357,8 +1525,9 @@ def _evaluations(
             if key.startswith(("evaluations.", "annotations.", "trace."))
             else None
         )
-        if found is not None:
-            entries.setdefault((found.group(1), int(found.group(2))), {})[found.group(3)] = value
+        index = None if found is None else _whole(found.group(2))
+        if found is not None and index is not None:
+            entries.setdefault((found.group(1), index), {})[found.group(3)] = value
     if entries:
         judged = trace
         kind = attrs.get("openinference.span.kind")
@@ -1380,7 +1549,8 @@ def _evaluations(
         if not isinstance(event, Mapping) or event.get("name") != _EVALUATION:
             continue
         result = _result(
-            _attributes(event.get("attributes")),
+            # the span's events were read, and their values not read counted, with the span
+            _attributes(event.get("attributes"), [0]),
             "gen_ai.evaluation.name",
             "gen_ai.evaluation.score.value",
             "gen_ai.evaluation.score.label",
@@ -1415,22 +1585,36 @@ def _read_span(
         return
     key = (trace, span_id)
     reading.seen.add(key)
-    attrs = _attributes(raw.get("attributes"))
+    # the values nested too deeply to read, counted apart from the counts that are no number
+    deep = [0]
+    attrs = _attributes(raw.get("attributes"), deep)
     for named in how.declared:
         if _lookup(named, attrs, scope, resource) is not None:
             reading.carried.add(named)
     if attrs.get("logfire.span_type") == "pending_span":
         # a placeholder Logfire writes when a span starts: never a span of the run
         reading.pending.add(key)
+        reading.not_read += deep[0]
         return
     start = _nanos(_get(raw, "startTimeUnixNano", "start_time_unix_nano"))
     if start is None:
         reading.no_start.add(key)
+        reading.not_read += deep[0]
         return
+    if how.episode_key is None:
+        for id_key in CONVERSATION_IDS:
+            value = attrs.get(id_key)
+            if value is not None and value != "":
+                # noted as a digest and compared when the files are read; never written
+                said = _spelt(value).encode("utf-8", "surrogatepass")
+                reading.ids.setdefault(id_key, {}).setdefault(trace, set()).add(
+                    hashlib.sha256(said).digest()
+                )
     end = _nanos(_get(raw, "endTimeUnixNano", "end_time_unix_nano"))
     no_end = end is None or end == 0
     backwards = end is not None and end != 0 and end < start
-    events = _events(raw)
+    _deep_texts.clear()
+    events = _events(raw, deep)
     missed = [0]
     kept, own_type = _rewritten(_kept(attrs, how.declared, reading.left_out), attrs)
     named_values = {
@@ -1505,18 +1689,29 @@ def _read_span(
         kind_words=kind_words if len(kind_words) > 1 else (),
         no_end=no_end,
         backwards=backwards,
-        not_read=missed[0],
+        not_read=0,
         limit=_says_the_limit(raw),
     )
+    deep[0] += len(_deep_texts)
+    _deep_texts.clear()
+    span.not_read = missed[0] + deep[0]
     before = reading.spans.get(key)
     if before is None:
         reading.spans[key] = span
+        if deep[0]:
+            reading.too_deep[key] = deep[0]
         return
     # a span read twice is one span: the copy with an end, else the one whose kept form sorts
-    # first, whatever order the files, lines and spans were read in
+    # first, whatever order the files, lines and spans were read in. What was nested too deeply
+    # in the copy let go is counted on its own
     reading.counts["duplicate spans"] += 1
     if _order(span) < _order(before):
         reading.spans[key] = span
+        reading.not_read += reading.too_deep.pop(key, 0)
+        if deep[0]:
+            reading.too_deep[key] = deep[0]
+    else:
+        reading.not_read += deep[0]
 
 
 def _order(span: _Span) -> tuple[bool, str]:
@@ -1543,26 +1738,28 @@ def _read_document(doc: Mapping[str, Any], reading: _Reading) -> int:
         if not isinstance(resource_spans, Mapping):
             continue
         resource = resource_spans.get("resource")
+        deep = [0]
         resource_attrs = (
-            _attributes(resource.get("attributes")) if isinstance(resource, Mapping) else {}
+            _attributes(resource.get("attributes"), deep) if isinstance(resource, Mapping) else {}
         )
         url = _get(resource_spans, "schemaUrl", "schema_url")
         if isinstance(url, str) and url:
-            reading.schema_urls.add(url)
+            reading.schema_urls.add(_written(url))
         for scope_spans in _scope_spans(resource_spans):
             scope = _get(scope_spans, "scope", "instrumentationLibrary")
             scope = scope if isinstance(scope, Mapping) else {}
             url = _get(scope_spans, "schemaUrl", "schema_url")
             if isinstance(url, str) and url:
-                reading.schema_urls.add(url)
+                reading.schema_urls.add(_written(url))
             spans = [raw for raw in scope_spans.get("spans") or () if isinstance(raw, Mapping)]
             reading.scopes.add(
                 _typed(f"{scope.get('name') or ''} {scope.get('version') or ''}".strip())
             )
-            scope_attrs = _attributes(scope.get("attributes"))
+            scope_attrs = _attributes(scope.get("attributes"), deep)
             for raw in spans:
                 held += 1
                 _read_span(raw, resource_attrs, scope_attrs, reading)
+        reading.not_read += deep[0]
     if reading.how.evaluation is not None:
         _read_log_results(doc, reading)
     return held
@@ -1581,14 +1778,17 @@ def _read_log_results(doc: Mapping[str, Any], reading: _Reading) -> None:
                 if not isinstance(record, Mapping):
                     continue
                 name = _get(record, "eventName", "event_name")
+                deep = [0]
                 attrs: dict[str, Any] | None = None
                 if name is None:
-                    attrs = _attributes(record.get("attributes"))
+                    attrs = _attributes(record.get("attributes"), deep)
                     name = attrs.get("event.name")
                 if name != _EVALUATION:
                     continue
                 if attrs is None:
-                    attrs = _attributes(record.get("attributes"))
+                    attrs = _attributes(record.get("attributes"), deep)
+                # an evaluation result is read without a value of it nested too deeply
+                reading.not_read += deep[0]
                 result = _result(
                     attrs,
                     "gen_ai.evaluation.name",
@@ -1623,6 +1823,7 @@ def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[
         schema_urls=set(),
         scopes=set(),
         carried=set(),
+        ids={},
     )
     other = False
     for path in paths:
@@ -1666,6 +1867,8 @@ class _Trace:
 @dataclass
 class _Conversation:
     traces: list[_Trace]
+    #: the spans left out because another span of the conversation holds their id
+    dropped: int = 0
 
     @property
     def first(self) -> _Trace:
@@ -1675,10 +1878,15 @@ class _Conversation:
     def last(self) -> _Trace:
         return self.traces[-1]
 
-    @property
-    def ended(self) -> bool:
-        root = self.last.root
-        return root is not None and root.end is not None
+    def agent_last(self, agent: Iterable[_Span]) -> _Trace:
+        """The agent's last trace: the last that holds one of ``agent``, the conversation's
+        spans that are not a simulated user's. Where every trace is a simulated user's, the
+        last trace."""
+        own = {span.id for span in agent}
+        for trace in reversed(self.traces):
+            if any(span.id in own for span in trace.spans):
+                return trace
+        return self.last
 
     @property
     def spans(self) -> list[_Span]:
@@ -1758,9 +1966,46 @@ def _conversations(traces: Sequence[_Trace], reading: _Reading) -> list[_Convers
             else:
                 by_value.setdefault(values.pop(), []).append(trace)
         found = [
-            _Conversation(sorted(held, key=lambda t: (t.start, t.id))) for held in by_value.values()
+            _one_span_an_id(sorted(held, key=lambda t: (t.start, t.id)))
+            for held in by_value.values()
         ]
     return sorted(found, key=lambda c: (c.first.start, c.first.id))
+
+
+def _one_span_an_id(traces: list[_Trace]) -> _Conversation:
+    """The conversation of ``traces``, given in the order they started, with one span an id,
+    as the store holds a conversation. Of the spans that share an id the one kept is the one
+    Prove would keep of them: the earliest to start, then the one in the earlier trace. Each
+    other is left out here and counted, so that every figure of the row and the stored spans
+    agree. A trace that loses its root has no root, and one that loses every span is no longer
+    a trace of the conversation."""
+    if len(traces) < 2:
+        return _Conversation(traces)
+    holders: dict[str, tuple[int, int]] = {}
+    shared = False
+    for at, trace in enumerate(traces):
+        for span in trace.spans:
+            before = holders.get(span.id)
+            shared = shared or before is not None
+            if before is None or (span.start, at) < before:
+                holders[span.id] = (span.start, at)
+    if not shared:
+        return _Conversation(traces)
+    dropped = 0
+    left: list[_Trace] = []
+    for at, trace in enumerate(traces):
+        spans = [span for span in trace.spans if holders[span.id] == (span.start, at)]
+        if len(spans) == len(trace.spans):
+            left.append(trace)
+            continue
+        dropped += len(trace.spans) - len(spans)
+        if not spans:
+            continue
+        ids = {span.id for span in spans}
+        root = trace.root if trace.root is not None and trace.root.id in ids else None
+        tops = [span for span in spans if span.parent is None or span.parent not in ids]
+        left.append(_Trace(trace.id, spans, root, tops))
+    return _Conversation(sorted(left, key=lambda t: (t.start, t.id)), dropped)
 
 
 def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal:
@@ -2003,18 +2248,22 @@ def _row(
     reading: _Reading,
     counts: Counter[str],
     inputs: dict[str, str],
-) -> tuple[Row, tuple[bool, bool]] | None:
-    """The conversation's row, and what was found beside it for the classifier: whether the
+) -> tuple[Row, tuple[bool, bool], _Span | None] | None:
+    """The conversation's row; what was found beside it for the classifier: whether the
     agent's turn limit was found, and whether the conversation went on past the error its type
-    was read from. None for a conversation that gives no row."""
+    was read from; and the root it ended on, where it ended. None for a conversation that gives
+    no row."""
     how = reading.how
-    ended = conversation.ended
+    read = _read_back(conversation.spans)
+    # the outcome and the ending are the agent's: a simulated user's trace that errored, or
+    # that never ended, says nothing of the conversation
+    closing = conversation.agent_last(read.agent).root
+    ended = closing is not None and closing.end is not None
     if not ended:
         counts["never ended"] += 1
         if how.outcome_from == "verdicts":
             # a verdict on a case cannot speak for a try that never finished
             return None
-    read = _read_back(conversation.spans)
     measured_in = _text(conversation, read, output=False)
     # a conversation that never ended gave no answer to measure: its output is not recorded,
     # which is not an empty answer
@@ -2041,19 +2290,21 @@ def _row(
     lifecycle = False
     if how.evaluation is not None:
         results = _evaluated(conversation, reading)
-        for name, number, label, _, _ in results:
+        for said, number, label, _, _ in results:
+            # compared as it is, written as its digest where it cannot be encoded
+            name = _written(said)
             if number is not None:
                 scores[name] = number
                 feedback.pop(name, None)
             elif label is not None and name not in scores:
-                feedback[name] = label
+                feedback[name] = _written(label)
     if not ended and how.outcome_from != "verdicts":
         if how.never_ended == "failed":
             outcome, lifecycle = MISSED, True
         else:
             reason = NEVER_ENDED
     elif how.outcome_from == "status":
-        outcome = MISSED if last is not None and last.status == 2 else MET
+        outcome = MISSED if closing is not None and closing.status == 2 else MET
     elif how.outcome_from == "verdicts":
         reason = NO_OUTCOME
     elif how.evaluation is not None:
@@ -2138,7 +2389,9 @@ def _row(
         began = min(span.start for span in read.agent)
         if chunk is not None:
             ttft = (model_calls[0].start - began) / 1e9 + chunk
-    counts["spans Prove dropped"] += read.dropped
+    # a span left out for its id is one the store would have dropped, counted here since Prove
+    # was never handed it
+    counts["spans Prove dropped"] += read.dropped + conversation.dropped
     recovered = typed_by is not None and typed_by.id not in ending
     row = Row(
         case,
@@ -2162,7 +2415,7 @@ def _row(
         feedback=feedback,
         **signals,
     )
-    return row, (limit_found, recovered)
+    return row, (limit_found, recovered), closing if ended else None
 
 
 # ---------- the read ----------
@@ -2207,6 +2460,20 @@ def _disagreeing(spans: Iterable[_Span]) -> int:
     return found
 
 
+def _unused_id(reading: _Reading) -> tuple[str, int, int] | None:
+    """Where each trace was read as a conversation and two traces carry the same value of a
+    conversation id: the first such key in the order of ``CONVERSATION_IDS``, the traces that
+    carry it, and the values it has among them."""
+    if reading.how.episode_key is not None:
+        return None
+    for key in CONVERSATION_IDS:
+        traces = reading.ids.get(key, {})
+        carrying = Counter(value for values in traces.values() for value in values)
+        if any(n > 1 for n in carrying.values()):
+            return key, len(traces), len(carrying)
+    return None
+
+
 def read(ns: argparse.Namespace) -> Run:
     said = usage(ns)
     if said is not None:
@@ -2231,7 +2498,7 @@ def read(ns: argparse.Namespace) -> Run:
         1 for s in reading.spans.values() if s.backwards
     )
     counts["attribute keys left out"] = len(reading.left_out)
-    counts["values not read"] = sum(s.not_read for s in reading.spans.values())
+    counts["values not read"] = sum(s.not_read for s in reading.spans.values()) + reading.not_read
     conversations = _conversations(_traces(reading), reading)
     counts["conversations"] = len(conversations)
     outcome_key = how.outcome_key
@@ -2272,11 +2539,14 @@ def read(ns: argparse.Namespace) -> Run:
     inputs: dict[str, str] = {}
     made: list[tuple[_Conversation, Row]] = []
     found: list[tuple[bool, bool]] = []
+    ended_roots: list[_Span] = []
     for conversation in kept:
         got = _row(conversation, reading, counts, inputs)
         if got is not None:
             made.append((conversation, got[0]))
             found.append(got[1])
+            if got[2] is not None:
+                ended_roots.append(got[2])
     if how.case_from == "input" and not made and counts["no case"]:
         raise Refusal(
             "--case-from input needs each conversation's input, and none holds one "
@@ -2291,19 +2561,20 @@ def read(ns: argparse.Namespace) -> Run:
         started, started_from = _instant(min(span.start for span in written)), "earliest span"
     else:
         started, started_from = _file_time(paths[0]), "file time"
+    # what the command line said, with a text that cannot be encoded as its digest
     declared: dict[str, Any] = {
-        "episode_from": how.episode_from,
-        "case_from": how.case_from,
-        "outcome_from": how.outcome_from,
+        "episode_from": _said(how.episode_from),
+        "case_from": _said(how.case_from),
+        "outcome_from": _said(how.outcome_from),
     }
     if how.cut is not None:
         declared["cut"] = how.cut.cut
         declared["side"] = how.cut.side
     if how.failed:
-        declared["failed"] = list(how.failed)
+        declared["failed"] = [_written(value) for value in how.failed]
     declared["never_ended"] = how.never_ended
     if ns.select:
-        declared["select"] = [str(chosen) for chosen in ns.select]
+        declared["select"] = [_said(str(chosen)) for chosen in ns.select]
     carried = 0
     for span in written:
         carried |= span.conventions
@@ -2318,12 +2589,14 @@ def read(ns: argparse.Namespace) -> Run:
     shown = {label: counts[label] for label in COUNTS}
     if how.case_from == "none":
         shown[_ONE_INPUT] = len(rows)
-    ended_roots = [c.last.root for c, _ in made if c.ended and c.last.root is not None]
-    noted = {
+    noted: dict[str, Any] = {
         "no root status": bool(ended_roots) and all(root.status == 0 for root in ended_roots),
         "no text": bool(rows)
         and all(row.input_chars is None and row.output_chars is None for row in rows),
     }
+    unused = _unused_id(reading)
+    if unused is not None:
+        noted["conversation id"] = unused
     return Run(
         name=ns.run,
         tool=TOOL,
