@@ -364,7 +364,8 @@ def kind_word(span: Flat) -> str:
         return TRACELOOP_KINDS.get(tl.lower(), "other")
     if "db.system" in a or "db.system.name" in a:
         return "db"
-    if "http.request.method" in a or "url.full" in a:
+    # the older HTTP names count as the newer ones, as the reader reads them
+    if any(key in a for key in ("http.request.method", "url.full", "http.method", "http.url")):
         return "http"
     return "other"
 
