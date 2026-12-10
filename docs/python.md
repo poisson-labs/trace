@@ -108,7 +108,7 @@ api.where(store, run, *, event=None, config=None, by='kind', at=(), timings=Fals
 
 `poisson-trace where`: where in the workflow the episodes of one stored run died. `WhereResult` holds the JSON's keys (`run`, `curve`, `median_step`, `at`, `causes`, `bootstrap`, `steps`, `timings`, `note`, `next`) and the report's `summary` and `before_you_act`; `to_svg()` is the curve as SVG text and `write_svg(path, force=False)` writes it, as `--svg` does. `steps` is always there. `timings` is `None` unless the call asks for it: `timings=True` for every try of the run, as `--timings` does, or `timings_of=[(config_hash, replicate_index), ...]` for the tries named, as `--timings-of` does ([the handover page](handover.md#steps-and-timings)). `scenario="NAME"` reads only the conversations of that scenario, as `--scenario` does, and `WhereResult.scenario` is then the `scenario` key of the JSON, its `name`, `rows` and `run_rows`; it is `None` without it, and `scenario=None` is the call without it.
 
-**Refusals.** `api.Refusal` for an unknown run, an unknown event, a store that is not there, a names file that is not one, a bootstrap of none, a negative seed, a `timings_of` pair that is no try of the run (or of the scenario read); with exit code 1 for a `scenario` the run does not hold, a run with no scenarios and an imported run, with the command's sentence and next command; with exit code 2 when neither the call nor the config gives a store or the failures. `ValueError` for a value the flag would refuse: a `by` that is neither `kind` nor `step`, a `boot` or an `at` step that is not a whole number, an `event` that is not a list, a `timings_of` item that is not a `(config_hash, replicate_index)` pair, a `scenario` that is not one name (a number, a list), is empty, holds a line break or a control character other than the tab, or is over 80 characters, a reader's flag for runs read from a store.
+**Refusals.** `api.Refusal` for an unknown run, an event no run named carries or declares, a store that is not there, a names file that is not one, a bootstrap of none, a negative seed, a `timings_of` pair that is no try of the run (or of the scenario read); with exit code 1 for a `scenario` the run does not hold, a run with no scenarios and an imported run, with the command's sentence and next command; with exit code 2 when neither the call nor the config gives a store or the failures. `ValueError` for a value the flag would refuse: a `by` that is neither `kind` nor `step`, a `boot` or an `at` step that is not a whole number, an `event` that is not a list, a `timings_of` item that is not a `(config_hash, replicate_index)` pair, a `scenario` that is not one name (a number, a list), is empty, holds a line break or a control character other than the tab, or is over 80 characters, a reader's flag for runs read from a store.
 
 ```python
 from poisson_trace import api
@@ -179,7 +179,7 @@ api.changes(store, a, b, *, event=None, config=None, alpha=0.05, top=10, verdict
 
 `poisson-trace changes`: the inputs whose failure share moved between two runs, each with Fisher's exact test and a Benjamini-Hochberg correction. `ChangesResult` holds `rows`, `tested`, `flagged` and the rest of the JSON.
 
-**Refusals.** `api.Refusal` for A and B that are one run, no input with an outcome in both runs, an unknown event; with exit code 2 when nothing gives a store or the failures. `ValueError` for a value the flag would refuse (a `top` that is not a whole number).
+**Refusals.** `api.Refusal` for A and B that are one run, no input with an outcome in both runs, an event no run named carries or declares; with exit code 2 when nothing gives a store or the failures. `ValueError` for a value the flag would refuse (a `top` that is not a whole number).
 
 ```python
 from poisson_trace import api
@@ -202,7 +202,7 @@ api.runs(store, *, event=None, config=None, all=False)
 
 `poisson-trace runs`: the runs of a store, newest first, with their names and numbers. `RunsResult.runs` is the listing's rows; `notes` holds what the command prints as `note:` lines (no failures given, a run Prove could not read).
 
-**Refusals.** `api.Refusal` for a store that is not there, an unknown event; with exit code 2 when nothing gives a store. `ValueError` when `all` is not True or False.
+**Refusals.** `api.Refusal` for a store that is not there, an event no run named carries or declares; with exit code 2 when nothing gives a store. `ValueError` when `all` is not True or False.
 
 ```python
 from poisson_trace import api
