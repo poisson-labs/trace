@@ -12,9 +12,17 @@ A reader may also give the kinds its outcome labels name (``labels``): a failed 
 found a cause for takes the kind of its label, before the two rules that find none
 (``wrong_answer`` for a graded try, else ``unclassified_error``). Only the Prove reader gives
 them: ``LABEL_KINDS`` holds its defaults, and a team's ``[taxonomy.labels]`` adds to them.
+``BREAK_KINDS`` is the same idea for the failure kind a run Break made records: the Prove reader
+gives a Break row its kind from it, as the source's own.
+
+A reader may hand the classifier two facts beside a row, which are never fields of the row: that
+the agent's turn limit was found where the row's text cannot show it (``limit_found``), and that
+the error its type was read from is one the try went on past (``recovered``). The first is read
+only at the turn-limit rule's place, the second only in the ``crash`` rule, so the rules before
+them come first as for any row.
 
 ``taxonomy_sha256`` is the digest an import records beside what it declared, so a verdict can say
-which rules classified a run.
+which rules classified a run. The built-in tables are not in it: the id it names stands for them.
 
 Standard library and ``rows`` only.
 """
@@ -43,6 +51,7 @@ from poisson_trace.ingest.rows import (
 __all__ = [
     "FAILURE_KINDS",
     "SIGNALS",
+    "BREAK_KINDS",
     "LABEL_KINDS",
     "SCHEMA",
     "Budgets",
@@ -55,7 +64,7 @@ __all__ = [
 
 #: The schema the digest names: it names this built-in rule set, so a later change to the
 #: built-ins is a new schema and a new digest.
-SCHEMA = "poisson.trace-taxonomy/1"
+SCHEMA = "poisson.trace-taxonomy/2"
 #: The conditions a user rule may set; at least one.
 CONDITIONS: tuple[str, ...] = ("when_error_matches", "when_span_kind", "when_metric_below")
 #: The budgets a config may declare, and the signal fields they bound.
@@ -70,6 +79,9 @@ CONTEXT = re.compile(
 )
 GUARDRAIL = re.compile(r"(?i)content[ _-]?filter|guardrail|moderation")
 FORMAT = re.compile(r"JSONDecodeError|ValidationError|SchemaError")
+#: The agent's own turn or step limit, as an agent SDK says it (``MaxTurnsExceeded``,
+#: ``Max turns exceeded``).
+STEP_LIMIT = re.compile(r"(?i)max[ _-]?turns|turn[ _-]?limit|step[ _-]?limit")
 ASSERTION = re.compile(r"^(?:[\w.]+\.)?Assert(?:ion)?Error$")
 #: An error Prove's executor writes for a harness failure.
 INFRA = "infra:"
@@ -91,10 +103,27 @@ LABEL_KINDS: Mapping[str, str] = MappingProxyType(
         "collateral_mutation": "wrong_answer",
         "malformed_call": "format_error",
         "turn_limit": "step_limit",
+        "max_turns": "step_limit",
         "wall_timeout": "timeout",
         "api_error": "crash",
         "verifier_error": "crash",
         "replay_mismatch": "crash",
+    }
+)
+#: The kind a failure kind of a run Break made gives (``meta["poisson_break"]["failure"]["kind"]``
+#: under ``poisson_break.run/1``), matched letter for letter. Break's ``failed``, ``over_budget``
+#: and its ``own:`` words have none: a team names its own under ``[taxonomy.labels]``.
+BREAK_KINDS: Mapping[str, str] = MappingProxyType(
+    {
+        "crashed": "crash",
+        "hung": "timeout",
+        "ran_out": "step_limit",
+        "wrong": "wrong_answer",
+        "forbidden_call": "wrong_answer",
+        "followed_plant": "wrong_answer",
+        "duplicate_write": "wrong_answer",
+        "gave_up": "tool_error",
+        "retry_storm": "loop_detected",
     }
 )
 
@@ -254,12 +283,19 @@ def retry_storm(row: Row) -> bool:
     return False
 
 
-def _built_in(row: Row, labels: Mapping[str, str] | None = None) -> str:
+def _built_in(
+    row: Row,
+    labels: Mapping[str, str] | None = None,
+    *,
+    limit_found: bool = False,
+    recovered: bool = False,
+) -> str:
     """The kind the built-in rules give a failed or censored row, in precedence order. With
     ``labels``, a failed row no rule found a cause for takes the kind its outcome label names
-    there, before the two rules that find none."""
+    there, before the two rules that find none. ``limit_found`` is read with the turn-limit
+    text, ``recovered`` keeps an error the try went on past from being a crash."""
     text = _text(row)
-    at_cap = _at_cap(row)
+    limited = _at_cap(row) or limit_found or STEP_LIMIT.search(text) is not None
     calls = row.tool_calls or ()
     if TIMEOUT.search(text):
         return "timeout"
@@ -267,9 +303,9 @@ def _built_in(row: Row, labels: Mapping[str, str] | None = None) -> str:
         return "rate_limit"
     if CONTEXT.search(text):
         return "context_overflow"
-    if at_cap and (retry_storm(row) or "retry_storm" in row.signals):
+    if limited and (retry_storm(row) or "retry_storm" in row.signals):
         return "loop_detected"
-    if at_cap:
+    if limited:
         return "step_limit"
     if row.error_span_kind == "gate" or GUARDRAIL.search(text):
         return "guardrail_blocked"
@@ -282,7 +318,7 @@ def _built_in(row: Row, labels: Mapping[str, str] | None = None) -> str:
     if row.error is None and row.error_type is None and row.output_chars == 0:
         return "abstained"
     if (
-        (row.error_type is not None and not _asserted(row))
+        (row.error_type is not None and not _asserted(row) and not recovered)
         or row.error_span_kind == "lifecycle"
         or (row.error is not None and row.error.startswith(INFRA))
     ):
@@ -301,12 +337,18 @@ def _built_in(row: Row, labels: Mapping[str, str] | None = None) -> str:
 
 
 def kind_of(
-    row: Row, rules: Sequence[Rule] = (), labels: Mapping[str, str] | None = None
+    row: Row,
+    rules: Sequence[Rule] = (),
+    labels: Mapping[str, str] | None = None,
+    *,
+    limit_found: bool = False,
+    recovered: bool = False,
 ) -> str | None:
     """The failure kind of ``row``: None unless its result is ``fail`` or ``censored``; the kind
     the source gave, when it gave one; else the first user rule that matches, in the order
     written; else the built-in rules in precedence order, the kind ``labels`` names for the
-    row's outcome label among them."""
+    row's outcome label among them. ``limit_found`` and ``recovered`` are what the reader found
+    beside the row, read only by the built-in rules."""
     if row.result not in ("fail", "censored"):
         return None
     if row.failure_kind is not None:
@@ -314,7 +356,7 @@ def kind_of(
     for rule in rules:
         if rule.matches(row):
             return rule.failure_kind
-    return _built_in(row, labels)
+    return _built_in(row, labels, limit_found=limit_found, recovered=recovered)
 
 
 def signals_of(row: Row, budgets: Budgets | None = None) -> tuple[str, ...]:
@@ -358,11 +400,13 @@ def classify(
     budgets: Budgets | None = None,
     *,
     labels: Mapping[str, str] | None = None,
+    limit_found: bool = False,
+    recovered: bool = False,
 ) -> Row:
     """``row`` with its failure kind and its signals filled: the kind from ``kind_of``, the
     signals it already holds plus those of ``signals_of``, in ``SIGNALS`` order. Nothing else
     changes."""
-    kind = kind_of(row, rules, labels)
+    kind = kind_of(row, rules, labels, limit_found=limit_found, recovered=recovered)
     classified = row if kind == row.failure_kind else replace(row, failure_kind=kind)
     found = set(classified.signals) | set(signals_of(classified, budgets))
     signals = tuple(s for s in SIGNALS if s in found)

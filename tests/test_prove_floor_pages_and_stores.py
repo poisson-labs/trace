@@ -229,6 +229,9 @@ MADE_WITH_PROVE = {
     "steps-timings/store": "hand-built traces written through Prove's own store by poisson-prove at the floor, three of run D's rows edited after",
     "scenario-filter/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
     "lab-conversations/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
+    "reader-follow-up/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
+    "reader-follow-up/break-store": "hand-built rows with Break's record written through Prove's own store by poisson-prove at the floor",
+    "reader-follow-up/old-import": "hand-built OTLP spans imported by poisson-trace 0.4.0 through Prove's own store at the floor",
 }
 
 

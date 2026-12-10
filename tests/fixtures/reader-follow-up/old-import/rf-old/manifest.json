@@ -1,0 +1,75 @@
+{
+  "axis_types": {
+    "case": "categorical"
+  },
+  "backend": "import:otel",
+  "created_at": "2026-12-10T10:00:00.000000Z",
+  "declared": null,
+  "environment": {
+    "import": {
+      "declared": {
+        "case_from": "attr:case.id",
+        "conventions": [
+          "openinference"
+        ],
+        "episode_from": "attr:poisson_prove.episode",
+        "failed": [
+          "app_error",
+          "unresolved"
+        ],
+        "never_ended": "no-outcome",
+        "outcome_from": "attr:eval.outcome",
+        "schema_urls": [],
+        "scopes": [
+          "openinference.instrumentation.openai_agents"
+        ]
+      },
+      "files": [
+        {
+          "name": "old.jsonl",
+          "sha256": "2460853284f34280ef36fd13dfa18aa59775b48b88df3fc1498ef466e2bf16a1"
+        }
+      ],
+      "poisson_trace": "0.4.0",
+      "started_from": "earliest span",
+      "taxonomy_sha256": "0c4fdf47aa7f7f88f5f1c3712bd2f662d8aafac08e6dfa50a84107c2c75706ba",
+      "tool": "otel"
+    }
+  },
+  "poisson_prove_version": "0.4.0",
+  "produced_by": {
+    "from": [
+      {
+        "name": "old.jsonl",
+        "sha256": "2460853284f34280ef36fd13dfa18aa59775b48b88df3fc1498ef466e2bf16a1"
+      }
+    ],
+    "options": {
+      "case_from": "attr:case.id",
+      "conventions": [
+        "openinference"
+      ],
+      "episode_from": "attr:poisson_prove.episode",
+      "failed": [
+        "app_error",
+        "unresolved"
+      ],
+      "never_ended": "no-outcome",
+      "outcome_from": "attr:eval.outcome",
+      "schema_urls": [],
+      "scopes": [
+        "openinference.instrumentation.openai_agents"
+      ]
+    },
+    "reader": "otel",
+    "tool": "poisson-trace",
+    "version": "0.4.0"
+  },
+  "retain_traces_for": null,
+  "run_id": "rf-old",
+  "run_salt": "import",
+  "schema_version": 1,
+  "status": "complete",
+  "t_unit": "steps",
+  "target_id": "import/otel"
+}

@@ -103,9 +103,9 @@ TASKS_LABELS: dict[str, str] = {
     "verifier_error": "crash",
     "replay_mismatch": "crash",
 }
-#: Every default: each kind's own name gives that kind, and Tasks' labels as above. Nothing
-#: else has a default.
-DEFAULTS: dict[str, str] = {**{k: k for k in KINDS}, **TASKS_LABELS}
+#: Every default: each kind's own name gives that kind, Tasks' labels as above, and ``max_turns``,
+#: the agent's own turn limit, gives ``step_limit``. Nothing else has a default.
+DEFAULTS: dict[str, str] = {**{k: k for k in KINDS}, **TASKS_LABELS, "max_turns": "step_limit"}
 
 #: The kinds a team may name, as the note lists them.
 KIND_LIST = "timeout, rate_limit, context_overflow, loop_detected, step_limit, guardrail_blocked, tool_error, " \

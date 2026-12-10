@@ -179,8 +179,8 @@
   ],
   "failure_taxonomy_diff": {
     "taxonomy_sha256": {
-      "old": "0c4fdf47aa7f7f88f5f1c3712bd2f662d8aafac08e6dfa50a84107c2c75706ba",
-      "new": "0c4fdf47aa7f7f88f5f1c3712bd2f662d8aafac08e6dfa50a84107c2c75706ba"
+      "old": "c1f646ea96e6bd445445dcd04af5b69e0c6dbebd8845e69fd6325f910f70491d",
+      "new": "c1f646ea96e6bd445445dcd04af5b69e0c6dbebd8845e69fd6325f910f70491d"
     },
     "same_rules": true,
     "tries": {

@@ -33,10 +33,18 @@ names no tool and is named ``handoff`` or ``handoff to ...``) is stored under th
 of that step is ``agent``. An error's type and the kind of the step that failed are set only on
 a failed conversation, from the spans that are not a simulated user's.
 
+A conversation's ending is its last leaf span that is not a simulated user's, in start order
+then span id, and that span's ancestors. Of the spans that ended in error, the last on the
+ending is the one read for the agent's turn limit, else the first: its status message is
+matched against the turn-limit text alone, and only whether it matched is held, beside the row,
+for the classifier. A conversation whose error type was read from a span off the ending went on
+past that error, and the error does not make it a crash.
+
 What is kept of a span is a fixed list: what it is, its model, tool and agent names, its
 numbers, its finish reason, its error's type, what it talked to (a URL cut to scheme, host and
 port) and the keys the command line names. Every other attribute, every event, link and status
-message, and every resource and scope attribute is dropped as the span is read. Input and
+message, and every resource and scope attribute is dropped as the span is read: a status
+message is read only for whether it says the turn limit, and never kept. Input and
 output text is measured, keyed and dropped in the function that reads the span. A name of more
 than two words or 80 characters is stored as a digest. No prompt, message, tool argument, tool
 result, document or error text is kept.
@@ -70,6 +78,7 @@ from poisson_trace.ingest.rows import (
     digest_id,
     is_handoff,
 )
+from poisson_trace.ingest.taxonomy import STEP_LIMIT
 from poisson_trace.look import option, why, word
 
 DESCRIPTION = """\
@@ -707,6 +716,16 @@ def _status(raw: Mapping[str, Any]) -> int:
     return code if code in (1, 2) else 0
 
 
+def _says_the_limit(raw: Mapping[str, Any]) -> bool:
+    """Whether a span that ended in error says, in its status message, that the agent reached
+    its turn limit. The message goes no further than this function."""
+    if _status(raw) != 2:
+        return False
+    held = raw.get("status")
+    message = held.get("message") if isinstance(held, Mapping) else None
+    return isinstance(message, str) and STEP_LIMIT.search(message) is not None
+
+
 def _spelt(value: Any) -> str:
     """A value as ``--select``, ``--failed`` and a case write it."""
     return value if isinstance(value, str) else json.dumps(value)
@@ -1005,6 +1024,8 @@ class _Span:
     no_end: bool
     backwards: bool
     not_read: int
+    #: whether the span ended in error with a status message that says the turn limit
+    limit: bool = False
 
     @property
     def key(self) -> tuple[str, str]:
@@ -1485,6 +1506,7 @@ def _read_span(
         no_end=no_end,
         backwards=backwards,
         not_read=missed[0],
+        limit=_says_the_limit(raw),
     )
     before = reading.spans.get(key)
     if before is None:
@@ -1981,7 +2003,10 @@ def _row(
     reading: _Reading,
     counts: Counter[str],
     inputs: dict[str, str],
-) -> Row | None:
+) -> tuple[Row, tuple[bool, bool]] | None:
+    """The conversation's row, and what was found beside it for the classifier: whether the
+    agent's turn limit was found, and whether the conversation went on past the error its type
+    was read from. None for a conversation that gives no row."""
     how = reading.how
     ended = conversation.ended
     if not ended:
@@ -2075,12 +2100,25 @@ def _row(
     model_calls = read.calls()
     # the error's type and the kind of the step that failed: set on a failed conversation only
     error_type = span_kind = None
+    # the ending, and the span that ended in error read for the turn limit: the last on the
+    # ending, else the first
+    ending: set[str] = set()
+    if read.leaves:
+        ending = {read.leaves[-1].id, *(a.id for a in read.ancestors(read.leaves[-1]))}
+    errored = [span for span in read.agent if span.status == 2]
+    on_ending = [span for span in errored if span.id in ending]
+    chosen = on_ending[-1] if on_ending else errored[0] if errored else None
+    limit_found = chosen is not None and chosen.limit
+    typed_by: _Span | None = None
     if result == "fail":
         failed_leaves = [leaf for leaf in read.leaves if leaf.status == 2]
         leaf = failed_leaves[-1] if failed_leaves else None
         error_type = roots[-1].error_type if roots else None
+        if error_type is not None:
+            typed_by = roots[-1]
         if error_type is None and leaf is not None:
             error_type = leaf.error_type
+            typed_by = None if error_type is None else leaf
         if error_type is None and model_calls:
             error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
         if lifecycle:
@@ -2101,7 +2139,8 @@ def _row(
         if chunk is not None:
             ttft = (model_calls[0].start - began) / 1e9 + chunk
     counts["spans Prove dropped"] += read.dropped
-    return Row(
+    recovered = typed_by is not None and typed_by.id not in ending
+    row = Row(
         case,
         outcome,
         reason,
@@ -2123,6 +2162,7 @@ def _row(
         feedback=feedback,
         **signals,
     )
+    return row, (limit_found, recovered)
 
 
 # ---------- the read ----------
@@ -2231,10 +2271,12 @@ def read(ns: argparse.Namespace) -> Run:
         raise _version_refusal(ns, versions)
     inputs: dict[str, str] = {}
     made: list[tuple[_Conversation, Row]] = []
+    found: list[tuple[bool, bool]] = []
     for conversation in kept:
-        row = _row(conversation, reading, counts, inputs)
-        if row is not None:
-            made.append((conversation, row))
+        got = _row(conversation, reading, counts, inputs)
+        if got is not None:
+            made.append((conversation, got[0]))
+            found.append(got[1])
     if how.case_from == "input" and not made and counts["no case"]:
         raise Refusal(
             "--case-from input needs each conversation's input, and none holds one "
@@ -2293,6 +2335,7 @@ def read(ns: argparse.Namespace) -> Run:
         counts=shown,
         inputs=inputs,
         noted=noted,
+        found=tuple(found),
     )
 
 

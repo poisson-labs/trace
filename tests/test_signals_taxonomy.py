@@ -341,7 +341,7 @@ def test_tf21_19_a_rule_that_cannot_be_is_refused(kw: dict[str, Any]) -> None:
 
 
 def _expected_sha(rules: list[dict[str, Any]], budgets: dict[str, Any]) -> str:
-    doc = {"schema": "poisson.trace-taxonomy/1", "rules": rules, "budgets": budgets}
+    doc = {"schema": "poisson.trace-taxonomy/2", "rules": rules, "budgets": budgets}
     text = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
