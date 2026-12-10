@@ -703,6 +703,21 @@ def _outcomes(frame: Any) -> set[str]:
     return {o for o in frame["outcome"] if o is not None}
 
 
+def _declared(manifest: Any) -> frozenset[str]:
+    """The outcome words a run declares: its declaration's outcomes, failures and successes.
+    A run with no declaration (an imported run) declares none. An event name a run declares
+    is known to it though no try carries it."""
+    declared = getattr(manifest, "declared", None)
+    if declared is None:
+        return frozenset()
+    return frozenset(
+        w
+        for field in ("outcomes", "failures", "successes")
+        for w in getattr(declared, field, None) or ()
+        if isinstance(w, str)
+    )
+
+
 def _traced(frame: Any) -> bool:
     """Whether any row of the run carries a trace."""
     return bool(frame["trace"].notna().any()) if len(frame) else False
@@ -2062,6 +2077,7 @@ def runs(ns: argparse.Namespace) -> Listed:
         )
     rows = []
     carried: set[str] = set()
+    declared: set[str] = set()
     read: list[Any] = []
     for run in listed:
         try:
@@ -2076,6 +2092,13 @@ def runs(ns: argparse.Namespace) -> Listed:
         read.append(run)
         outcomes = [o for o in frame["outcome"] if not _no_value(o)]
         carried.update(outcomes)
+        if events:
+            try:
+                manifest = store.manifest(run.run_id)
+            except Exception:
+                # a manifest that cannot be read declares nothing; the run still lists
+                manifest = None
+            declared.update(_declared(manifest))
         rows.append(
             {
                 "number": run.number,
@@ -2091,7 +2114,7 @@ def runs(ns: argparse.Namespace) -> Listed:
                 "backend": run.backend,
             }
         )
-    missing = [e for e in events if e not in carried]
+    missing = [e for e in events if e not in carried and e not in declared]
     if listed and len(missing) == len(events) and events:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the runs listed carry the outcomes: "
@@ -2311,15 +2334,16 @@ def where(ns: argparse.Namespace) -> Counted:
             f"reads the scenario {said} only: {count(tally.rows)} of the run's "
             f"{count(run_rows)} rows"
         )
-    missing = sorted(events - present)
+    missing = sorted(events - present - _declared(manifest))
     if missing:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the run carries the outcomes: "
             f"{', '.join(sorted(present)) or 'none'}"
         )
     if chosen is not None:
-        # an event the run carries and the scenario does not is a fact about the scenario
-        lacking = sorted(events - _outcomes(frame))
+        # an event the run carries and the scenario does not is a fact about the scenario; an
+        # event the run declares and no conversation carries is not named here
+        lacking = sorted((events & present) - _outcomes(frame))
         if lacking:
             event_line = (
                 f"the scenario {said} carries no {_outcome_words(lacking)}; the run's other "
@@ -2614,7 +2638,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         )
     events = frozenset(ns.event)
     present = out_a | out_b
-    missing = sorted(events - present)
+    missing = sorted(events - present - _declared(manifest_a) - _declared(manifest_b))
     if missing:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the runs carry the outcomes: "
@@ -2990,13 +3014,19 @@ def _started(run: Any, manifest: Any) -> datetime:
 
 
 def _check_events(
-    events: frozenset[str], frame_a: Any, frame_b: Any, first: str, second: str
+    events: frozenset[str],
+    frame_a: Any,
+    frame_b: Any,
+    first: str,
+    second: str,
+    declared: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """The rule for event names: a name neither run carries is refused; a name one run carries
-    is allowed, and noted."""
+    """The rule for event names: a name neither run carries nor declares is refused; a name one
+    run carries is allowed, and noted; a name a run declares and neither carries is allowed,
+    and noted."""
     out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
     present = {o for o in out_a | out_b if not _no_value(o)}
-    missing = sorted(events - present)
+    missing = sorted(events - present - declared)
     if missing:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the runs carry the outcomes: "
@@ -3004,25 +3034,32 @@ def _check_events(
         )
     return [
         f"event {e}: carried by the {first if e in out_a else second} run only"
+        if e in present
+        else f"event {e}: carried by neither run"
         for e in sorted(events)
-        if (e in out_a) != (e in out_b)
+        if (e in out_a) != (e in out_b) or e not in present
     ]
 
 
-def _check_fix_events(events: frozenset[str], frame_old: Any, frame_new: Any) -> list[str]:
+def _check_fix_events(
+    events: frozenset[str],
+    frame_old: Any,
+    frame_new: Any,
+    declared: frozenset[str] = frozenset(),
+) -> list[str]:
     """The fix check's rule for a name neither run carries. Where every outcome
     the two runs carry is a word for success, no run failed under any name, and the fix check
     answers that: the name counts no failure and is noted. Where a run carries an outcome that
     is no word for success, a name neither carries may be that outcome misspelt, and it is
-    refused as every verb refuses it."""
+    refused as every verb refuses it. A name either run declares is known, carried or not."""
     from poisson_trace.setup import SUCCESS_WORDS
 
     out_old, out_new = _outcomes(frame_old), _outcomes(frame_new)
     present = {o for o in out_old | out_new if not _no_value(o)}
-    missing = sorted(events - present)
+    missing = sorted(events - present - declared)
     if not missing or not all(o in SUCCESS_WORDS for o in present):
-        return _check_events(events, frame_old, frame_new, "old", "new")
-    carried = _check_events(events - set(missing), frame_old, frame_new, "old", "new")
+        return _check_events(events, frame_old, frame_new, "old", "new", declared)
+    carried = _check_events(events - set(missing), frame_old, frame_new, "old", "new", declared)
     return sorted([*carried, *(f"event {e}: carried by neither run" for e in missing)])
 
 
@@ -3117,7 +3154,9 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("old", run_old), ("new", run_new)], events)
         frame_old = _filled(frame_old, signals[0]["old"], signals[1]["old"], events)
         frame_new = _filled(frame_new, signals[0]["new"], signals[1]["new"], events)
-    notes = _check_fix_events(events, frame_old, frame_new)
+    notes = _check_fix_events(
+        events, frame_old, frame_new, _declared(manifest_old) | _declared(manifest_new)
+    )
     arm_old, arm_new = _by_input(frame_old, events), _by_input(frame_new, events)
     if selecting is not None:
         min_failures = 1 if ns.min_failures is None else ns.min_failures
@@ -3515,7 +3554,9 @@ def changes(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], events)
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], events)
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], events)
-    notes = _check_events(events, frame_a, frame_b, "A", "B")
+    notes = _check_events(
+        events, frame_a, frame_b, "A", "B", _declared(manifest_a) | _declared(manifest_b)
+    )
     arm_a, arm_b = _by_input(frame_a, events), _by_input(frame_b, events)
     compared = sorted(h for h in set(arm_a) & set(arm_b) if arm_a[h].runs and arm_b[h].runs)
     if not compared:
