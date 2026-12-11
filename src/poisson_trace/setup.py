@@ -42,6 +42,9 @@ from poisson_trace.imports import IMPORTED_STORE
 from poisson_trace.look import count
 from poisson_trace.stats import portable
 
+#: The schema id of the document ``init --json`` prints, at its current number.
+INIT_SCHEMA = "poisson-trace.init/1"
+
 # the outcomes whose names mean success, which the failure question's default leaves out
 SUCCESS_WORDS: tuple[str, ...] = (
     "solved",
@@ -1701,7 +1704,7 @@ def _hand_over_summary(
     lines += ["  the same setup, without questions:", "    " + shell_line(command)]
     lines.append(f"next: {following}")
     data = {
-        "schema": "poisson-trace.init/1",
+        "schema": INIT_SCHEMA,
         "verdict": "ok",
         "sentence": sentence,
         "config_path": held.shown,
@@ -2017,7 +2020,7 @@ def _summary(
     lines += ["  the same setup, without questions:", "    " + shell_line(command)]
     lines.append(f"next: {following}")
     data = {
-        "schema": "poisson-trace.init/1",
+        "schema": INIT_SCHEMA,
         "verdict": "ok",
         "sentence": sentence,
         "config_path": shown,
@@ -2164,7 +2167,7 @@ def add_store(
     if ns.config is not None:
         command += _pair("--config", ns.config)
     data = {
-        "schema": "poisson-trace.init/1",
+        "schema": INIT_SCHEMA,
         "verdict": "ok",
         "sentence": sentence,
         "config_path": held.shown,

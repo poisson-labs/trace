@@ -2,6 +2,11 @@
 as main 5445a34 wrote them for each of that module's cases, by its own ``public_keys``. A
 removed or renamed key is one the module finds missing here; an added key is not pinned and
 passes. These change only with the schema number they are listed under.
+
+The cases of ``import table``, ``import junit`` and ``ui`` were taken as main a076c56 wrote them.
+``/trace`` and ``/trace/version`` in ``where/1`` and ``compare/1`` are the member those two
+documents gained, which names the Trace that answered; an added key, pinned from when it was
+added.
 """
 
 from __future__ import annotations
@@ -47,6 +52,9 @@ SCHEMA: dict[str, str] = {
     'init --agent': 'poisson-trace.init/1',
     'doctor': 'poisson-trace.doctor/1',
     'doctor --setup': 'poisson-trace.doctor/1',
+    'import table --json': 'poisson-trace.import/1',
+    'import junit --json': 'poisson-trace.import/1',
+    'ui --json': 'poisson-trace.ui/1',
 }
 
 #: The public keys every case of a document holds, by the document: its schema id, and
@@ -357,6 +365,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/runs/b/target_id',
         '/schema',
         '/sentence',
+        '/trace',
+        '/trace/version',
         '/verdict',
     ),
     'poisson-trace.compare/1 result.json': (
@@ -519,6 +529,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/schema',
         '/sentence',
         '/summary',
+        '/trace',
+        '/trace/version',
         '/verdict',
         '/versions',
         '/versions/prove',
@@ -864,6 +876,32 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/versions/prove',
         '/versions/trace',
     ),
+    'poisson-trace.import/1': (
+        '/cases',
+        '/counts',
+        '/declared',
+        '/files',
+        '/files/*/name',
+        '/files/*/sha256',
+        '/next',
+        '/no_outcome',
+        '/outcomes',
+        '/outcomes/met',
+        '/outcomes/missed',
+        '/repeats',
+        '/repeats/max',
+        '/repeats/min',
+        '/rows',
+        '/run',
+        '/schema',
+        '/sentence',
+        '/started',
+        '/started/at',
+        '/started/from',
+        '/store',
+        '/tool',
+        '/verdict',
+    ),
     'poisson-trace.init/1': (
         '/next',
         '/schema',
@@ -887,6 +925,13 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/schema',
         '/sentence',
         '/store',
+        '/verdict',
+    ),
+    'poisson-trace.ui/1': (
+        '/location',
+        '/next',
+        '/schema',
+        '/sentence',
         '/verdict',
     ),
     'poisson-trace.where/1': (
@@ -933,6 +978,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/run/target_id',
         '/schema',
         '/sentence',
+        '/trace',
+        '/trace/version',
         '/verdict',
     ),
     'poisson-trace.where/1 result.json': (
@@ -983,6 +1030,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/schema',
         '/sentence',
         '/summary',
+        '/trace',
+        '/trace/version',
         '/verdict',
         '/versions',
         '/versions/prove',
@@ -1331,5 +1380,17 @@ EXTRA: dict[str, tuple[str, ...]] = {
     'init --agent': (
         '/prompt',
         '/wrote',
+    ),
+    'import table --json': (
+        '/counts/rows whose outcome is "failed"',
+        '/declared/case_column',
+        '/declared/failed',
+        '/declared/outcome_column',
+        '/no_outcome/empty cell',
+    ),
+    'import junit --json': (
+        '/counts/test cases with a failure',
+        '/counts/test cases with an error',
+        '/declared/case',
     ),
 }

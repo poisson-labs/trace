@@ -34,7 +34,8 @@ Trace finds the step where runs fail and sorts each failure into one of thirteen
 as a timeout, a tool error or a wrong answer. More about it is on the Trace page at
 [poissonlabs.ai/tools/trace](https://poissonlabs.ai/tools/trace/).
 
-Python 3.11 to 3.13 on macOS and Linux. Trace runs nothing, captures nothing and sends nothing.
+Trace installs on Python 3.11 or later, on macOS and Linux. It is tested on Python 3.11, 3.12
+and 3.13. Trace runs nothing, captures nothing and sends nothing.
 
 ---
 
@@ -63,9 +64,9 @@ cd trace
 Every command shown on these pages is run, and what a page says it printed is checked
 against what it printed, each time the pages change.
 
-Trace needs Python 3.11, 3.12 or 3.13, and the `python3` that macOS ships is older. If
-`python3 --version` prints a version below Python 3.11, make an environment with
-`python3.11`, `python3.12` or `python3.13`, whichever your machine has, and install Trace in it:
+Trace installs on Python 3.11 or later, and the `python3` that macOS ships is older. If
+`python3 --version` prints a version below Python 3.11, make an environment with `python3.11`
+or a later Python, whichever your machine has, and install Trace in it:
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```
@@ -539,6 +540,9 @@ help of every one, the options they share and the exit codes.
 [The config file](https://github.com/poisson-labs/trace/blob/main/docs/config.md) goes through
 `trace.toml` key by key. The same commands are functions in
 [the Python API](https://github.com/poisson-labs/trace/blob/main/docs/python.md).
+[Trace's notes on the command-line look](https://github.com/poisson-labs/trace/blob/main/docs/cli-look-notes.md)
+say where Trace does not yet follow the look the Poisson Labs tools share, and what ends each
+difference.
 
 ## Results from other tools
 

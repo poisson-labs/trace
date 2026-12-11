@@ -6,7 +6,7 @@ stays as it is.
   it finds the store, the Ragas pair and the JUnit pair, the tools from the dependencies, the
   failures in ``agent.FAILURES`` and the cut in ``evals/score_rag.py``, which file is old and
   which new; writes ``trace.toml`` with a path mistyped, runs the check as the skill shows it
-  (exit 1, ``error:`` naming the file, a ``next:``), fixes it, runs the check again (exit 0,
+  (exit 4, ``error:`` naming the file, a ``next:``), fixes it, runs the check again (exit 0,
   the four pending files), and stops with nothing but ``trace.toml`` and the skill's own files
   written, no store, no byte code and no connection. The person's command then imports the four
   runs, doctor reads ready, and doctor's ``next:`` is the first fix-check on the named pair.
@@ -78,11 +78,11 @@ def test_tf17_44_the_scripted_run_plays_the_seven_steps_and_ends_in_the_check_pa
         results.append(r)
         if r.code == 0:
             break
-        line, nexts = refusal(r)
+        line, nexts = refusal(r, 4)
         assert "evals/results/rag-raft.json" in line, line
         assert nexts, r.err
         write_toml(repo, expected_toml())
-    assert [r.code for r in results] == [1, 0], [(r.code, r.err) for r in results]
+    assert [r.code for r in results] == [4, 0], [(r.code, r.err) for r in results]
     last = results[-1]
     assert last.out.splitlines()[0].startswith("ok  "), last.out
     assert [p["file"] for p in import_lines(last.out)] == ["evals/results/rag-base.jsonl", "evals/results/rag-raft.jsonl", "reports/junit-old.xml", "reports/junit-new.xml"]

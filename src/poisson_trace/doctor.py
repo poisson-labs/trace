@@ -12,10 +12,9 @@ The report is returned as data; the command line prints it.
 
 ``doctor --setup`` (``setup_check``) is the check the setup file a coding agent follows names:
 it reads what ``doctor`` reads, as a setup needs it, and each pending ``[[import]]`` file with
-its reader, writing nothing; its exit codes are the shared check's (0 ready, 1 not ready, 2 a
-config wrong under the config's rules), not ``doctor``'s 4. Once every ``[[import]]`` file is
-imported, plain ``doctor``'s next command is the first fix-check on the first pair of one tool's
-runs.
+its reader, writing nothing; it exits 0 ready and 4 not ready, as ``doctor`` does, and 2 for
+a config wrong under the config's rules. Once every ``[[import]]`` file is imported, plain
+``doctor``'s next command is the first fix-check on the first pair of one tool's runs.
 """
 
 from __future__ import annotations

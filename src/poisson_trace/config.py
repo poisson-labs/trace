@@ -73,7 +73,7 @@ _ENTRY = ("file", "tool", "name")
 _IMPORTS_OWN = ("run", "store", "config", "started", "verdicts", "json", "debug", "plain", "files")
 # the pullers that fetch results from a service, by the prefix of an address; none is in this
 # install yet, so an address is refused naming the puller
-PULLERS: tuple[str, ...] = ("langsmith", "braintrust", "weave", "lemma")
+PULLERS: tuple[str, ...] = ("langsmith", "braintrust", "weave")
 # the [signals] settings that name a field or column of the source
 _FIELDS = ("case_field", "outcome_field", "score_field", "cost_field")
 # another name a user may write for a budget, and the budget it means

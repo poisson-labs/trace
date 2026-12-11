@@ -44,12 +44,12 @@ CANNOT_SAY = (
 
 # the verdict and its sentence after the schema, next last (docs/cli-look.md, rule 9)
 WHERE_KEYS = (
-    "schema", "verdict", "sentence", "prove", "run", "events", "clock", "curve", "median_step",
-    "at", "causes", "bootstrap", "declared", "steps", "cannot_say", "next",
+    "schema", "verdict", "sentence", "prove", "trace", "run", "events", "clock", "curve",
+    "median_step", "at", "causes", "bootstrap", "declared", "steps", "cannot_say", "next",
 )
 COMPARE_KEYS = (
-    "schema", "verdict", "sentence", "prove", "runs", "events", "clock", "at", "comparison",
-    "per_cause", "steps", "cannot_say", "failure_taxonomy_diff", "next",
+    "schema", "verdict", "sentence", "prove", "trace", "runs", "events", "clock", "at",
+    "comparison", "per_cause", "steps", "cannot_say", "failure_taxonomy_diff", "next",
 )
 
 

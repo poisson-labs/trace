@@ -1,0 +1,1451 @@
+{
+  "schema": "poisson-trace.compare/1",
+  "verdict": "different",
+  "sentence": "failures come later after the change",
+  "prove": {
+    "version": "0.4.0",
+    "store": "store"
+  },
+  "runs": {
+    "a": {
+      "run_id": "20261104T162926Z-b4d5",
+      "run_name": "agent before",
+      "target_id": "mock-agent",
+      "t_unit": "tool_calls",
+      "status": "complete",
+      "cap": null,
+      "tally": {
+        "rows": 160,
+        "with_outcome": 160,
+        "no_outcome": 0,
+        "timed_out": 0,
+        "infra": 0,
+        "other": 0
+      },
+      "placement": {
+        "placed": 160,
+        "died": 72,
+        "ended": 88,
+        "timed out": 0,
+        "capped": 0,
+        "excluded": {
+          "no trace": 0,
+          "unreadable trace": 0,
+          "no leaf span": 0,
+          "no outcome, not a timeout": 0
+        }
+      }
+    },
+    "b": {
+      "run_id": "20261104T162928Z-1596",
+      "run_name": "agent after",
+      "target_id": "mock-agent",
+      "t_unit": "tool_calls",
+      "status": "complete",
+      "cap": null,
+      "tally": {
+        "rows": 160,
+        "with_outcome": 160,
+        "no_outcome": 0,
+        "timed_out": 0,
+        "infra": 0,
+        "other": 0
+      },
+      "placement": {
+        "placed": 160,
+        "died": 41,
+        "ended": 119,
+        "timed out": 0,
+        "capped": 0,
+        "excluded": {
+          "no trace": 0,
+          "unreadable trace": 0,
+          "no leaf span": 0,
+          "no outcome, not a timeout": 0
+        }
+      }
+    }
+  },
+  "events": [
+    "timeout",
+    "violated"
+  ],
+  "clock": {
+    "unit": "leaf span index",
+    "by": "kind"
+  },
+  "at": [],
+  "comparison": {
+    "cells": 4,
+    "excluded_cells": {
+      "a_only": 0,
+      "b_only": 0
+    },
+    "observed_a": 72.0,
+    "expected_a": 43.07465068699409,
+    "variance": 19.37900058629326,
+    "statistic": 43.17435407227301,
+    "p": 5.0072726735106936e-11,
+    "alpha": 0.05,
+    "direction": "runs die earlier in A (before) than in B (after): runs die later in B",
+    "paired": false,
+    "hazard_ratio": 0.22478451263129967,
+    "hazard_ratio_lo": 0.14401454323250534,
+    "hazard_ratio_hi": 0.3508539900537372,
+    "mde_hazard_ratio": 1.8896879155015,
+    "max_mde_hr": 1.5,
+    "verdict": "different",
+    "guidance": null
+  },
+  "per_cause": [
+    {
+      "cause": "tool",
+      "deaths_a": 72,
+      "deaths_b": 41,
+      "statistic": 43.17435407227301,
+      "p": 5.0072726735106936e-11,
+      "q": 5.0072726735106936e-11,
+      "mde_hazard_ratio": 1.8896879155015
+    }
+  ],
+  "steps": {
+    "a": [
+      {
+        "step": 1,
+        "reached": 160,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 2,
+        "reached": 160,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 3,
+        "reached": 160,
+        "ended_here": 13,
+        "ends": {
+          "died": 13,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 13
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 4,
+        "reached": 147,
+        "ended_here": 6,
+        "ends": {
+          "died": 6,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 6
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 147
+          }
+        ]
+      },
+      {
+        "step": 5,
+        "reached": 141,
+        "ended_here": 6,
+        "ends": {
+          "died": 6,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 6
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 141
+          }
+        ]
+      },
+      {
+        "step": 6,
+        "reached": 135,
+        "ended_here": 4,
+        "ends": {
+          "died": 4,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 4
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 135
+          }
+        ]
+      },
+      {
+        "step": 7,
+        "reached": 131,
+        "ended_here": 10,
+        "ends": {
+          "died": 10,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 10
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 131
+          }
+        ]
+      },
+      {
+        "step": 8,
+        "reached": 121,
+        "ended_here": 41,
+        "ends": {
+          "died": 1,
+          "ended": 40,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 121
+          }
+        ]
+      },
+      {
+        "step": 9,
+        "reached": 80,
+        "ended_here": 7,
+        "ends": {
+          "died": 7,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 7
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 80
+          }
+        ]
+      },
+      {
+        "step": 10,
+        "reached": 73,
+        "ended_here": 7,
+        "ends": {
+          "died": 6,
+          "ended": 1,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 6
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 73
+          }
+        ]
+      },
+      {
+        "step": 11,
+        "reached": 66,
+        "ended_here": 3,
+        "ends": {
+          "died": 2,
+          "ended": 1,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 66
+          }
+        ]
+      },
+      {
+        "step": 12,
+        "reached": 63,
+        "ended_here": 3,
+        "ends": {
+          "died": 2,
+          "ended": 1,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 63
+          }
+        ]
+      },
+      {
+        "step": 13,
+        "reached": 60,
+        "ended_here": 6,
+        "ends": {
+          "died": 4,
+          "ended": 2,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 4
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 60
+          }
+        ]
+      },
+      {
+        "step": 14,
+        "reached": 54,
+        "ended_here": 3,
+        "ends": {
+          "died": 1,
+          "ended": 2,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 54
+          }
+        ]
+      },
+      {
+        "step": 15,
+        "reached": 51,
+        "ended_here": 3,
+        "ends": {
+          "died": 2,
+          "ended": 1,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 51
+          }
+        ]
+      },
+      {
+        "step": 16,
+        "reached": 48,
+        "ended_here": 40,
+        "ends": {
+          "died": 0,
+          "ended": 40,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 48
+          }
+        ]
+      },
+      {
+        "step": 17,
+        "reached": 8,
+        "ended_here": 1,
+        "ends": {
+          "died": 1,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "step": 18,
+        "reached": 7,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 7
+          }
+        ]
+      },
+      {
+        "step": 19,
+        "reached": 7,
+        "ended_here": 1,
+        "ends": {
+          "died": 1,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 7
+          }
+        ]
+      },
+      {
+        "step": 20,
+        "reached": 6,
+        "ended_here": 6,
+        "ends": {
+          "died": 6,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 6
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 6
+          }
+        ]
+      }
+    ],
+    "b": [
+      {
+        "step": 1,
+        "reached": 160,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 2,
+        "reached": 160,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 3,
+        "reached": 160,
+        "ended_here": 2,
+        "ends": {
+          "died": 2,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 160
+          }
+        ]
+      },
+      {
+        "step": 4,
+        "reached": 158,
+        "ended_here": 3,
+        "ends": {
+          "died": 3,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 3
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 158
+          }
+        ]
+      },
+      {
+        "step": 5,
+        "reached": 155,
+        "ended_here": 1,
+        "ends": {
+          "died": 1,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 155
+          }
+        ]
+      },
+      {
+        "step": 6,
+        "reached": 154,
+        "ended_here": 2,
+        "ends": {
+          "died": 2,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 154
+          }
+        ]
+      },
+      {
+        "step": 7,
+        "reached": 152,
+        "ended_here": 5,
+        "ends": {
+          "died": 5,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 5
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 152
+          }
+        ]
+      },
+      {
+        "step": 8,
+        "reached": 147,
+        "ended_here": 46,
+        "ends": {
+          "died": 1,
+          "ended": 45,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 147
+          }
+        ]
+      },
+      {
+        "step": 9,
+        "reached": 101,
+        "ended_here": 7,
+        "ends": {
+          "died": 1,
+          "ended": 6,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 101
+          }
+        ]
+      },
+      {
+        "step": 10,
+        "reached": 94,
+        "ended_here": 5,
+        "ends": {
+          "died": 1,
+          "ended": 4,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 94
+          }
+        ]
+      },
+      {
+        "step": 11,
+        "reached": 89,
+        "ended_here": 9,
+        "ends": {
+          "died": 1,
+          "ended": 8,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 89
+          }
+        ]
+      },
+      {
+        "step": 12,
+        "reached": 80,
+        "ended_here": 4,
+        "ends": {
+          "died": 0,
+          "ended": 4,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 80
+          }
+        ]
+      },
+      {
+        "step": 13,
+        "reached": 76,
+        "ended_here": 5,
+        "ends": {
+          "died": 2,
+          "ended": 3,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 2
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 76
+          }
+        ]
+      },
+      {
+        "step": 14,
+        "reached": 71,
+        "ended_here": 1,
+        "ends": {
+          "died": 1,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 71
+          }
+        ]
+      },
+      {
+        "step": 15,
+        "reached": 70,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 70
+          }
+        ]
+      },
+      {
+        "step": 16,
+        "reached": 70,
+        "ended_here": 41,
+        "ends": {
+          "died": 0,
+          "ended": 41,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 70
+          }
+        ]
+      },
+      {
+        "step": 17,
+        "reached": 29,
+        "ended_here": 0,
+        "ends": {
+          "died": 0,
+          "ended": 0,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 29
+          }
+        ]
+      },
+      {
+        "step": 18,
+        "reached": 29,
+        "ended_here": 2,
+        "ends": {
+          "died": 1,
+          "ended": 1,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 1
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 29
+          }
+        ]
+      },
+      {
+        "step": 19,
+        "reached": 27,
+        "ended_here": 4,
+        "ends": {
+          "died": 0,
+          "ended": 4,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 27
+          }
+        ]
+      },
+      {
+        "step": 20,
+        "reached": 23,
+        "ended_here": 23,
+        "ends": {
+          "died": 20,
+          "ended": 3,
+          "timed out": 0,
+          "capped": 0
+        },
+        "died_by": [
+          {
+            "label": "tool",
+            "count": 20
+          }
+        ],
+        "labels": [
+          {
+            "label": "tool",
+            "count": 23
+          }
+        ]
+      }
+    ]
+  },
+  "cannot_say": [
+    "The step index is where the run stopped, not why. A run that died at a tool step may have gone wrong three steps earlier.",
+    "Capped runs are censored at their last recorded step. If they would have died soon after, the curve is optimistic by that much. A run that timed out ends where it stopped, counted beside the kinds and not as a death; the header counts both.",
+    "Excluded rows are not on the curve; the header counts them by reason.",
+    "On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected."
+  ],
+  "failure_taxonomy_diff": {
+    "taxonomy_sha256": {
+      "a": "c1f646ea96e6bd445445dcd04af5b69e0c6dbebd8845e69fd6325f910f70491d",
+      "b": "c1f646ea96e6bd445445dcd04af5b69e0c6dbebd8845e69fd6325f910f70491d"
+    },
+    "same_rules": true,
+    "tries": {
+      "a": 160,
+      "b": 160
+    },
+    "kinds": [
+      {
+        "failure_kind": "loop_detected",
+        "a": 6,
+        "b": 15
+      },
+      {
+        "failure_kind": "step_limit",
+        "a": 0,
+        "b": 5
+      },
+      {
+        "failure_kind": "tool_error",
+        "a": 66,
+        "b": 21
+      }
+    ],
+    "signals": [
+      {
+        "signal": "retry_storm",
+        "a": 78,
+        "b": 50
+      },
+      {
+        "signal": "over_budget",
+        "a": 6,
+        "b": 23
+      }
+    ]
+  },
+  "summary": [
+    [
+      "Compared",
+      "before agent before against after agent after, on the same 4 inputs: 160 tries each. A try counts as failed when it ended timeout or violated."
+    ],
+    [
+      "Question",
+      "Step by step, among tries still going, did the after version fail more or less often? You asked to see that rate change 1.5-fold, either way."
+    ],
+    [
+      "Answer",
+      "Failures come later. 41 of 160 tries failed after and 72 of 160 before; if each input failed equally often under both versions, a gap at least this big, either way, would turn up less than once in 1,000 (counting tries as independent); after against before, the per-step failure rate is 0.22 times as high (0.14 to 0.35)."
+    ],
+    [
+      "Next",
+      "Compare how often each version fails overall: `poisson-trace fix-check \"agent before\" \"agent after\" --store store --event violated --event timeout --inputs all --max-mde X`, choosing X before you look."
+    ]
+  ],
+  "before_you_act": [
+    "They started 2 s apart. Trace can't tell whether they were run side by side, so anything else that changed between them (the provider, the model behind the API, the day) may be part of the difference, in either direction.",
+    "Both runs name the same target (mock-agent); Trace can't tell what differs between them, only what you tell it.",
+    "A try that finished without failing counts as still going up to its last step, so this mixes how often and how early tries fail. Tries of the same input are counted as separate chances; if they are near copies, this is more confident than it should be.",
+    "A 1.89-fold change means the per-step failure rate among tries still going rises 1.89 times, or falls to 0.53 of what it was; it is not the ratio of the failure counts.",
+    "This asks whether failures come sooner or later among tries still going. Whether a version fails more often overall is fix-check's question, and on the same two runs the two can read differently.",
+    "Before putting the difference down to the version, run both versions side by side."
+  ],
+  "note": [],
+  "versions": {
+    "trace": "0.5.0",
+    "prove": "0.4.0"
+  },
+  "continuous_measures": {
+    "versions": [
+      {
+        "name": "20261104T162926Z-b4d5",
+        "label": "A",
+        "cap_s": null
+      },
+      {
+        "name": "20261104T162928Z-1596",
+        "label": "B",
+        "cap_s": null
+      }
+    ],
+    "alpha": 0.05,
+    "ceilings": {},
+    "family": [],
+    "measures": [
+      {
+        "measure": "wall_time_s",
+        "status": "under_floor",
+        "verdict": "too small to tell",
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 4,
+        "k_nonzero": 4,
+        "mean_a": 0.000178749744372908,
+        "mean_b": 0.00021105316045577638,
+        "p50_a": 0.00016035159933380783,
+        "p50_b": 0.00021181149932090194,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": 3.230341608286836e-05,
+        "relative": 0.18071867009486134,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": 0.125,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [
+          "7b806df50938571e",
+          "b4a971a744b471f8",
+          "b67467242f0e71da",
+          "c9d973c669310f5d"
+        ],
+        "d": [
+          0.00010368337971158322,
+          3.840675344690724e-06,
+          1.7068727174773812e-05,
+          4.620882100425682e-06
+        ],
+        "lines": [
+          "too small to tell (K_paired = 4, K_nonzero = 4; exact sign-flip floor is p = 0.125, so a two-sided test cannot call a change below 9 changed cases and 10 paired cases; at 9 every changed case must move the same way, at 10 at most one may go the other way).",
+          "Over 4 paired cases: old mean 0.000179 s, new mean 0.000211 s (change +0.0000323 s, +18%); middle case (P50) 0.00016 s old, 0.000212 s new."
+        ]
+      },
+      {
+        "measure": "working_time_s",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "input_chars",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "output_chars",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "input_tokens",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "output_tokens",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "total_tokens",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      },
+      {
+        "measure": "cost_usd",
+        "status": "not_recorded",
+        "verdict": null,
+        "direction": null,
+        "k_total": 4,
+        "k_paired": 0,
+        "k_nonzero": 0,
+        "mean_a": null,
+        "mean_b": null,
+        "p50_a": null,
+        "p50_b": null,
+        "p90_a": null,
+        "p90_b": null,
+        "p95_a": null,
+        "p95_b": null,
+        "change": null,
+        "relative": null,
+        "lo": null,
+        "hi": null,
+        "rough": null,
+        "p_value": null,
+        "p_floor": null,
+        "threshold": null,
+        "hl": null,
+        "hl_lo": null,
+        "hl_hi": null,
+        "mde": null,
+        "k_needed": null,
+        "tail_spike": null,
+        "unfinished": {
+          "A": {},
+          "B": {}
+        },
+        "timed_out": {
+          "A": 0,
+          "B": 0
+        },
+        "changes": [],
+        "cases": [],
+        "d": [],
+        "lines": [
+          "not recorded"
+        ]
+      }
+    ]
+  },
+  "saved": ".poisson/artifacts/compare/3d82ac9e57f13bfd",
+  "next": "poisson-trace fix-check \"agent before\" \"agent after\" --store store --event violated --event timeout --inputs all"
+}

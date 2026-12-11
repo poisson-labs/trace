@@ -39,6 +39,16 @@ from typing import Any, ParamSpec, TypeVar
 
 from poisson_trace import core, look
 
+#: The schema id of the document ``ui --json`` prints, at its current number.
+UI_SCHEMA = "poisson-trace.ui/1"
+
+# the schema ids of the store verbs' documents, for the command line's stop document
+_RUNS_SCHEMA = core.RUNS_SCHEMA
+_WHERE_SCHEMA = core.WHERE_SCHEMA
+_COMPARE_SCHEMA = core.COMPARE_SCHEMA
+_FIX_CHECK_SCHEMA = core.FIX_CHECK_SCHEMA
+_CHANGES_SCHEMA = core.CHANGES_SCHEMA
+
 __all__ = [
     "Bundle",
     "BundleCheck",
@@ -527,6 +537,7 @@ class WhereResult(_Counting):
     """``poisson-trace where``: where in the workflow one run's episodes died. ``scenario`` is
     the scenario read, its name and rows, or None when the whole run was read."""
 
+    trace: dict[str, str]
     run: dict[str, Any]
     scenario: dict[str, Any] | None
     clock: dict[str, Any]
@@ -579,6 +590,7 @@ class CompareResult(_TwoRuns):
     """``poisson-trace compare``: a before (A) and an after (B), compared. ``scenario`` is the
     scenario read, its name and each run's rows, or None when the whole runs were read."""
 
+    trace: dict[str, str]
     scenario: dict[str, Any] | None
     clock: dict[str, Any]
     at: list[dict[str, Any]]
@@ -1288,7 +1300,7 @@ def build_pages(store: Any, *, config: Any = None) -> PagesResult:
         raise Refusal(f"cannot write the pages into {listing.store}: {look.why(e)}") from None
     location = index_of[stores[0][1]].resolve().as_uri()
     return PagesResult(
-        schema="poisson-trace.ui/1",
+        schema=UI_SCHEMA,
         verdict="ok",
         sentence=f"pages at {location}",
         location=location,

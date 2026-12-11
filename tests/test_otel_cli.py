@@ -1,6 +1,6 @@
 """OR-46, OR-47, OR-49 and OR-52: the reader in the command, its refusals, its summary, its API.
 
-- OR-46: ``otel`` is in the install, in ``READERS`` after ``weave`` and before ``lemma``, in the
+- OR-46: ``otel`` is in the install, in ``READERS`` after ``weave`` and last, in the
   import's help, in ``doctor``'s readers line and in the refusal of an unknown tool; ``doctor
   --setup`` gives the shared import line for an ``[[import]]`` entry of it; ``init`` finds each
   capture's file and prints an import line carrying ``--episode-from trace`` where no span
@@ -60,7 +60,7 @@ def test_or_46_otel_is_installed_and_listed_in_its_place() -> None:
     from conftest import run_cli
     from poisson_trace.ingest.cli import READERS, present
 
-    assert "otel" in present() and READERS.index("weave") < READERS.index("otel") < READERS.index("lemma")
+    assert "otel" in present() and READERS.index("weave") < READERS.index("otel") == len(READERS) - 1
     help_ = run_import(["--help"])
     assert help_.code == 0 and re.search(r"^    otel {2,}\S", help_.out, re.M), help_.out
     assert "  poisson-trace import otel " in help_.out

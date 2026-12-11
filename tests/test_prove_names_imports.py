@@ -357,14 +357,14 @@ def test_ig_7_doctor_setup_names_no_next_command_when_only_the_prove_lacks(tmp_p
         toml += '\n[[import]]\nfile = "suite.xml"\ntool = "junit"\nname = "suite"\n'
     (tmp_path / "trace.toml").write_text(toml, encoding="utf-8")
     ran = without(["doctor", "--setup", "--json"], tmp_path, [UNUSED_BY_RUNS])
-    assert ran.code == 1, ran.text
+    assert ran.code == 4, ran.text
     doc, check = _prove_check(ran)
     failing = [c["name"] for c in doc["checks"] if not c["ok"]]
     assert failing == ["prove", "import"] if imports else ["prove"], doc
     assert check == {"name": "prove", "ok": False, "line": doctor_line(installed(), [UNUSED_BY_RUNS]), "next": None}, check
     assert doc["next"] is None, doc
     plain = without(["doctor", "--setup"], tmp_path, [UNUSED_BY_RUNS])
-    assert plain.code == 1 and plain.out == "", plain.text
+    assert plain.code == 4 and plain.out == "", plain.text
     assert plain.lines() == [f"error: {doctor_line(installed(), [UNUSED_BY_RUNS])}"], plain.err
     _no_errors_log(tmp_path)
 
@@ -379,7 +379,7 @@ def test_ig_7_doctor_setup_reads_no_import_through_the_prove_it_refused(tmp_path
     before = tree(tmp_path)
     ran = without(["doctor", "--setup", "--json"], tmp_path, [UNUSED_BY_RUNS])
     assert "Traceback" not in ran.text and "unexpected failure" not in ran.text, ran.text
-    assert ran.code == 1, ran.text
+    assert ran.code == 4, ran.text
     doc = ran.json()
     (check,) = [c for c in doc["checks"] if c["name"] == "prove"]
     assert check == {"name": "prove", "ok": False, "line": doctor_line(installed(), [UNUSED_BY_RUNS]), "next": None}, check
@@ -387,7 +387,7 @@ def test_ig_7_doctor_setup_reads_no_import_through_the_prove_it_refused(tmp_path
     assert imp == {"name": "import", "ok": False, "line": "suite.xml: not read, since poisson-prove lacks what Trace imports from it", "next": None}, imp
     assert INSTALL not in ran.out, ran.out
     plain = without(["doctor", "--setup"], tmp_path, [UNUSED_BY_RUNS])
-    assert plain.code == 1 and "Traceback" not in plain.text and "unexpected failure" not in plain.text, plain.text
+    assert plain.code == 4 and "Traceback" not in plain.text and "unexpected failure" not in plain.text, plain.text
     assert INSTALL not in plain.text, plain.text
     assert tree(tmp_path) == before
     _no_errors_log(tmp_path)

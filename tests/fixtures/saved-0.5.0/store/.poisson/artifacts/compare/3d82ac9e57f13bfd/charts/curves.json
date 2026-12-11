@@ -1,0 +1,289 @@
+{
+  "schema": "poisson-trace.chart/1",
+  "runs": [
+    {
+      "arm": "a",
+      "run_id": "20261104T162926Z-b4d5",
+      "name": "agent before",
+      "curve": [
+        {
+          "step": 3,
+          "at_risk": 160,
+          "died": 13,
+          "survival": 0.91875,
+          "var": null,
+          "lo": 0.8375,
+          "hi": 1.0
+        },
+        {
+          "step": 4,
+          "at_risk": 147,
+          "died": 6,
+          "survival": 0.88125,
+          "var": null,
+          "lo": 0.7625,
+          "hi": 1.0
+        },
+        {
+          "step": 5,
+          "at_risk": 141,
+          "died": 6,
+          "survival": 0.84375,
+          "var": null,
+          "lo": 0.6875,
+          "hi": 1.0
+        },
+        {
+          "step": 6,
+          "at_risk": 135,
+          "died": 4,
+          "survival": 0.81875,
+          "var": null,
+          "lo": 0.6375,
+          "hi": 1.0
+        },
+        {
+          "step": 7,
+          "at_risk": 131,
+          "died": 10,
+          "survival": 0.75625,
+          "var": null,
+          "lo": 0.5125,
+          "hi": 1.0
+        },
+        {
+          "step": 8,
+          "at_risk": 121,
+          "died": 1,
+          "survival": 0.75,
+          "var": null,
+          "lo": 0.5,
+          "hi": 1.0
+        },
+        {
+          "step": 9,
+          "at_risk": 80,
+          "died": 7,
+          "survival": 0.70625,
+          "var": null,
+          "lo": 0.4125,
+          "hi": 1.0
+        },
+        {
+          "step": 10,
+          "at_risk": 73,
+          "died": 6,
+          "survival": 0.66875,
+          "var": null,
+          "lo": 0.3375,
+          "hi": 1.0
+        },
+        {
+          "step": 11,
+          "at_risk": 66,
+          "died": 2,
+          "survival": 0.65625,
+          "var": null,
+          "lo": 0.3125,
+          "hi": 1.0
+        },
+        {
+          "step": 12,
+          "at_risk": 63,
+          "died": 2,
+          "survival": 0.64375,
+          "var": null,
+          "lo": 0.2875,
+          "hi": 1.0
+        },
+        {
+          "step": 13,
+          "at_risk": 60,
+          "died": 4,
+          "survival": 0.61875,
+          "var": null,
+          "lo": 0.23750000000000004,
+          "hi": 1.0
+        },
+        {
+          "step": 14,
+          "at_risk": 54,
+          "died": 1,
+          "survival": 0.6125,
+          "var": null,
+          "lo": 0.2250000000000001,
+          "hi": 1.0
+        },
+        {
+          "step": 15,
+          "at_risk": 51,
+          "died": 2,
+          "survival": 0.6000000000000001,
+          "var": null,
+          "lo": 0.19999999999999996,
+          "hi": 1.0
+        },
+        {
+          "step": 17,
+          "at_risk": 8,
+          "died": 1,
+          "survival": 0.59375,
+          "var": null,
+          "lo": 0.1875000000000001,
+          "hi": 1.0
+        },
+        {
+          "step": 19,
+          "at_risk": 7,
+          "died": 1,
+          "survival": 0.5875000000000001,
+          "var": null,
+          "lo": 0.17500000000000016,
+          "hi": 1.0
+        },
+        {
+          "step": 20,
+          "at_risk": 6,
+          "died": 6,
+          "survival": 0.55,
+          "var": null,
+          "lo": 0.1000000000000002,
+          "hi": 1.0
+        }
+      ]
+    },
+    {
+      "arm": "b",
+      "run_id": "20261104T162928Z-1596",
+      "name": "agent after",
+      "curve": [
+        {
+          "step": 3,
+          "at_risk": 160,
+          "died": 2,
+          "survival": 0.9875,
+          "var": null,
+          "lo": 0.975,
+          "hi": 1.0
+        },
+        {
+          "step": 4,
+          "at_risk": 158,
+          "died": 3,
+          "survival": 0.96875,
+          "var": null,
+          "lo": 0.9375,
+          "hi": 1.0
+        },
+        {
+          "step": 5,
+          "at_risk": 155,
+          "died": 1,
+          "survival": 0.9625,
+          "var": null,
+          "lo": 0.925,
+          "hi": 1.0
+        },
+        {
+          "step": 6,
+          "at_risk": 154,
+          "died": 2,
+          "survival": 0.95,
+          "var": null,
+          "lo": 0.9,
+          "hi": 1.0
+        },
+        {
+          "step": 7,
+          "at_risk": 152,
+          "died": 5,
+          "survival": 0.91875,
+          "var": null,
+          "lo": 0.8374999999999999,
+          "hi": 1.0
+        },
+        {
+          "step": 8,
+          "at_risk": 147,
+          "died": 1,
+          "survival": 0.9125,
+          "var": null,
+          "lo": 0.825,
+          "hi": 1.0
+        },
+        {
+          "step": 9,
+          "at_risk": 101,
+          "died": 1,
+          "survival": 0.90625,
+          "var": null,
+          "lo": 0.8125,
+          "hi": 1.0
+        },
+        {
+          "step": 10,
+          "at_risk": 94,
+          "died": 1,
+          "survival": 0.9,
+          "var": null,
+          "lo": 0.7999999999999999,
+          "hi": 1.0
+        },
+        {
+          "step": 11,
+          "at_risk": 89,
+          "died": 1,
+          "survival": 0.8937499999999999,
+          "var": null,
+          "lo": 0.7874999999999999,
+          "hi": 1.0
+        },
+        {
+          "step": 13,
+          "at_risk": 76,
+          "died": 2,
+          "survival": 0.88125,
+          "var": null,
+          "lo": 0.7625,
+          "hi": 1.0
+        },
+        {
+          "step": 14,
+          "at_risk": 71,
+          "died": 1,
+          "survival": 0.875,
+          "var": null,
+          "lo": 0.75,
+          "hi": 1.0
+        },
+        {
+          "step": 18,
+          "at_risk": 29,
+          "died": 1,
+          "survival": 0.8687499999999999,
+          "var": null,
+          "lo": 0.7374999999999999,
+          "hi": 1.0
+        },
+        {
+          "step": 20,
+          "at_risk": 23,
+          "died": 20,
+          "survival": 0.7437499999999999,
+          "var": null,
+          "lo": 0.41874999999999996,
+          "hi": 1.0
+        }
+      ]
+    }
+  ],
+  "events": [
+    "timeout",
+    "violated"
+  ],
+  "bootstrap": {
+    "b": 1000,
+    "seed": 0
+  },
+  "unit": "step"
+}

@@ -34,6 +34,7 @@ Poisson Trace reads results the team already has, the runs Poisson Prove recorde
 - Never write into a store (a folder of runs Prove recorded, `trace-store` included) or into `.poisson/`.
 - Never run the person's evaluations, tests or agent to make results. Trace runs nothing and captures nothing; it reads what is already on disk.
 - Open a result file only as far as its tool, its outcome values and its run names need. Never copy its rows into the hand-over.
+- `poisson-trace doctor --setup` exits 4, not 1, when the setup is not ready. Read it as the check's item for exit 1: do what the `error:` line names, using the `next:` lines, and run the check again.
 
 ## Files you write
 

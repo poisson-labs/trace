@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="672" viewBox="0 0 760 672" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12">
+<rect x="0" y="0" width="760" height="672" fill="#fcfcfb"/>
+<text x="64" y="22" fill="#0b0b0b" font-size="14" font-weight="600">agent after · mock-agent</text>
+<text x="64" y="40" fill="#52514e">placed 160 · died 41 · ended 119 · timed out 0 · capped 0 · excluded 0 · events: timeout, violated</text>
+<line x1="64" y1="326.0" x2="736" y2="326.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="330.0" fill="#52514e" text-anchor="end">0</text>
+<line x1="64" y1="263.5" x2="736" y2="263.5" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="267.5" fill="#52514e" text-anchor="end">0.25</text>
+<line x1="64" y1="201.0" x2="736" y2="201.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="205.0" fill="#52514e" text-anchor="end">0.5</text>
+<line x1="64" y1="138.5" x2="736" y2="138.5" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="142.5" fill="#52514e" text-anchor="end">0.75</text>
+<line x1="64" y1="76.0" x2="736" y2="76.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="80.0" fill="#52514e" text-anchor="end">1</text>
+<line x1="64.0" y1="326" x2="64.0" y2="330" stroke="#52514e" stroke-width="1"/>
+<text x="64.0" y="343" fill="#52514e" text-anchor="middle">0</text>
+<line x1="232.0" y1="326" x2="232.0" y2="330" stroke="#52514e" stroke-width="1"/>
+<text x="232.0" y="343" fill="#52514e" text-anchor="middle">5</text>
+<line x1="400.0" y1="326" x2="400.0" y2="330" stroke="#52514e" stroke-width="1"/>
+<text x="400.0" y="343" fill="#52514e" text-anchor="middle">10</text>
+<line x1="568.0" y1="326" x2="568.0" y2="330" stroke="#52514e" stroke-width="1"/>
+<text x="568.0" y="343" fill="#52514e" text-anchor="middle">15</text>
+<line x1="736.0" y1="326" x2="736.0" y2="330" stroke="#52514e" stroke-width="1"/>
+<text x="736.0" y="343" fill="#52514e" text-anchor="middle">20</text>
+<line x1="64" y1="326" x2="736" y2="326" stroke="#52514e" stroke-width="1"/>
+<text x="736" y="358" fill="#52514e" text-anchor="end">step</text>
+<text transform="translate(16 201.0) rotate(-90)" fill="#52514e" text-anchor="middle">share of runs not yet failed</text>
+<line x1="64" y1="584.0" x2="736" y2="584.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="588.0" fill="#52514e" text-anchor="end">0</text>
+<line x1="64" y1="536.5" x2="736" y2="536.5" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="540.5" fill="#52514e" text-anchor="end">0.25</text>
+<line x1="64" y1="489.0" x2="736" y2="489.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="493.0" fill="#52514e" text-anchor="end">0.5</text>
+<line x1="64" y1="441.5" x2="736" y2="441.5" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="445.5" fill="#52514e" text-anchor="end">0.75</text>
+<line x1="64" y1="394.0" x2="736" y2="394.0" stroke="#e5e4e0" stroke-width="1"/>
+<text x="56" y="398.0" fill="#52514e" text-anchor="end">1</text>
+<line x1="64.0" y1="584" x2="64.0" y2="588" stroke="#52514e" stroke-width="1"/>
+<text x="64.0" y="601" fill="#52514e" text-anchor="middle">0</text>
+<line x1="232.0" y1="584" x2="232.0" y2="588" stroke="#52514e" stroke-width="1"/>
+<text x="232.0" y="601" fill="#52514e" text-anchor="middle">5</text>
+<line x1="400.0" y1="584" x2="400.0" y2="588" stroke="#52514e" stroke-width="1"/>
+<text x="400.0" y="601" fill="#52514e" text-anchor="middle">10</text>
+<line x1="568.0" y1="584" x2="568.0" y2="588" stroke="#52514e" stroke-width="1"/>
+<text x="568.0" y="601" fill="#52514e" text-anchor="middle">15</text>
+<line x1="736.0" y1="584" x2="736.0" y2="588" stroke="#52514e" stroke-width="1"/>
+<text x="736.0" y="601" fill="#52514e" text-anchor="middle">20</text>
+<line x1="64" y1="584" x2="736" y2="584" stroke="#52514e" stroke-width="1"/>
+<text x="736" y="616" fill="#52514e" text-anchor="end">step</text>
+<text transform="translate(16 489.0) rotate(-90)" fill="#52514e" text-anchor="middle">share of runs failed, by kind</text>
+<polygon points="64.0,76.0 164.8,76.0 164.8,76.0 198.4,76.0 198.4,76.0 232.0,76.0 232.0,76.0 265.6,76.0 265.6,76.0 299.2,76.0 299.2,76.0 332.8,76.0 332.8,76.0 366.4,76.0 366.4,76.0 400.0,76.0 400.0,76.0 433.6,76.0 433.6,76.0 500.8,76.0 500.8,76.0 534.4,76.0 534.4,76.0 668.8,76.0 668.8,76.0 736.0,76.0 736.0,76.0 736.0,76.0 736.0,221.3 736.0,221.3 736.0,141.6 668.8,141.6 668.8,138.5 534.4,138.5 534.4,135.4 500.8,135.4 500.8,129.1 433.6,129.1 433.6,126.0 400.0,126.0 400.0,122.9 366.4,122.9 366.4,119.8 332.8,119.8 332.8,116.6 299.2,116.6 299.2,101.0 265.6,101.0 265.6,94.7 232.0,94.7 232.0,91.6 198.4,91.6 198.4,82.2 164.8,82.2 164.8,76.0 64.0,76.0" fill="#cde2fb" opacity="0.7"/>
+<polyline points="64.0,76.0 164.8,76.0 164.8,79.1 198.4,79.1 198.4,83.8 232.0,83.8 232.0,85.4 265.6,85.4 265.6,88.5 299.2,88.5 299.2,96.3 332.8,96.3 332.8,97.9 366.4,97.9 366.4,99.4 400.0,99.4 400.0,101.0 433.6,101.0 433.6,102.6 500.8,102.6 500.8,105.7 534.4,105.7 534.4,107.2 668.8,107.2 668.8,108.8 736.0,108.8 736.0,140.1 736.0,140.1" fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round"/>
+<text x="64" y="68" fill="#0b0b0b">Aalen–Johansen share not yet failed; band: bootstrap 95%, resampling inputs</text>
+<polyline points="64.0,584.0 164.8,584.0 164.8,581.6 198.4,581.6 198.4,578.1 232.0,578.1 232.0,576.9 265.6,576.9 265.6,574.5 299.2,574.5 299.2,568.6 332.8,568.6 332.8,567.4 366.4,567.4 366.4,566.2 400.0,566.2 400.0,565.0 433.6,565.0 433.6,563.8 500.8,563.8 500.8,561.4 534.4,561.4 534.4,560.2 668.8,560.2 668.8,559.1 736.0,559.1 736.0,535.3 736.0,535.3" fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round"/>
+<line x1="736.0" y1="584.0" x2="736.0" y2="473.6" stroke="#eb6834" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+<rect x="64" y="623" width="10" height="10" rx="2" fill="#eb6834"/>
+<text x="79" y="632" fill="#0b0b0b">tool · 41 failed · share 0.256</text>
+<text x="64" y="386" fill="#0b0b0b">Aalen–Johansen share failed by kind; band at the last failure: bootstrap 95%, resampling inputs, B = 1,000, seed = 0</text>
+<text x="64" y="662" fill="#52514e">Poisson Trace · Prove 0.4.0 · leaf span index</text>
+</svg>

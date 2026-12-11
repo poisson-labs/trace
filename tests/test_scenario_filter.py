@@ -1139,11 +1139,12 @@ def test_sf_27_the_pages_link_the_whole_run_s_where_and_name_the_scenario(tmp_pa
 
 # ---------- SF.28 ----------
 
-#: The rows of the "Exit codes" tables of docs/cli-look.md and docs/commands.md, as main has them.
+#: The rows of the "Exit codes" tables of docs/cli-look.md and docs/commands.md, as main has them;
+#: cli-look.md's are the shared copy's, whose refusal row says a refusal may write its own records.
 MAIN_EXIT_ROWS = {
     "docs/cli-look.md": [
         '| 0 | done: the result is printed, whatever it says |',
-        '| 1 | refused: nothing was spent or written |',
+        '| 1 | refused: nothing was spent; a refusal may write its own records |',
         '| 2 | the command line is wrong (usage) |',
         '| 3 | stopped or failed after work started, or an unexpected failure; what was kept is printed |',
         '| 4 | a check you asked for did not pass |',

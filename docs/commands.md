@@ -819,7 +819,7 @@ readers of other tools' files in the install. A line that fails ends with the
 command to run. It fixes nothing and asks nothing; it exits 4 when not ready.
 With --setup it is the check a coding agent runs on the trace.toml it wrote:
 the same, read as a setup needs it, and each [[import]] file not imported yet
-read with its reader; ready exits 0, not ready 1 with error: and next: lines on
+read with its reader; ready exits 0, not ready 4 with error: and next: lines on
 stderr, a wrong setting 2.
 
 options:
@@ -827,7 +827,7 @@ options:
   --config PATH  the config file to read (default: trace.toml in the current
                  folder, if any)
   --setup        check a trace.toml written for review, its [[import]] files
-                 included, with the setup check's exit codes (0 ready, 1 not
+                 included, with the setup check's exit codes (0 ready, 4 not
                  ready, 2 a wrong setting)
   --json         print the JSON structure instead of the report
   --debug        on an unexpected failure, print its details on stderr as well

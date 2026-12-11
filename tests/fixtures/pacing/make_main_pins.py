@@ -6,9 +6,8 @@ names), from the repository's root, with the package installed and the writer as
 
 It writes ``tests/fixtures/pacing/main-pins.json``: for each invocation of
 ``pacing_pins.pin_corpus()`` and each case of ``pacing_pins.init_corpus()``, each step's exit
-code and the digests of its stdout and stderr, whole; ``pages``, the digest of each file of the
-pages the tests' pages workspace builds; and ``app``, each screen of the terminal app over that
-workspace, as text. Paths are written ``<ROOT>`` and times ``<TIME>``.
+code and the digests of its stdout and stderr, whole; and ``pages``, the digest of each file of
+the pages the tests' pages workspace builds. Paths are written ``<ROOT>`` and times ``<TIME>``.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(TESTS))
 
-from pacing_pins import MAIN, PINS, app_pins, digest_steps, init_corpus, pin_corpus, ran_case, ran_init  # noqa: E402
+from pacing_pins import MAIN, PINS, digest_steps, init_corpus, pin_corpus, ran_case, ran_init  # noqa: E402
 from app_support import make_world, pages_pins  # noqa: E402
 
 
@@ -30,7 +29,7 @@ def main() -> None:
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True, cwd=TESTS).stdout.strip()
     dirty = subprocess.run(["git", "status", "--porcelain", "--", "src"], capture_output=True, text=True, cwd=TESTS).stdout
     assert head == MAIN and not dirty, f"take the pins on main {MAIN} with src as main has it (at {head}; {dirty!r})"
-    pins: dict[str, object] = {"main": MAIN, "python": sys.version.split()[0], "piped": {}, "init": {}, "pages": {}, "app": {}}
+    pins: dict[str, object] = {"main": MAIN, "python": sys.version.split()[0], "piped": {}, "init": {}, "pages": {}}
     for label, (place, kind, steps) in pin_corpus().items():
         with tempfile.TemporaryDirectory() as tmp:
             pins["piped"][label] = digest_steps(ran_case(Path(tmp), place, kind, steps))  # type: ignore[index]
@@ -38,8 +37,6 @@ def main() -> None:
     for label, (holds, steps) in init_corpus().items():
         with tempfile.TemporaryDirectory() as tmp:
             pins["init"][label] = digest_steps(ran_init(Path(tmp), holds, steps))  # type: ignore[index]
-    with tempfile.TemporaryDirectory() as tmp:
-        pins["app"] = app_pins(make_world(Path(tmp)))
     with tempfile.TemporaryDirectory() as tmp:
         pins["pages"] = pages_pins(make_world(Path(tmp)))
     PINS.write_text(json.dumps(pins, indent=1) + "\n", encoding="utf-8")

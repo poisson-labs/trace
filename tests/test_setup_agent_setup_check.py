@@ -6,7 +6,7 @@ page gives them).
   then ``doctor``'s detail lines, then one ``  import  FILE: TOOL, N rows, …, not imported yet``
   line per pending ``[[import]]`` entry (a scored file says its metric and cut), then
   ``next: poisson-trace init``; nothing on stderr.
-- TF17-25: not ready is exit 1, nothing on stdout, ``error:`` naming the first failing check's
+- TF17-25: not ready is exit 4, nothing on stdout, ``error:`` naming the first failing check's
   fact and one ``  next:`` line per failing check that has one (``doctor``'s ``not ready`` line
   is not printed); no ``trace.toml`` is not ready, its next ``poisson-trace init``.
 - TF17-26: a ``trace.toml`` wrong by the config's rules (an unknown key, a wrong type, a
@@ -14,7 +14,7 @@ page gives them).
   validation's line as the ``error:`` line.
 - TF17-27: ``--json`` is ``poisson-trace.doctor/1`` (``schema``, ``verdict``, ``sentence``,
   ``checks``, ``next``) with ``doctor``'s six checks then one check named ``import`` per
-  ``[[import]]`` entry, exit 0 or 1 as the text; ``--config PATH`` is carried in the next.
+  ``[[import]]`` entry, exit 0 or 4 as the text; ``--config PATH`` is carried in the next.
 - TF17-28: each wrong setup: a missing file, a tool not in the install (``lemma``), a metric not
   in the file, a cut no score reaches on one side or a cut with no side, a failure no run
   carries, a name used twice or refused, a store path that is no store, no failures set, no
@@ -96,7 +96,7 @@ def test_tf17_25_not_ready_is_an_error_line_and_a_next_per_failing_check(tmp_pat
     repo = ready_repo(tmp_path)
     (repo / "evals" / "results" / "rag-raft.jsonl").unlink()
     r = setup_check(repo)
-    line, nexts = refusal(r)
+    line, nexts = refusal(r, 4)
     assert "evals/results/rag-raft.jsonl" in line, line
     assert "not ready" not in r.err, r.err
     assert nexts, r.err
@@ -104,7 +104,7 @@ def test_tf17_25_not_ready_is_an_error_line_and_a_next_per_failing_check(tmp_pat
 
 def test_tf17_25_no_config_is_not_ready_and_the_next_is_init(tmp_path: Path) -> None:
     repo = sample_repo(tmp_path)
-    line, nexts = refusal(setup_check(repo))
+    line, nexts = refusal(setup_check(repo), 4)
     assert "trace.toml" in line, line
     assert any(shell_words(n) == ["poisson-trace", "init"] for n in nexts), nexts
 
@@ -113,7 +113,7 @@ def test_tf17_25_two_failing_checks_give_two_nexts_and_the_first_fact(tmp_path: 
     repo = ready_repo(tmp_path)
     shutil.rmtree(repo / "store")
     (repo / "reports" / "junit-new.xml").unlink()
-    line, nexts = refusal(setup_check(repo))
+    line, nexts = refusal(setup_check(repo), 4)
     assert "store" in line, line
     assert len(nexts) >= 2, nexts
 
@@ -155,7 +155,7 @@ def test_tf17_27_json_is_the_doctor_document_with_an_import_check_per_entry(tmp_
     assert data["next"] == NEXT_COMMAND
     (repo / "reports" / "junit-new.xml").unlink()
     r = setup_check(repo, "--json")
-    assert r.code == 1 and r.err == "", r.text
+    assert r.code == 4 and r.err == "", r.text
     data = r.json()
     assert data["verdict"] == "not ready" and "junit-new.xml" in data["sentence"], data
     failing = [c for c in data["checks"] if not c["ok"]]
@@ -219,22 +219,22 @@ def test_tf17_28_a_folder_of_two_tools_reads_the_named_tools_files_alone(tmp_pat
 
 
 WRONG = {
-    "a missing file": Row(remove("evals/results/rag-base.jsonl"), 1, ("evals/results/rag-base.jsonl",)),
+    "a missing file": Row(remove("evals/results/rag-base.jsonl"), 4, ("evals/results/rag-base.jsonl",)),
     "a tool not in the install": Row(edit_toml('tool = "junit"', 'tool = "lemma"'), 2, ("lemma", "not in this install")),
-    "a metric not in the file": Row(edit_toml('metric = "faithfulness"', 'metric = "precision"'), 1, ("precision", "rag-base.jsonl")),
-    "a cut every row misses": Row(edit_toml("cut = 0.5", "cut = 2.0"), 1, ("2.0", "rag-base.jsonl")),
-    "a cut every row meets": Row(edit_toml("cut = 0.5", "cut = -1.0"), 1, ("-1.0", "rag-base.jsonl")),
-    "a failure no run carries": Row(edit_toml('"max_turns"', '"max_turnz"'), 1, ("max_turnz",)),
+    "a metric not in the file": Row(edit_toml('metric = "faithfulness"', 'metric = "precision"'), 4, ("precision", "rag-base.jsonl")),
+    "a cut every row misses": Row(edit_toml("cut = 0.5", "cut = 2.0"), 4, ("2.0", "rag-base.jsonl")),
+    "a cut every row meets": Row(edit_toml("cut = 0.5", "cut = -1.0"), 4, ("-1.0", "rag-base.jsonl")),
+    "a failure no run carries": Row(edit_toml('"max_turns"', '"max_turnz"'), 4, ("max_turnz",)),
     "a name used twice": Row(edit_toml('name = "rag-raft"', 'name = "rag-base"'), 2, ("rag-base",)),
     "a name refused": Row(edit_toml('name = "rag-raft"', 'name = "latest"'), 2, ("latest",)),
-    "a store path that is no store": Row(edit_toml('path = "store"', 'path = "evals"'), 1, ("evals",)),
-    "no failures set": Row(edit_toml('failed = ["forbidden_action", "unresolved", "max_turns", "app_error"]', ""), 1, ("failure",)),
-    "no store and nothing to import": Row(write("version = 1\n\n[events]\nfailed = [\"x\"]\n"), 1, ("store",)),
-    "a file no reader reads": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "pyproject.toml"'), 1, ("pyproject.toml",)),
-    "a folder with none of the tool's files": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "evals"'), 1, ("evals",)),
-    "a folder that is a Prove store": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "store"'), 1, ("store",)),
+    "a store path that is no store": Row(edit_toml('path = "store"', 'path = "evals"'), 4, ("evals",)),
+    "no failures set": Row(edit_toml('failed = ["forbidden_action", "unresolved", "max_turns", "app_error"]', ""), 4, ("failure",)),
+    "no store and nothing to import": Row(write("version = 1\n\n[events]\nfailed = [\"x\"]\n"), 4, ("store",)),
+    "a file no reader reads": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "pyproject.toml"'), 4, ("pyproject.toml",)),
+    "a folder with none of the tool's files": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "evals"'), 4, ("evals",)),
+    "a folder that is a Prove store": Row(edit_toml('file = "reports/junit-old.xml"', 'file = "store"'), 4, ("store",)),
     "a required option missing": Row(edit_toml('case_column = "case"\n', ""), 2, ("case_column",)),
-    "a cut with no side": Row(edit_toml("below = true\n", ""), 1, ("rag-base.jsonl",)),
+    "a cut with no side": Row(edit_toml("below = true\n", ""), 4, ("rag-base.jsonl",)),
 }
 
 
@@ -249,7 +249,7 @@ def test_tf17_28_each_wrong_setup_is_refused_with_its_facts(tmp_path: Path, case
     if WRONG[case].code == 2:
         line = usage(r)
     else:
-        line, _ = refusal(r)
+        line, _ = refusal(r, WRONG[case].code)
     for fact in WRONG[case].facts:
         assert fact in line, (fact, line)
     assert snapshot(repo, home) == before
@@ -319,7 +319,7 @@ def test_tf17_31_no_store_is_ready_with_pending_entries_that_read(tmp_path: Path
 def test_tf17_31_no_store_and_no_entry_is_not_ready(tmp_path: Path) -> None:
     folder = work(tmp_path)
     write_toml(folder, config_text(store=None, events=("missed",)))
-    line, nexts = refusal(setup_check(folder))
+    line, nexts = refusal(setup_check(folder), 4)
     assert "store" in line, line
     assert nexts, line
 
@@ -384,6 +384,6 @@ def test_tf17_32_a_failure_only_a_pending_file_carries_is_ready(tmp_path: Path) 
     r = setup_check(folder)
     assert r.code == 0, r.text
     write_toml(folder, config_text(junit_entry(old, "old"), junit_entry(new, "new"), store=store, events=("missed", "nope")))
-    line, _ = refusal(setup_check(folder))
+    line, _ = refusal(setup_check(folder), 4)
     assert "nope is carried by no" in line and "missed is carried" not in line and "missed, nope is carried" not in line, line
     assert CS_RECORD not in line and CS_REPLAY not in line, "no run id is something to type"

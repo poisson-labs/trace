@@ -48,7 +48,7 @@ class InitResult:
 @dataclass(frozen=True)
 class DoctorResult:
     """What ``doctor`` found: the report, its verdict and sentence, the exit code the command
-    gives (0 ready; 4 not ready; with ``setup``, 1 not ready), and, for a setup check that is
+    gives (0 ready; 4 not ready, with ``setup`` too), and, for a setup check that is
     not ready, the refusal the plain command prints in place of the report. ``next`` is None
     where no command would move anything: the only check that fails is a Prove that lacks what
     Trace imports."""
@@ -161,7 +161,7 @@ def init(
 
 def _init_agent(ns: argparse.Namespace) -> InitResult:
     """``init --agent``: the setup for the person's coding agent, written or printed."""
-    from poisson_trace import skills
+    from poisson_trace import setup, skills
 
     if not ns.agent:
         flag = "--repo" if ns.repo is not None else "--print"
@@ -178,7 +178,7 @@ def _init_agent(ns: argparse.Namespace) -> InitResult:
     typed = ["init", "--agent", *([] if ns.repo is None else [look.option("--repo", ns.repo)])]
     written = skills.write_setup(ns.repo, force=ns.force, typed=typed)
     doc = {
-        "schema": "poisson-trace.init/1",
+        "schema": setup.INIT_SCHEMA,
         "verdict": "ok",
         "sentence": written.sentence,
         "wrote": list(written.wrote),
@@ -192,10 +192,26 @@ def _init_agent(ns: argparse.Namespace) -> InitResult:
     return InitResult(doc, look.DONE, "\n".join(lines) + "\n")
 
 
+def _init_schema() -> str:
+    """The schema id of the document ``init --json`` prints, for the command line's stop
+    document; read only once the verb has stopped."""
+    from poisson_trace import setup
+
+    return setup.INIT_SCHEMA
+
+
+def _doctor_schema() -> str:
+    """The schema id of the document ``doctor --json`` prints, as ``_init_schema`` reads
+    ``init``'s."""
+    from poisson_trace import doctor as checks
+
+    return checks.SCHEMA
+
+
 def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
     """``poisson-trace doctor``: whether this environment is ready, one line per check; with
     ``setup``, the check a coding agent runs on the ``trace.toml`` it wrote, with the setup
-    check's exit codes (0 ready, 1 not ready, 2 a wrong setting)."""
+    check's exit codes (0 ready, 4 not ready, 2 a wrong setting)."""
     from poisson_trace import config as configuration
     from poisson_trace import doctor as checks
 
@@ -208,8 +224,8 @@ def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
         refusal = None
         if not ready:
             nexts = [c["next"] for c in report["checks"] if not c["ok"] and c["next"] is not None]
-            refusal = api.Refusal(report["sentence"], next=nexts, exit_code=look.REFUSED)
-        code = look.DONE if ready else look.REFUSED
+            refusal = api.Refusal(report["sentence"], next=nexts, exit_code=look.CHECK_FAILED)
+        code = look.DONE if ready else look.CHECK_FAILED
     else:
         report = checks.check(config)
         refusal = None

@@ -1,0 +1,139 @@
+{
+  "schema": "poisson-trace.chart/1",
+  "curve": [
+    {
+      "step": 3,
+      "at_risk": 160,
+      "died": 2,
+      "survival": 0.9875,
+      "var": null,
+      "lo": 0.975,
+      "hi": 1.0
+    },
+    {
+      "step": 4,
+      "at_risk": 158,
+      "died": 3,
+      "survival": 0.96875,
+      "var": null,
+      "lo": 0.9375,
+      "hi": 1.0
+    },
+    {
+      "step": 5,
+      "at_risk": 155,
+      "died": 1,
+      "survival": 0.9625,
+      "var": null,
+      "lo": 0.925,
+      "hi": 1.0
+    },
+    {
+      "step": 6,
+      "at_risk": 154,
+      "died": 2,
+      "survival": 0.95,
+      "var": null,
+      "lo": 0.9,
+      "hi": 1.0
+    },
+    {
+      "step": 7,
+      "at_risk": 152,
+      "died": 5,
+      "survival": 0.91875,
+      "var": null,
+      "lo": 0.8374999999999999,
+      "hi": 1.0
+    },
+    {
+      "step": 8,
+      "at_risk": 147,
+      "died": 1,
+      "survival": 0.9125,
+      "var": null,
+      "lo": 0.825,
+      "hi": 1.0
+    },
+    {
+      "step": 9,
+      "at_risk": 101,
+      "died": 1,
+      "survival": 0.90625,
+      "var": null,
+      "lo": 0.8125,
+      "hi": 1.0
+    },
+    {
+      "step": 10,
+      "at_risk": 94,
+      "died": 1,
+      "survival": 0.9,
+      "var": null,
+      "lo": 0.7999999999999999,
+      "hi": 1.0
+    },
+    {
+      "step": 11,
+      "at_risk": 89,
+      "died": 1,
+      "survival": 0.8937499999999999,
+      "var": null,
+      "lo": 0.7874999999999999,
+      "hi": 1.0
+    },
+    {
+      "step": 13,
+      "at_risk": 76,
+      "died": 2,
+      "survival": 0.88125,
+      "var": null,
+      "lo": 0.7625,
+      "hi": 1.0
+    },
+    {
+      "step": 14,
+      "at_risk": 71,
+      "died": 1,
+      "survival": 0.875,
+      "var": null,
+      "lo": 0.75,
+      "hi": 1.0
+    },
+    {
+      "step": 18,
+      "at_risk": 29,
+      "died": 1,
+      "survival": 0.8687499999999999,
+      "var": null,
+      "lo": 0.7374999999999999,
+      "hi": 1.0
+    },
+    {
+      "step": 20,
+      "at_risk": 23,
+      "died": 20,
+      "survival": 0.7437499999999999,
+      "var": null,
+      "lo": 0.41874999999999996,
+      "hi": 1.0
+    }
+  ],
+  "at": [
+    {
+      "step": 3,
+      "survival": 0.9875,
+      "lo": 0.975,
+      "hi": 1.0
+    }
+  ],
+  "causes": [
+    {
+      "cause": "tool",
+      "deaths": 41,
+      "f": 0.25625000000000003,
+      "lo": 0.0,
+      "hi": 0.58125
+    }
+  ]
+}

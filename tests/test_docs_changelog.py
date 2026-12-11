@@ -2,14 +2,14 @@
 and the three readers merged after 0.1.0a1's entry was written; and OR-54's entry for the
 OpenTelemetry reader, the first build after 0.1.0.
 
-The shape: an entry for 0.5.0 at the top; under it 0.4.0's; under it 0.3.0's; under it 0.2.0's, holding the OpenTelemetry reader; under it 0.1.0's
+The shape: an entry for 0.5.1 at the top; under it 0.5.0's; under it 0.4.0's; under it 0.3.0's; under it 0.2.0's, holding the OpenTelemetry reader; under it 0.1.0's
 entry as it was released, written for a reader who saw no pre-release, holding a line for
 every build of that release; under it the three pre-release entries, as they were published,
 unchanged.
 
 - TF5-50: the file opens ``# Changelog``; every entry is headed ``## VERSION — `` and a date,
-  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.5.0,
-  0.4.0, 0.3.0, 0.2.0, 0.1.0, 0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; an entry newer than 0.1.0 reads
+  ``pre-release`` or ``unreleased``, the form the release check reads; the entries are 0.5.1,
+  0.5.0, 0.4.0, 0.3.0, 0.2.0, 0.1.0, 0.1.0a1, 0.1.0rc2, 0.1.0rc1, in that order; an entry newer than 0.1.0 reads
   ``unreleased`` until the package's version reaches it, and a date from then; 0.1.0's carries
   its date. Entries are found by their version, not their place.
 - TF5-51: the three pre-release entries are byte for byte main's.
@@ -124,7 +124,7 @@ def test_tf5_50_the_shape() -> None:
     assert text.startswith("# Changelog\n")
     heads = [line for line in text.split("\n") if line.startswith("## ")]
     assert all(HEAD.fullmatch(line) for line in heads), [line for line in heads if not HEAD.fullmatch(line)]
-    versions = ["0.5.0", "0.4.0", "0.3.0", NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
+    versions = ["0.5.1", "0.5.0", "0.4.0", "0.3.0", NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
     entries = _entries()
     assert [version for version, _, _ in entries] == versions
     when = {version: said for version, said, _ in entries}

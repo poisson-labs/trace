@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.5.1 — unreleased
+
+### Added
+
+- **`trace` in `where` and `compare`.** The documents `where --json` and `compare --json`
+  print, and every `result.json` saved from this release on, carry `trace`, the version of
+  Trace that wrote them, right after `prove`. `versions` in a saved result already named it.
+  A verdict saved by an earlier Trace keeps the `result.json` it was saved with, so a bundle
+  written from it has no `trace`. `api.where` and `api.compare` results carry it too.
+- **The promise page lists every document.** `docs/handover.md` lists `import/1` and `ui/1`
+  beside the other seven, names `import/1` stable, and gives each document's verdict words,
+  with `stopped` in every set. A new section, "What the command line promises", holds the
+  first two words of `--version`, the options of `where` and `compare`, and exit 2 with
+  nothing on stdout for a counting verb given no failures.
+
+### Changed
+
+- **`doctor --setup` exits 4** when the setup is not ready, as `doctor` does; it exited 1.
+  What it prints is the same. A setup skill written by an earlier version does not say so:
+  `poisson-trace init --agent --force` writes it again.
+- **Trace installs on Python 3.11 or later**, with no upper bound. It is tested on Python
+  3.11, 3.12 and 3.13, the Pythons its classifiers name.
+- **A `[[import]]` file that begins `lemma:`** is read as a file name, as any other name is;
+  no reader or puller of that name was ever in the install.
+- **The development extra takes Tasks from 0.4.5**, without its verifiers extra, and the
+  three-tools recipe installs **Tasks 0.4.6**.
+
+### Fixed
+
+- **Ctrl-C under `--json` on `fix-check` and `changes`** prints the stop document at their
+  current number, `/2`; it printed `/1`.
+- **`import otel` and the year 10000.** A time at or past the year 10000, or below zero, is
+  read as no time instead of failing the import: a span with such a start is counted among
+  the spans with no start, one with such an end among the spans with no end, and an event or
+  a log record with such a time has no time of its own.
+
+### Docs
+
+- **The shared command-line rules**, copied whole into `docs/cli-look.md`, and Trace's own
+  notes beside them in `docs/cli-look-notes.md`: where Trace does not yet follow a rule, and
+  what ends each difference. How **`--by`** draws the bands: each label's band is drawn with
+  the labels, so a band can differ in its last digits between `--by kind` and `--by step`.
+  The **infra mark**, in `docs/how-it-decides.md`: the two places Trace reads it, and the one
+  string on which they differ.
+
 ## 0.5.0 — 2026-12-10
 
 ### Failures by kind

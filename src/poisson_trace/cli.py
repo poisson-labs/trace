@@ -37,6 +37,19 @@ _HELP_COLUMN = 15
 _BARE = ("--store", "--config")
 # the verbs that count failures, and whose results are delivered with --save, --out and --svg
 _COUNTING = ("where", "compare", "fix-check", "changes")
+# each verb that takes --json, and where the constant its document's schema id is written with
+# is read: the stop document Ctrl-C prints under --json carries the same id. It is read once
+# the verb has stopped, so a verb imports nothing more for it.
+_SCHEMAS: dict[str, Callable[[], str]] = {
+    "where": lambda: api._WHERE_SCHEMA,
+    "compare": lambda: api._COMPARE_SCHEMA,
+    "fix-check": lambda: api._FIX_CHECK_SCHEMA,
+    "changes": lambda: api._CHANGES_SCHEMA,
+    "runs": lambda: api._RUNS_SCHEMA,
+    "init": commands._init_schema,
+    "doctor": commands._doctor_schema,
+    "ui": lambda: api.UI_SCHEMA,
+}
 # the command's own option, which stays where it is written; --help before a verb is that
 # verb's help, as every other option before a verb is that verb's
 _KEPT = ("--version",)
@@ -479,7 +492,7 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             "command to run. It fixes nothing and asks nothing; it exits 4 when not ready.\n"
             "With --setup it is the check a coding agent runs on the trace.toml it wrote:\n"
             "the same, read as a setup needs it, and each [[import]] file not imported yet\n"
-            "read with its reader; ready exits 0, not ready 1 with error: and next: lines on\n"
+            "read with its reader; ready exits 0, not ready 4 with error: and next: lines on\n"
             "stderr, a wrong setting 2."
         ),
         epilog=_example(
@@ -493,7 +506,7 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         "--setup",
         action="store_true",
         help="check a trace.toml written for review, its [[import]] files included, with the "
-        "setup check's exit codes (0 ready, 1 not ready, 2 a wrong setting)",
+        "setup check's exit codes (0 ready, 4 not ready, 2 a wrong setting)",
     )
     tail(doctor)
     handover = verbs.add_parser(
@@ -961,8 +974,8 @@ def _main(session: look.Session) -> int:
         _name_line(ns)
     session.debug = ns.debug
     if getattr(ns, "json", False):
-        schema = f"poisson-trace.{ns.verb}/1"
-        session.render = lambda line: _stopped_json(schema, line)
+        schema = _SCHEMAS[ns.verb]
+        session.render = lambda line: _stopped_json(schema(), line)
     # the options the command line gave: the function is called with those alone
     typed = {w.split("=", 1)[0] for w in args if w.startswith("--")}
     try:
@@ -1155,7 +1168,12 @@ def _doctor(ns: argparse.Namespace, parser: look.Parser, typed: Collection[str])
         look.out(result.to_json())
         return int(result.exit_code)
     if result.refusal is not None:
-        raise result.refusal
+        # the setup check not ready: its error: and next: lines on stderr, at its own exit code,
+        # which a refusal raised would end at 1
+        for note in result.refusal.notes:
+            look.err(f"note: {note}\n")
+        look.error(result.refusal.message, result.refusal.next)
+        return int(result.exit_code)
     look.out(result.to_markdown())
     return int(result.exit_code)
 
