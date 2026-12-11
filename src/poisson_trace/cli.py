@@ -493,7 +493,7 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             "command to run. It fixes nothing and asks nothing; it exits 4 when not ready.\n"
             "With --setup it is the check a coding agent runs on the trace.toml it wrote:\n"
             "the same, read as a setup needs it, and each [[import]] file not imported yet\n"
-            "read with its reader; ready exits 0, not ready 1 with error: and next: lines on\n"
+            "read with its reader; ready exits 0, not ready 4 with error: and next: lines on\n"
             "stderr, a wrong setting 2."
         ),
         epilog=_example(
@@ -507,7 +507,7 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         "--setup",
         action="store_true",
         help="check a trace.toml written for review, its [[import]] files included, with the "
-        "setup check's exit codes (0 ready, 1 not ready, 2 a wrong setting)",
+        "setup check's exit codes (0 ready, 4 not ready, 2 a wrong setting)",
     )
     tail(doctor)
     handover = verbs.add_parser(
@@ -1174,7 +1174,12 @@ def _doctor(ns: argparse.Namespace, parser: look.Parser, typed: Collection[str])
         look.out(result.to_json())
         return int(result.exit_code)
     if result.refusal is not None:
-        raise result.refusal
+        # the setup check not ready: its error: and next: lines on stderr, at its own exit code,
+        # which a refusal raised would end at 1
+        for note in result.refusal.notes:
+            look.err(f"note: {note}\n")
+        look.error(result.refusal.message, result.refusal.next)
+        return int(result.exit_code)
     look.out(result.to_markdown())
     return int(result.exit_code)
 

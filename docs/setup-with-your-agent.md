@@ -137,7 +137,7 @@ one line for each thing checked, with one line per pending file:
 next: poisson-trace init
 ```
 
-Not ready is exit 1, with `error:` naming the first failing check and a `next:` line for
+Not ready is exit 4, with `error:` naming the first failing check and a `next:` line for
 each; a setting wrong under `trace.toml`'s rules (an unknown key, a tool not in the install,
 a name used twice, a required option missing) is exit 2 with the line it is on.
 
