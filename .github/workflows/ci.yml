@@ -34,8 +34,8 @@
 #   hold the floor. It stays off pull requests, where a new Prove would fail every one open
 #   for something none of them changed.
 # - newest-tasks: on main and every night, never on a pull request: the pull-request lane on
-#   Python 3.12 with the newest poisson-tasks the package index serves, with the verifiers
-#   extra the dev extra asks for, installed over the one the lanes were last green with. The
+#   Python 3.12 with the newest poisson-tasks the package index serves, as the dev extra asks
+#   for it, installed over the one the lanes were last green with. The
 #   three-tools recipe and its tests run Poisson Tasks, and the dev extra declares the oldest
 #   Tasks they read and no cap, so a later Tasks installs beside Trace, and this is the lane
 #   that says so when one stops writing or reading the recipe's tasks as Trace expects. Every
@@ -338,11 +338,11 @@ jobs:
           .venv/bin/python -m pip install --quiet -c .github/release/lanes-3.12.txt -e ".[dev]"
           .venv/bin/python --version
       # The constraints above hold the Tasks the lanes were last green with. This puts the newest
-      # Tasks over it, with the extra the dev extra asks for, no version named and no
-      # constraints, and the version line says which Tasks that is.
+      # Tasks over it, as the dev extra asks for it, no version named and no constraints, and
+      # the version line says which Tasks that is.
       - name: The newest Tasks on the package index, over the lanes' one
         run: |
-          .venv/bin/python -m pip install --quiet --upgrade "poisson-tasks[verifiers]"
+          .venv/bin/python -m pip install --quiet --upgrade "poisson-tasks"
           .venv/bin/poisson-tasks --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
@@ -429,7 +429,7 @@ jobs:
       # or above the pytest the lanes run with.
       - name: Poisson Tasks at its pin, its tokenizer file and pytest, for the three-tools recipe
         run: |
-          "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "poisson-tasks==0.4.4" "pytest>=9.2.0"
+          "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "poisson-tasks==0.4.6" "pytest>=9.2.0"
           "$RUNNER_TEMP/clean/bin/poisson-tasks" doctor --fix --yes
       - name: An empty folder, a home of its own, and the package that was installed
         run: |

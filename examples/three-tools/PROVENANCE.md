@@ -1,6 +1,6 @@
 # Where the tasks came from
 
-`tasks/depth-d1.jsonl` and `tasks/depth-d3.jsonl` were written by Poisson Tasks 0.4.4 (the
+`tasks/depth-d1.jsonl` and `tasks/depth-d3.jsonl` were written by Poisson Tasks 0.4.6 (the
 `poisson-tasks` package, from PyPI), with no model and no network, by this command, run in this
 folder:
 
