@@ -39,6 +39,11 @@ def installed() -> str:
     return importlib.metadata.version("poisson-prove")
 
 
+def trace_installed() -> str:
+    """The version of the Trace under test, as its installed distribution states it."""
+    return importlib.metadata.version("poisson-trace")
+
+
 def release(version: str) -> tuple[int, ...]:
     """The numbers a version opens with, for telling one at or above the floor from one below."""
     found = re.match(r"\d+(?:\.\d+)*", version)
@@ -72,7 +77,14 @@ def as_pinned(text: str, found: str | None = None) -> str:
     - a page's line of what made it, ``poisson-trace V · poisson-prove X``;
     - a figure's footer, ``Poisson Trace · Prove X ·``.
 
+    The ``"trace": {"version": V}`` member of a ``where`` or ``compare`` document, which names
+    the Trace that answered, is taken out whole (its key, its object, the comma and the space or
+    line break after it) when ``V`` is the installed Trace's version, so no pin moves with
+    Trace's own version; a ``trace`` member that holds anything else is left in, and shows. A
+    saved result's ``versions`` holds Trace's version as a string, not this member, and stays.
+
     Every other byte is left as it is. ``found`` is the installed Prove when not given."""
+    text = re.sub(rf'"trace":\s*\{{\s*"version":\s*"{re.escape(trace_installed())}"\s*\}},\s*', "", text)
     now = re.escape(installed() if found is None else found)
     text = re.sub(rf'("prove":\s*\{{[^{{}}]*?"version":\s*"){now}(")', rf"\g<1>{FORMAT_1_0}\g<2>", text)
     text = re.sub(rf'("prove":\s*"){now}(")', rf"\g<1>{FORMAT_1_0}\g<2>", text)
