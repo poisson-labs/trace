@@ -19,7 +19,7 @@ the recipe, its lanes and the clean install pin one Tasks.
   ``examples/`` imports ``poisson_tasks.taskset`` or ``poisson_tasks.export_verifiers``, read as
   imports and not as strings. Lane: PR.
 - **DH.22** ``generate`` on the lanes' Tasks writes the recipe's committed task files byte for
-  byte. Lane: PR.
+  byte. A trial Python has no classifier and no lanes file, so there it skips. Lane: PR.
 - **DH.37** The recipe's page, its ``PROVENANCE.md`` and ``ci.yml``'s clean-install job each
   name Tasks 0.4.6 and no other Tasks version. Each lanes file holds ``poisson-tasks==0.4.6``.
   The newest-Tasks job installs ``poisson-tasks`` with no version. No file under ``.github/``
@@ -36,6 +36,8 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 from docs_support import REPO, jobs
 
@@ -163,7 +165,10 @@ def test_dh_21_no_test_or_example_imports_what_the_verifiers_extra_brought() -> 
 def test_dh_22_generate_on_the_lanes_tasks_writes_the_committed_task_files(tmp_path: Path) -> None:
     import importlib.metadata
 
-    lanes = LANES / f"lanes-{sys.version_info.major}.{sys.version_info.minor}.txt"
+    running = f"{sys.version_info.major}.{sys.version_info.minor}"
+    if running not in _classified():
+        pytest.skip(f"Python {running} is a trial Python, with no lanes file")
+    lanes = LANES / f"lanes-{running}.txt"
     pinned = re.search(r"^poisson-tasks==(\S+)$", lanes.read_text(encoding="utf-8"), re.M)
     assert pinned, lanes
     assert importlib.metadata.version("poisson-tasks") == pinned.group(1), "this environment holds the lanes' Tasks"
