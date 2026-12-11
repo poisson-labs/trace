@@ -29,8 +29,9 @@ of the puller).
   files or a Prove store is refused by ``doctor --setup`` naming what it holds (the config
   itself reads: nothing opens the folder but ``doctor`` and ``init``).
 - TF17-20: a ``file`` that is an address to pull from (``langsmith:…``, ``braintrust:…``,
-  ``weave:…``, ``lemma:…``) whose puller is not in this install (``lemma``) is refused plainly
-  by every verb, naming the puller and saying to save the export as a file first.
+  ``weave:…``) whose puller is not in this install is refused plainly by every verb, naming the
+  puller and saying to save the export as a file first. Every puller Trace names is in this
+  install, so a stand-in name added to the pullers is the one that is not.
 - TF17-21: every verb reads the config and checks ``[[import]]``'s keys and types, and no verb
   but ``doctor`` and ``init`` opens the files: ``runs`` with an entry whose file is missing
   still lists the store's runs, and with an entry whose tool is unknown is refused.
@@ -51,7 +52,7 @@ from poisson_trace import config
 from names_support import tau2_copy
 from setup_support import scratch_home, work  # noqa: F401
 from setup_agent_support import (
-    PULLERS, READERS_HERE, config_text, import_entry, junit_entry, ragas_entry, ragas_pair,
+    READERS_HERE, config_text, import_entry, junit_entry, ragas_entry, ragas_pair,
     trace_in, write_toml,
 )
 
@@ -255,8 +256,13 @@ def test_tf17_19_a_folder_reads_at_the_config_level_and_opens_nothing(tmp_path: 
 # ---------- TF17-20 ----------
 
 
-@pytest.mark.parametrize("address", [f"{p}:{rest}" for p, rest in zip(PULLERS[3:], ("tr_1",), strict=True)])
-def test_tf17_20_an_address_to_pull_from_is_refused_naming_the_missing_puller(tmp_path: Path, address: str) -> None:
+#: A puller the install lacks: a name added to the pullers, with no reader of that name.
+STAND_IN = "standin"
+
+
+@pytest.mark.parametrize("address", [f"{STAND_IN}:tr_1"])
+def test_tf17_20_an_address_to_pull_from_is_refused_naming_the_missing_puller(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    monkeypatch.setattr(config, "PULLERS", (*config.PULLERS, STAND_IN))
     folder = work(tmp_path)
     puller = address.split(":", 1)[0]
     text = config_text(import_entry(address, "table", "pulled", case_column="c", outcome_column="o", failed=["x"]), store="s")

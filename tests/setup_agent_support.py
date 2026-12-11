@@ -116,8 +116,8 @@ INIT_KEYS = [
     "schema", "verdict", "sentence", "config_path", "stores", "events", "named", "prove",
     "equivalent_command", "next",
 ]
-#: The pullers an address names by its prefix; all but ``lemma`` are in this install.
-PULLERS = ("langsmith", "braintrust", "weave", "lemma")
+#: The pullers an address names by its prefix, each in this install.
+PULLERS = ("langsmith", "braintrust", "weave")
 #: Readers in this install that a refusal of an unknown tool must name; the install has more
 #: (promptfoo, Inspect, OpenAI Evals, LangSmith, Braintrust, Weave).
 READERS_HERE = ("deepeval", "ragas", "table", "junit")

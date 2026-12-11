@@ -3,8 +3,8 @@
 - OR-54: the three outputs the reader adds words of its own to (``otel_pins``: the top help, the
   import's help and the setup skill) are each main's text with the reader's additions and nothing
   else, and main's text pinned here is the one the newest pinned corpus holds for each. The
-  examples of a reader the install lacks name ``lemma``, which ``READERS`` lists after ``otel``
-  and no module of the install carries; the readers the docs tests count are eleven tools (with
+  examples of a reader the install lacks name ``lemma``, which neither ``READERS`` (``otel``
+  last) nor the pullers list and no module of the install carries; the readers the docs tests count are eleven tools (with
   Prove's stored runs, twelve sources), OpenTelemetry last, its page ``integrations/otel.md`` and
   its recipe ``from-opentelemetry.md``.
 """
@@ -56,7 +56,10 @@ def test_or_54_each_output_is_main_s_with_the_reader_s_additions(tmp_path: Path,
 def test_or_54_lemma_is_the_reader_the_install_lacks() -> None:
     from poisson_trace.ingest.cli import READERS, present
 
-    assert READERS.index("weave") < READERS.index("otel") < READERS.index("lemma")
+    from poisson_trace.config import PULLERS
+
+    assert READERS.index("weave") < READERS.index("otel") == len(READERS) - 1
+    assert "lemma" not in READERS and "lemma" not in PULLERS
     assert "otel" in present() and "lemma" not in present()
 
 
