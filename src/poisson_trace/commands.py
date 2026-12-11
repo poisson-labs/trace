@@ -192,6 +192,22 @@ def _init_agent(ns: argparse.Namespace) -> InitResult:
     return InitResult(doc, look.DONE, "\n".join(lines) + "\n")
 
 
+def _init_schema() -> str:
+    """The schema id of the document ``init --json`` prints, for the command line's stop
+    document; read only once the verb has stopped."""
+    from poisson_trace import setup
+
+    return setup.INIT_SCHEMA
+
+
+def _doctor_schema() -> str:
+    """The schema id of the document ``doctor --json`` prints, as ``_init_schema`` reads
+    ``init``'s."""
+    from poisson_trace import doctor as checks
+
+    return checks.SCHEMA
+
+
 def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
     """``poisson-trace doctor``: whether this environment is ready, one line per check; with
     ``setup``, the check a coding agent runs on the ``trace.toml`` it wrote, with the setup

@@ -42,6 +42,13 @@ from poisson_trace import core, look
 #: The schema id of the document ``ui --json`` prints, at its current number.
 UI_SCHEMA = "poisson-trace.ui/1"
 
+# the schema ids of the store verbs' documents, for the command line's stop document
+_RUNS_SCHEMA = core.RUNS_SCHEMA
+_WHERE_SCHEMA = core.WHERE_SCHEMA
+_COMPARE_SCHEMA = core.COMPARE_SCHEMA
+_FIX_CHECK_SCHEMA = core.FIX_CHECK_SCHEMA
+_CHANGES_SCHEMA = core.CHANGES_SCHEMA
+
 __all__ = [
     "Bundle",
     "BundleCheck",
