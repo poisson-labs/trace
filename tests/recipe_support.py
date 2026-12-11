@@ -32,7 +32,7 @@ targets, and ``task(value)``, the committed task (one line of a task file, read 
 value names. ``cfg`` holds the one axis of the spec files, whose value names one committed task;
 the episode's outcome is the label the task's own checker (``poisson_tasks.tasks.verify``)
 gives the calls the agent made; ``t`` is the number of calls; the horizon is the number of
-model calls a Tasks run allows (``poisson_tasks.taskset.MAX_MODEL_CALLS``, 32), not the task's
+model calls a Tasks run allows (``poisson_tasks.task_lines.MAX_MODEL_CALLS``, 32), not the task's
 own number of calls; ``meta["case_id"]`` is the axis value; and each call is a ``tool`` span
 of the episode's trace, in order.
 """
@@ -68,17 +68,16 @@ SPECS = {"before": EXAMPLE / "prove-before.toml", "after": EXAMPLE / "prove-afte
 TARGETS = {"before": "prove_rollout:before", "after": "prove_rollout:after"}
 RUNS = {"before": "agent before", "after": "agent after"}
 
-#: The versions the recipe uses: Tasks pinned here (Tasks 0.4.4 from PyPI), the one the lanes,
+#: The versions the recipe uses: Tasks pinned here (Tasks 0.4.6 from PyPI), the one the lanes,
 #: the page and the clean install hold; Prove at the floor Trace declares or above it.
-TASKS_VERSION = "0.4.4"
+TASKS_VERSION = "0.4.6"
 PROVE_VERSION = "0.4.0"
 TASKS_PIN = f"poisson-tasks=={TASKS_VERSION}"
-#: The oldest Tasks the dev extra declares: the first release whose task lines read without its
-#: verifiers extra, as the recipe reads them. The dev extra asks for that extra, since one test
-#: reads the model calls a Tasks run allows, which Tasks keeps beside it.
-TASKS_FLOOR = "0.4.3"
-TASKS_DEV = f"poisson-tasks[verifiers]>={TASKS_FLOOR}"
-HORIZON = 32  # the model calls a Tasks run allows: poisson_tasks.taskset.MAX_MODEL_CALLS at the pin
+#: The oldest Tasks the dev extra declares: the first release that keeps the model calls a Tasks
+#: run allows beside its task lines, so no test needs its verifiers extra.
+TASKS_FLOOR = "0.4.5"
+TASKS_DEV = f"poisson-tasks>={TASKS_FLOOR}"
+HORIZON = 32  # the model calls a Tasks run allows: poisson_tasks.task_lines.MAX_MODEL_CALLS at the pin
 #: The page's ``generate`` command, word for word.
 GENERATE = ("poisson-tasks", "generate", "--knob", "depth", "--levels", "1,3", "--tasks-per-level", "10", "--out", "tasks/")
 LEVELS = {"depth-d1.jsonl": ("depth:d1", 1), "depth-d3.jsonl": ("depth:d3", 3)}

@@ -10,9 +10,9 @@ docs check.
   fetches Tasks' tokenizer file, after the install of Trace and before the socket guard; never
   an editable install. The docs check, which runs every block of the page and with it the
   byte-for-byte comparison of what ``generate`` writes, comes after the guard (TF5-94).
-- TF20-73: the one Tasks: the development extra declares its floor, the first release whose
-  task lines read without its verifiers extra, and no other line of the repository's packaging
-  names Tasks; the page, the provenance and the job name the one version the lanes hold; Prove
+- TF20-73: the one Tasks: the development extra declares its floor, the first release that
+  keeps the model calls a Tasks run allows beside its task lines, with no extra, and no other
+  line of the repository's packaging names Tasks; the page, the provenance and the job name the one version the lanes hold; Prove
   is Trace's floor.
 - TF20-74: the recipe's page and its folder are not in the wheel, and the folder is in the
   source archive; the folder holds no machine's path and nothing shaped like a key, by the

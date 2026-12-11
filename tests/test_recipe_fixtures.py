@@ -50,7 +50,7 @@ the wrapper's contract is written once, in ``recipe_support``'s opening.
 - TF20-35: run whole, the page's two runs are complete and as declared: every task at the
   replicates, every outcome a checker's label, the old version failing and the new never.
 - TF20-36: the episode's horizon is the number of model calls a Tasks run allows, 32
-  (``poisson_tasks.taskset.MAX_MODEL_CALLS`` at the pin), not the task's own number of calls:
+  (``poisson_tasks.task_lines.MAX_MODEL_CALLS`` at the pin), not the task's own number of calls:
   on every task and seed of both versions, and on every try of the page's two stored runs, each
   try's ``t`` below it.
 """
@@ -450,7 +450,7 @@ def test_tf20_35_the_two_runs_are_complete_and_as_declared(ran: Ran) -> None:
 
 
 def test_tf20_36_the_horizon_is_the_model_calls_a_tasks_run_allows(ran: Ran) -> None:
-    from poisson_tasks.taskset import MAX_MODEL_CALLS
+    from poisson_tasks.task_lines import MAX_MODEL_CALLS
 
     assert MAX_MODEL_CALLS == HORIZON
     wrapper = load("prove_rollout")
