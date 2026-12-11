@@ -73,18 +73,39 @@ cd my-agent && head -7 bundle/handover.json
 `result.json` holds every number of the report. It is one of the JSON documents Trace writes,
 and each carries its schema id as its first key: `poisson-trace.where/1`,
 `poisson-trace.compare/1`, `poisson-trace.runs/1`, `poisson-trace.fix-check/2`,
-`poisson-trace.changes/2`, `poisson-trace.init/1` and `poisson-trace.doctor/1`. For every one
-of them, as `--json` prints it and as a bundle's `result.json` holds it:
+`poisson-trace.changes/2`, `poisson-trace.init/1`, `poisson-trace.doctor/1`,
+`poisson-trace.import/1` and `poisson-trace.ui/1`. For every one of them, as `--json` prints it
+and as a bundle's `result.json` holds it:
 
 - within one number, no public key is renamed or removed, and keys are only added;
 - a rename or a removal moves the number;
 - a public key is any key that does not start with an underscore;
 - keys that start with an underscore are internal and may change in any release.
 
-`poisson-trace.where/1`, `poisson-trace.compare/1` and `poisson-trace.fix-check/2` are stable
-under this promise: `where/1` and `compare/1` with `steps` and `timings`, and with
-`--timings-of`, which asks for the timings of named tries alone, and with `--scenario`, which
-adds `scenario`.
+`poisson-trace.where/1`, `poisson-trace.compare/1`, `poisson-trace.fix-check/2` and
+`poisson-trace.import/1` are stable under this promise: `where/1` and `compare/1` with `steps`
+and `timings`, and with `--timings-of`, which asks for the timings of named tries alone, and
+with `--scenario`, which adds `scenario`. `poisson-trace.ui/1` is under the promise and not
+named stable.
+
+The verdict words of each document: the closed set of words its `verdict` holds when the
+command did what was asked.
+
+| document | verdict words |
+|---|---|
+| `poisson-trace.where/1` | `ok` |
+| `poisson-trace.compare/1` | `different`, `no significant difference`, `too small to tell` |
+| `poisson-trace.runs/1` | `ok` |
+| `poisson-trace.fix-check/2` | `different`, `no significant difference`, `too small to tell` |
+| `poisson-trace.changes/2` | `ok` |
+| `poisson-trace.init/1` | `ok` |
+| `poisson-trace.doctor/1` | `ok`, `not ready` |
+| `poisson-trace.import/1` | `ok` |
+| `poisson-trace.ui/1` | `ok` |
+
+`stopped` is also in every set: it is the verdict of the document printed when Ctrl-C stopped
+the verb under `--json` (exit 130). That document holds `schema`, `verdict`, `sentence` and
+`next`, and nothing else.
 
 What the main keys of `result.json` mean:
 
@@ -100,7 +121,15 @@ What the main keys of `result.json` mean:
 | `timings` | on `where` and `compare` run with `--timings` or `--timings-of`: each try's step times. Optional; see [Steps and timings](#steps-and-timings) |
 | `scenario` | on `where` and `compare` run with `--scenario`: the one scenario read, right after `run` or `runs`. On `where`, `name`, the scenario's `rows` and the run's `run_rows`, as `{"name": "on_time_complaint", "rows": 120, "run_rows": 480}`; on `compare`, `name`, and each run's `rows` and `run_rows` under `a` and `b`. Optional: absent, not null, when the whole runs were read, so a document written without the option is as it was |
 | `cannot_say` | the sentences the report ends with: what this result cannot say |
+| `trace` | on `where` and `compare`, right after `prove`: the Trace that answered, as `{"version": V}`, where V is the installed Trace's version, the second word `--version` prints. Optional; see below |
 | `versions` | the versions of Trace and Prove that wrote it |
+
+`trace` is in `where/1` and `compare/1` as `--json` prints them, and in every `result.json`
+saved since the key was added; the CHANGELOG names that release. It is optional: a reader must
+accept a `where/1` or `compare/1` document without it. A stop document has none, and neither
+has a `result.json` saved by an earlier Trace, which a bundle written from it today hands over
+as it was saved. In a `result.json`, `versions.trace` has named the Trace that saved it since
+before this key.
 
 A number is a JSON number and never `NaN`; a value that is missing is null. The same inputs
 give the same bytes on macOS and on Linux, on every Python Trace declares, and with any numpy
@@ -162,8 +191,9 @@ cd my-agent && poisson-trace where latest --json
 | `labels` | the tries that reached this step, by the label the step had for each of them: a list of `{label, count}` with no zero counts. Two tries' third steps can be of different kinds, so one step can have several labels |
 
 A label is the kind of the step's span under `--by kind`, or `handoff` for a handoff between
-agents; under `--by step` it is the nearest name above it. `--by` changes the labels and
-nothing else: the step numbers and the counts are the same under both.
+agents; under `--by step` it is the nearest name above it. `--by` changes the labels; the step
+numbers and the counts are the same under both. Each label's band is drawn with the labels as
+the causes, so a band can differ in its last digits between `--by kind` and `--by step`.
 
 A handoff is one agent passing the conversation to another, as the OpenAI Agents
 instrumentation records it: a tool span that names no tool and is named `handoff` or
@@ -331,6 +361,22 @@ Renaming or removing a public key is a breaking change. The number at the end of
 it, and the CHANGELOG says so. Adding a key moves nothing, so a reader passes over a key it
 does not know. Trace's own tests hold every public key of each document as it is written
 today, and fail when one is renamed or removed without the number moving.
+
+## What the command line promises
+
+- **`--version`** prints one line whose first two words are `poisson-trace <version>`. Nothing
+  after them is promised, and a reader reads only those two. The Prove that answered is in
+  `where/1` and `compare/1` under `prove.version`, and the Trace under `trace.version`.
+- **`where RUN`** takes `--store ROOT`, `--event NAME` (repeatable), `--json`, and `--svg FILE`
+  with `--force` to replace a file that exists.
+- **`compare A B`** takes `--store ROOT`, `--event NAME` (repeatable), `--json` and
+  `--max-mde-hr X`.
+- **Exit 2, nothing on stdout,** with `--json` or without, when a counting verb (`where`,
+  `compare`, `fix-check`, `changes`) is given no `--event` and no `trace.toml` gives the
+  failures.
+- Each listed option keeps its name and meaning within this major version of Trace. An option
+  is removed only through the deprecation window: the old name keeps working for two minor
+  releases and at least 14 days, and prints one `note:` on stderr.
 
 ## The page, and the pages
 
