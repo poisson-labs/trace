@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-10
 
 ### Failures by kind
 
@@ -106,6 +106,11 @@
   - A line of exactly 256 MB that ends in a carriage return and a line feed, and any line of
     exactly 256 MB in a Collector's compressed batch, were refused as too long. The line
     ending is no longer counted.
+
+### Saving a result, and showing it
+
+- Saved verdict ids carry Trace's major.minor version, so every id saved by 0.4.0 has a new
+  id in 0.5.0.
 
 ## 0.4.0 — 2026-12-08
 
