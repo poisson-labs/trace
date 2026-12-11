@@ -1,0 +1,106 @@
+{
+  "format": "poisson.artifact/1",
+  "kind": "compare",
+  "id": "3d82ac9e57f13bfd",
+  "tool": "poisson-trace",
+  "tool_version": "0.5.0",
+  "created_at": "2026-12-10T00:00:00Z",
+  "inputs": {
+    "runs": [
+      "20261104T162926Z-b4d5",
+      "20261104T162928Z-1596"
+    ]
+  },
+  "settings": {
+    "events": [
+      "timeout",
+      "violated"
+    ],
+    "by": "kind",
+    "at": [],
+    "max_mde_hr": 1.5,
+    "alpha": 0.05,
+    "verdicts": null,
+    "from": {
+      "events": "flag",
+      "by": "default",
+      "at": "default",
+      "max_mde_hr": "flag",
+      "alpha": "default",
+      "verdicts": "default"
+    },
+    "stores": []
+  },
+  "summary": {
+    "verdict": "different",
+    "sentence": "failures come later after the change",
+    "detail": [
+      [
+        "Compared",
+        "before agent before against after agent after, on the same 4 inputs: 160 tries each. A try counts as failed when it ended timeout or violated."
+      ],
+      [
+        "Question",
+        "Step by step, among tries still going, did the after version fail more or less often? You asked to see that rate change 1.5-fold, either way."
+      ],
+      [
+        "Answer",
+        "Failures come later. 41 of 160 tries failed after and 72 of 160 before; if each input failed equally often under both versions, a gap at least this big, either way, would turn up less than once in 1,000 (counting tries as independent); after against before, the per-step failure rate is 0.22 times as high (0.14 to 0.35)."
+      ],
+      [
+        "Next",
+        "Compare how often each version fails overall: `poisson-trace fix-check \"agent before\" \"agent after\" --store store --event violated --event timeout --inputs all --max-mde X`, choosing X before you look."
+      ]
+    ]
+  },
+  "files": [
+    {
+      "path": "result.json",
+      "role": "result",
+      "media_type": "application/json",
+      "schema": "poisson-trace.compare/1",
+      "sha256": "116302dd7a3dc7758ea8df2d571ae5ff9ee0b9ac38711a54889aafc1e15f2395"
+    },
+    {
+      "path": "report.md",
+      "role": "report",
+      "media_type": "text/markdown",
+      "sha256": "aa1d307159abbf4d732dbfb10aa9849bde2d741ef237558ff5f51c62e0348131"
+    },
+    {
+      "path": "table.parquet",
+      "role": "table",
+      "media_type": "application/vnd.apache.parquet",
+      "schema": "poisson.table/1",
+      "sha256": "7ca3a43eb279d7917719434fbc3262ef36a9d3aa7ffbde242af4e4607d2598f3"
+    },
+    {
+      "path": "charts/curves.svg",
+      "role": "chart",
+      "media_type": "image/svg+xml",
+      "data": "charts/curves.json",
+      "sha256": "69edad2731a9a436e2696bf68944279c72a01c057c251023c4f58f6e68d43181"
+    },
+    {
+      "path": "charts/curves.json",
+      "role": "table",
+      "media_type": "application/json",
+      "schema": "poisson-trace.chart/1",
+      "sha256": "7cbd83300e28e55d77b208a48fc638c0361aa3cb45d744b4b737d6b41535ab64"
+    },
+    {
+      "path": "charts/hazard-ratio.svg",
+      "role": "chart",
+      "media_type": "image/svg+xml",
+      "data": "charts/hazard-ratio.json",
+      "sha256": "2bf51fb8c3a025ecd9dd53eeac4b86238897469e62c8e9511020ea74176ad49b"
+    },
+    {
+      "path": "charts/hazard-ratio.json",
+      "role": "table",
+      "media_type": "application/json",
+      "schema": "poisson-trace.chart/1",
+      "sha256": "587c1ce54c590cb2f455ba84f7123bfe1d185e785342911663c1aa2f9afff794"
+    }
+  ]
+}

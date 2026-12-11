@@ -1,0 +1,91 @@
+{
+  "format": "poisson.artifact/1",
+  "kind": "where",
+  "id": "c8fb4d225786c661",
+  "tool": "poisson-trace",
+  "tool_version": "0.5.0",
+  "created_at": "2026-12-10T00:00:00Z",
+  "inputs": {
+    "runs": [
+      "20261104T162928Z-1596"
+    ]
+  },
+  "settings": {
+    "events": [
+      "timeout",
+      "violated"
+    ],
+    "by": "kind",
+    "at": [
+      3
+    ],
+    "boot": 1000,
+    "seed": 0,
+    "from": {
+      "events": "flag",
+      "by": "default",
+      "at": "flag",
+      "boot": "default",
+      "seed": "default"
+    },
+    "stores": []
+  },
+  "summary": {
+    "verdict": "ok",
+    "sentence": "41 of 160 tries failed; each one's last step was a tool call (not necessarily the cause)",
+    "detail": [
+      [
+        "Read",
+        "agent after (mock-agent): 160 tries, each placed at the step where it stopped."
+      ],
+      [
+        "Question",
+        "At which step do failing tries stop?"
+      ],
+      [
+        "Answer",
+        "41 of 160 failed. Each failure's last step was a tool call (not necessarily the cause), between step 3 and step 20."
+      ],
+      [
+        "Next",
+        "See whether a change moved this: `poisson-trace compare \"agent before\" \"agent after\" --store store --event violated --event timeout --max-mde-hr X`, choosing X before you look."
+      ]
+    ]
+  },
+  "files": [
+    {
+      "path": "result.json",
+      "role": "result",
+      "media_type": "application/json",
+      "schema": "poisson-trace.where/1",
+      "sha256": "93974d10032e91b8480132f436730fb196241422a6f38afd8b4d3b2260bb1e56"
+    },
+    {
+      "path": "report.md",
+      "role": "report",
+      "media_type": "text/markdown",
+      "sha256": "cd551e7b7f74494e77961c3fb675f69137821724139ac98058c159397fc47c9f"
+    },
+    {
+      "path": "table.parquet",
+      "role": "table",
+      "media_type": "application/vnd.apache.parquet",
+      "schema": "poisson.table/1",
+      "sha256": "a85d7e01fb70c9631c9a4d4ccee0aa4d1449bd066825185494d01946ccc4fcbf"
+    },
+    {
+      "path": "charts/curve.svg",
+      "role": "chart",
+      "media_type": "image/svg+xml",
+      "data": "charts/curve.json",
+      "sha256": "e8d06780e238e1fedc05589137d7dfb070d734195e60d386f4bb43286b5a82e3"
+    },
+    {
+      "path": "charts/curve.json",
+      "role": "table",
+      "media_type": "application/json",
+      "schema": "poisson-trace.chart/1",
+      "sha256": "3733e1a53efa79dd3cc6f92368659c3e96ededa0390589922c796f33a6af1321"
+    }
+  ]
+}

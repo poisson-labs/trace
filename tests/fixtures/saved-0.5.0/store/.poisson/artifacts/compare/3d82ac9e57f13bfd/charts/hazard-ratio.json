@@ -1,0 +1,10 @@
+{
+  "schema": "poisson-trace.chart/1",
+  "hazard_ratio": 0.22478451263129967,
+  "hazard_ratio_lo": 0.14401454323250534,
+  "hazard_ratio_hi": 0.3508539900537372,
+  "mde_hazard_ratio": 1.8896879155015,
+  "max_mde_hr": 1.5,
+  "alpha": 0.05,
+  "cells": 4
+}

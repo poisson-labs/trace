@@ -1233,3 +1233,29 @@ The files at the 256 MB line limit are not here: the tests make them, sparse whe
 system allows, and pack the framed one with Zstandard.
 
 The recipe's opening says what each file holds.
+
+## Added for reading back a verdict 0.5.0 saved
+
+`saved-0.5.0/store/.poisson/` holds what poisson-trace 0.5.0 saved into a store: the `where`
+verdict `where/c8fb4d225786c661` and the `compare` verdict `compare/3d82ac9e57f13bfd`, and the
+store's `store.json` as 0.5.0 left it. They were written on 2026-12-11 by `saved-0.5.0/make.py`
+with poisson-trace 0.5.0 and poisson-prove 0.4.0, both from PyPI, in an environment of their own
+under Python 3.12.13 (numpy 2.5.4, scipy 1.18.1, pandas 3.1.1, pyarrow 26.0.1). The wheel
+installed was `poisson_trace-0.5.0-py3-none-any.whl`, SHA-256
+`f5aa9576051a5d1c0f53207b146615d33408e24d7c02a6e43cdbf2a8d7f26efa`, the one the 0.5.0 release
+published. No model was called and nothing was fetched but the two packages and their
+dependencies.
+
+```
+python tests/fixtures/saved-0.5.0/make.py tests/fixtures/saved-0.5.0
+```
+
+The recipe runs `where "agent after" --store store --event violated --event timeout --at 3 --out
+bw --json` and `compare "agent before" "agent after" --store store --event violated --event
+timeout --max-mde-hr 1.5 --out bc --json` on a copy of `prove-stores/prove-0.1.3`, through 0.5.0's
+own command line in one process. The clock 0.5.0 stamps a save with is set to
+`2026-12-10T00:00:00Z`, the day 0.5.0 was released, so a second run writes the same files byte
+for byte (checked: two runs, no difference). Without that, the files differ between runs only in
+the times: `created_at` in each `artifact.json` and `first_write` in `store.json`. The pages a
+save also builds, and the `bw/` and `bc/` folders, are not kept. Nothing is edited after the
+recipe wrote it.
