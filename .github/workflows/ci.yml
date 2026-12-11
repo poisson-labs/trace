@@ -20,6 +20,10 @@
 #   lane and the math lane on Python 3.11, 3.12 and 3.13, with ruff and mypy --strict on each,
 #   which is what a release runs on each of them. Each Python runs on macOS and on Linux, so
 #   the whole suite meets both systems the package declares on every Python it declares.
+#   Python 3.14 runs the same steps on both systems as a trial: its cells may fail without
+#   failing the job, and they say whether the package works there before it claims that
+#   Python. A trial cell has no lanes file, so pip resolves the newest versions the package
+#   allows, and the cell writes what it installed to the job's summary.
 # - floors: on main and every night, never on a pull request: the pull-request lane, the slow
 #   lane, the math lane and lane J on Python 3.11 with numpy and scipy installed at exactly
 #   the oldest versions pyproject.toml declares, each read from the one line that declares
@@ -205,7 +209,17 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest]
         python: ["3.11", "3.12", "3.13"]
+        trial: [false]
+        # a newer Python, run as a trial: these cells may fail without failing the job
+        include:
+          - os: macos-latest
+            python: "3.14"
+            trial: true
+          - os: ubuntu-latest
+            python: "3.14"
+            trial: true
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.trial }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,6 +244,16 @@ jobs:
       # .github/release/lanes-*.txt records.
       - name: The packages this environment holds, as pip writes constraints
         run: .venv/bin/python -m pip freeze --exclude-editable
+      # a trial cell installs the newest versions the package allows; its summary says which
+      - name: What the trial cell installed
+        if: matrix.trial
+        run: |
+          {
+            echo "Python ${{ matrix.python }} on ${{ matrix.os }}, a trial cell, installed:"
+            echo '```'
+            .venv/bin/python -m pip freeze --exclude-editable
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
