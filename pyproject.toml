@@ -8,7 +8,7 @@ version = "0.5.0"
 description = "Finds the step where runs fail and sorts each failure into one of 13 types."
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.11"
 authors = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
 maintainers = [{ name = "Poisson Labs", email = "work@poissonlabs.ai" }]
 keywords = ["survival-analysis", "kaplan-meier", "agents", "evaluation", "traces"]
