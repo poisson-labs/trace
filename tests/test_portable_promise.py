@@ -3,7 +3,8 @@
 The form of the documents does not change: every float in every document is written as
 ``json.dumps`` writes a Python float, and no number is written as a string; the function that
 writes them, ``report.json_text``, is the one main had; and the tests that hold each document's
-public keys, with their lines in ``tests/frozen.sha256``, are the ones main had. No schema id in
+public keys, with their lines in ``tests/frozen.sha256``, are ``KEY_TESTS``: main's, but for the
+promise that now covers ``import/1`` and ``ui/1`` and holds the ``trace`` key. No schema id in
 ``src/`` or ``docs/`` changes.
 
 The docs say that the same inputs give the same bytes on macOS and on Linux, on every Python Trace
@@ -32,10 +33,11 @@ BUNDLED = ("where", "compare", "fix-check", "changes")
 
 #: ``report.json_text`` as main wrote it: the SHA-256 of its source.
 JSON_TEXT = "cd6a95146770cb215d1f4fea32c2576ecd64177a24edf88fb3f868523bbe3536"
-#: The tests that hold each document's public keys, and their lines as main held them.
+#: The tests that hold each document's public keys, and their lines: main's, but for the two the
+#: promise of ``import/1``, ``ui/1`` and the ``trace`` key changed.
 KEY_TESTS = {
-    "tests/json_promise_pins.py": "c5e8a9aa50fefc01b544d4e83e93a443ca21921e02eb1f4de8ccdc86d0a4700f",
-    "tests/test_json_promise.py": "bf419507d0330fc83ca674bc06863dd25766adb0dec6befb340d97410880508c",
+    "tests/json_promise_pins.py": "52fb855e87a1b9eebfe9cb7d979912fa2f04b08c1bccb7df369a0ad84028b605",
+    "tests/test_json_promise.py": "1e58afeb14c2362317fdfbdf9840b8b76342f1403df79552ebf20ca00e8b1fef",
     "tests/test_steps_timings_promise.py": "1c3a594b9e71f1f605643c18f35147bf3c51c24cd3a47692f28e6d8403942f20",
 }
 #: Every schema id that ``src/`` and ``docs/`` name.
