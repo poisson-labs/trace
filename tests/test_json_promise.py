@@ -8,7 +8,8 @@
 
 Each case below is a document as the suite's own workspace gives it (``api_support.workspace``:
 the committed Prove store, two table imports, two JUnit imports and a config), run through the
-command line in-process. Its public keys are held to those pinned in ``json_promise_pins``, which
+command line in-process; an import's case runs through the import's own command. The schema ids
+the cases name are the ones ``docs/handover.md`` lists. Its public keys are held to those pinned in ``json_promise_pins``, which
 were taken from the same cases on the main that made the promise. Every pinned key must still be
 there under the same schema id. A key that is not pinned is an addition and passes.
 
@@ -22,12 +23,14 @@ them, and the keys inside are not pinned.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
-from api_support import VERBS_ARGV, cli, workspace
+from api_support import IMPORT_ARGV, VERBS_ARGV, cli, cli_import, workspace
+from conftest import FIXTURES
 from json_promise_pins import COMMON, EXTRA, SCHEMA
 
 #: The objects whose keys are the run's or the user's, not Trace's, by their own key.
@@ -47,6 +50,16 @@ SETUP_ARGV: dict[str, list[str]] = {
     "doctor --setup": ["doctor", "--setup", "--config", "conf/trace.toml", "--json"],
 }
 
+#: The import's document, from two readers, each through the import's own command; and the pages'.
+IMPORTED: dict[str, list[str]] = {
+    "import table --json": [*IMPORT_ARGV["table"], "--json"],
+    "import junit --json": [*IMPORT_ARGV["junit"], "--json"],
+}
+PAGES_ARGV: dict[str, list[str]] = {"ui --json": ["ui", "--store", "store", "--json"]}
+
+#: The page that makes the promise.
+HANDOVER = FIXTURES.parent.parent / "docs" / "handover.md"
+
 
 def _cases() -> dict[str, tuple[list[str], bool]]:
     """Each case's words and whether its document is the bundle's ``result.json``."""
@@ -56,6 +69,8 @@ def _cases() -> dict[str, tuple[list[str], bool]]:
     for name in BUNDLED:
         cases[f"{name} --out"] = ([*VERBS_ARGV[name], "--out", "bundle"], True)
     for name, argv in SETUP_ARGV.items():
+        cases[name] = (argv, False)
+    for name, argv in {**IMPORTED, **PAGES_ARGV}.items():
         cases[name] = (argv, False)
     return cases
 
@@ -97,7 +112,7 @@ def document(tmp: Path, case: str) -> Any:
     work = workspace(tmp)
     if case == "init --agent":
         (work / "repo").mkdir()
-    ran = cli(work, argv)
+    ran = (cli_import if case in IMPORTED else cli)(work, argv)
     assert ran.code == 0, ran.text
     if bundled:
         return json.loads((work / "bundle" / "result.json").read_text(encoding="utf-8"))
@@ -117,11 +132,21 @@ def test_every_case_is_pinned() -> None:
     assert groups == set(COMMON)
 
 
+def listed() -> set[str]:
+    """The schema ids the page lists: those of the sentence that says each document carries its
+    schema id as its first key."""
+    text = " ".join(HANDOVER.read_text(encoding="utf-8").split())
+    sentence = next(s for s in re.split(r"(?<=[.:])\s", text) if "carries its schema id" in s)
+    rest = text[text.index(sentence) + len(sentence):]
+    return set(re.findall(r"`(poisson-trace\.[a-z-]+/\d+)`", rest.split(". ", 1)[0]))
+
+
 def test_the_promise_covers_each_schema_it_names() -> None:
     named = {"poisson-trace.where/1", "poisson-trace.compare/1", "poisson-trace.runs/1",
              "poisson-trace.fix-check/2", "poisson-trace.changes/2", "poisson-trace.init/1",
-             "poisson-trace.doctor/1"}
+             "poisson-trace.doctor/1", "poisson-trace.import/1", "poisson-trace.ui/1"}
     assert set(SCHEMA.values()) == named
+    assert listed() == named, sorted(listed() ^ named)
     bundled = {SCHEMA[c] for c in CASES if CASES[c][1]}
     assert bundled == {"poisson-trace.where/1", "poisson-trace.compare/1",
                        "poisson-trace.fix-check/2", "poisson-trace.changes/2"}
