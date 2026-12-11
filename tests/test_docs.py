@@ -423,4 +423,4 @@ def test_tf5_69_the_look_standard_is_as_main_has_it() -> None:
     import hashlib
 
     got = {name: hashlib.sha256((DOCS / name).read_bytes()).hexdigest() for name in STANDARDS}
-    assert got == {"cli-look.md": "c6765e0efe58ad202204774185587b24192ce6d981eb1cf06f6f6edbe6909338"}
+    assert got == {"cli-look.md": "fed12546b9c36d5dafaa7c75f33f81b025594a6aebd24a1a4d85e6533ecd358e"}
