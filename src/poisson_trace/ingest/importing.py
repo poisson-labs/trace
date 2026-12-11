@@ -66,7 +66,6 @@ READERS: tuple[str, ...] = (
     "braintrust",
     "weave",
     "otel",
-    "lemma",
 )
 
 SCHEMA = "poisson-trace.import/1"
