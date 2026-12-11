@@ -123,6 +123,17 @@ inputs it flags, about one in twenty at most is a false alarm. The report also s
 design could not have flagged: with few repeats of an input, even a complete flip cannot stand
 out, and an input with no flag is not an input that did not change.
 
+## A try the harness failed
+
+Prove marks a try its harness failed, rather than the agent, with an error that begins
+`infra: `: the word, a colon and a space. Trace reads the mark in two places. The tally of
+tries with no outcome, counted as Prove counts it, takes a try as a harness failure when its
+error begins `infra: `, with the space. The failures by kind put a try under `crash` when its
+error begins `infra:`, with or without the space. The two marks differ on one string only: an
+error that begins `infra:` with no space after the colon is a `crash` in the failures by kind,
+and not a harness failure in the tally. Prove never writes such an error, so on a run Prove
+recorded the two agree.
+
 ## What no test here covers
 
 - Looking after every few tries and stopping when the verdict reads well. The stated level
