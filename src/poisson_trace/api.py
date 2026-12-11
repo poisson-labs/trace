@@ -530,6 +530,7 @@ class WhereResult(_Counting):
     """``poisson-trace where``: where in the workflow one run's episodes died. ``scenario`` is
     the scenario read, its name and rows, or None when the whole run was read."""
 
+    trace: dict[str, str]
     run: dict[str, Any]
     scenario: dict[str, Any] | None
     clock: dict[str, Any]
@@ -582,6 +583,7 @@ class CompareResult(_TwoRuns):
     """``poisson-trace compare``: a before (A) and an after (B), compared. ``scenario`` is the
     scenario read, its name and each run's rows, or None when the whole runs were read."""
 
+    trace: dict[str, str]
     scenario: dict[str, Any] | None
     clock: dict[str, Any]
     at: list[dict[str, Any]]

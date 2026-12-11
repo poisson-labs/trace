@@ -1660,6 +1660,14 @@ def _with_tail(doc: Mapping[str, Any], tail: Mapping[str, Any]) -> dict[str, Any
     return out
 
 
+def _trace_key() -> dict[str, str]:
+    """The Trace that answered, by the installed distribution's version: the version a saved
+    result's ``versions`` names."""
+    from poisson_trace import saved
+
+    return {"version": saved.trace_version()}
+
+
 def _result_document(
     printed: Mapping[str, Any],
     data: Mapping[str, Any],
@@ -2413,6 +2421,7 @@ def where(ns: argparse.Namespace) -> Counted:
     data: dict[str, Any] = {
         "schema": WHERE_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
+        "trace": _trace_key(),
         "run": _header(run, manifest, placement),
         # only when one scenario was read: a document without it is the whole run's
         **({} if chosen is None else {"scenario": chosen}),
@@ -2792,6 +2801,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     data: dict[str, Any] = {
         "schema": COMPARE_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
+        "trace": _trace_key(),
         "runs": {
             "a": _header(run_a, manifest_a, placement_a),
             "b": _header(run_b, manifest_b, placement_b),
