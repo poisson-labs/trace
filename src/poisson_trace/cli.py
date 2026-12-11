@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import importlib
 import json
 import sys
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -37,6 +38,19 @@ _HELP_COLUMN = 15
 _BARE = ("--store", "--config")
 # the verbs that count failures, and whose results are delivered with --save, --out and --svg
 _COUNTING = ("where", "compare", "fix-check", "changes")
+# each verb that takes --json, and the module and constant its document's schema id is written
+# with: the stop document Ctrl-C prints under --json carries the same id. A module is read only
+# once the verb has stopped, so a verb imports nothing more for it.
+_SCHEMAS: dict[str, tuple[str, str]] = {
+    "where": ("poisson_trace.core", "WHERE_SCHEMA"),
+    "compare": ("poisson_trace.core", "COMPARE_SCHEMA"),
+    "fix-check": ("poisson_trace.core", "FIX_CHECK_SCHEMA"),
+    "changes": ("poisson_trace.core", "CHANGES_SCHEMA"),
+    "runs": ("poisson_trace.core", "RUNS_SCHEMA"),
+    "init": ("poisson_trace.setup", "INIT_SCHEMA"),
+    "doctor": ("poisson_trace.doctor", "SCHEMA"),
+    "ui": ("poisson_trace.api", "UI_SCHEMA"),
+}
 # the command's own option, which stays where it is written; --help before a verb is that
 # verb's help, as every other option before a verb is that verb's
 _KEPT = ("--version",)
@@ -846,6 +860,11 @@ def _first_verb(
     return None
 
 
+def _schema(module: str, name: str) -> str:
+    """The schema id a verb's own document is written with, at its current number."""
+    return str(getattr(importlib.import_module(module), name))
+
+
 def _stopped_json(schema: str, line: str) -> str:
     """The stopped line as the verb's JSON document: stdout stays one document."""
     verdict, _, sentence = line.partition("  ")
@@ -961,8 +980,8 @@ def _main(session: look.Session) -> int:
         _name_line(ns)
     session.debug = ns.debug
     if getattr(ns, "json", False):
-        schema = f"poisson-trace.{ns.verb}/1"
-        session.render = lambda line: _stopped_json(schema, line)
+        module, name = _SCHEMAS[ns.verb]
+        session.render = lambda line: _stopped_json(_schema(module, name), line)
     # the options the command line gave: the function is called with those alone
     typed = {w.split("=", 1)[0] for w in args if w.startswith("--")}
     try:

@@ -30,6 +30,13 @@ from poisson_trace import look
 from poisson_trace.look import count
 from poisson_trace.stats import portable
 
+#: The schema id each verb's document is written with, at its current number.
+RUNS_SCHEMA = "poisson-trace.runs/1"
+WHERE_SCHEMA = "poisson-trace.where/1"
+COMPARE_SCHEMA = "poisson-trace.compare/1"
+FIX_CHECK_SCHEMA = "poisson-trace.fix-check/2"
+CHANGES_SCHEMA = "poisson-trace.changes/2"
+
 # The by-input reading's seeded sign assignments, when there are too many to enumerate.
 _DRAWS = 100_000
 # The most bootstrap resamples where takes: a thousand times the default.
@@ -2136,7 +2143,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     else:
         following = _next(index, "where", (traced,), ns)
     doc = {
-        "schema": "poisson-trace.runs/1",
+        "schema": RUNS_SCHEMA,
         "verdict": "ok",
         "sentence": sentence,
         "store": ns.store,
@@ -2404,7 +2411,7 @@ def where(ns: argparse.Namespace) -> Counted:
     # the median step of the failed tries: the lower middle one where their number is even
     median = failed_steps[(len(failed_steps) - 1) // 2] if failed_steps else None
     data: dict[str, Any] = {
-        "schema": "poisson-trace.where/1",
+        "schema": WHERE_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
         "run": _header(run, manifest, placement),
         # only when one scenario was read: a document without it is the whole run's
@@ -2783,7 +2790,7 @@ def compare(ns: argparse.Namespace) -> Counted:
             timings[arm], lines = _timings(ns, read, side)
             timings_lines += lines
     data: dict[str, Any] = {
-        "schema": "poisson-trace.compare/1",
+        "schema": COMPARE_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
         "runs": {
             "a": _header(run_a, manifest_a, placement_a),
@@ -3302,7 +3309,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
     configs = {h: arm_old[h].config for h in compared}
     block = _changes_block(counts, configs, ns.alpha)
     data: dict[str, Any] = {
-        "schema": "poisson-trace.fix-check/2",
+        "schema": FIX_CHECK_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
         "runs": {"old": header_old, "new": header_new},
         "gap_seconds": gap,
@@ -3569,7 +3576,7 @@ def changes(ns: argparse.Namespace) -> Counted:
     ]
     gap = abs((_started(run_b, manifest_b) - _started(run_a, manifest_a)).total_seconds())
     data: dict[str, Any] = {
-        "schema": "poisson-trace.changes/2",
+        "schema": CHANGES_SCHEMA,
         "prove": {"version": poisson_prove.__version__, "store": _store_shown(ns)},
         "runs": {
             "a": _paired_header(run_a, manifest_a, tally_a),

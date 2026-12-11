@@ -39,6 +39,9 @@ from typing import Any, ParamSpec, TypeVar
 
 from poisson_trace import core, look
 
+#: The schema id of the document ``ui --json`` prints, at its current number.
+UI_SCHEMA = "poisson-trace.ui/1"
+
 __all__ = [
     "Bundle",
     "BundleCheck",
@@ -1288,7 +1291,7 @@ def build_pages(store: Any, *, config: Any = None) -> PagesResult:
         raise Refusal(f"cannot write the pages into {listing.store}: {look.why(e)}") from None
     location = index_of[stores[0][1]].resolve().as_uri()
     return PagesResult(
-        schema="poisson-trace.ui/1",
+        schema=UI_SCHEMA,
         verdict="ok",
         sentence=f"pages at {location}",
         location=location,

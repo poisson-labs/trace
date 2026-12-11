@@ -161,7 +161,7 @@ def init(
 
 def _init_agent(ns: argparse.Namespace) -> InitResult:
     """``init --agent``: the setup for the person's coding agent, written or printed."""
-    from poisson_trace import skills
+    from poisson_trace import setup, skills
 
     if not ns.agent:
         flag = "--repo" if ns.repo is not None else "--print"
@@ -178,7 +178,7 @@ def _init_agent(ns: argparse.Namespace) -> InitResult:
     typed = ["init", "--agent", *([] if ns.repo is None else [look.option("--repo", ns.repo)])]
     written = skills.write_setup(ns.repo, force=ns.force, typed=typed)
     doc = {
-        "schema": "poisson-trace.init/1",
+        "schema": setup.INIT_SCHEMA,
         "verdict": "ok",
         "sentence": written.sentence,
         "wrote": list(written.wrote),
