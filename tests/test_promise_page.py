@@ -47,7 +47,9 @@ the exit for a counting verb given no failures, and the deprecation window.
   ``<verb> --help`` prints, and nothing on stderr. Lane: NP.
 - **DH.44** In every output of the look corpus, each problem's ``next:`` command (rule 4 of
   ``docs/cli-look.md``: the ``next:`` lines under an ``error:`` on stderr) starts with
-  ``poisson-trace``, or is an install command where what is missing is an install. Lane: PR.
+  ``poisson-trace``, or is an install command where what is missing is an install. A report's
+  ``next:`` on stdout may be advice rather than one command (``fix-check``'s, when it cannot
+  tell yet): the notes page records that under rule 13. Lane: PR.
 - **DH.45** Under ``--json``, a failure after the work started and an unexpected failure exit 3
   with stdout empty and one ``error:`` line. Lane: PR.
 """

@@ -53,6 +53,7 @@ OPEN_DIFFERENCES: dict[str, tuple[frozenset[int], tuple[str, ...]]] = {
     "exit 3 prints no document": (frozenset({9}), ("exit 3",)),
     "numbers in Trace's own forms": (frozenset({10}), ()),
     "no questionary for init's menus": (frozenset({16}), ("questionary",)),
+    "fix-check's next: is advice, not one command": (frozenset({13}), ("fix-check",)),
 }
 #: The two forms of ``Ends:``.
 ENDS = (
