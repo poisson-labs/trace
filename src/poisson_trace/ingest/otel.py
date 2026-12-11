@@ -635,6 +635,9 @@ _DEPTH = 64
 #: The most digits of a number written as text that are read as a number: Python converts no
 #: more by default, and the reader converts no more whatever the interpreter is set to.
 _DIGITS = 4300
+#: 10000-01-01T00:00:00Z in nanoseconds since the epoch: the first instant past the last date
+#: Python holds. A time is at least 0 and below it.
+_YEAR_10000 = 253_402_300_800_000_000_000
 
 
 class _TooDeep(Exception):
@@ -787,16 +790,21 @@ def _hex_id(value: Any, width: int) -> str | None:
 
 
 def _nanos(value: Any) -> int | None:
-    """A time in nanoseconds since the epoch, written as a number or as its digits."""
+    """A time in nanoseconds since the epoch, written as a number or as its digits. The number
+    read is a time only from the epoch to the end of the year 9999, the last a date holds; any
+    other number, however it is written, is no time."""
     if isinstance(value, bool):
         return None
+    found: int | None = None
     if isinstance(value, int):
-        return value
-    if isinstance(value, float):
-        return int(value) if value.is_integer() else None
-    if isinstance(value, str) and value.strip().isdigit():
-        return _whole(value.strip())
-    return None
+        found = value
+    elif isinstance(value, float):
+        found = int(value) if value.is_integer() else None
+    elif isinstance(value, str) and value.strip().isdigit():
+        found = _whole(value.strip())
+    if found is None or not 0 <= found < _YEAR_10000:
+        return None
+    return found
 
 
 def _status(raw: Mapping[str, Any]) -> int:
