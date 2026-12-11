@@ -18,8 +18,8 @@ system: ``portable``, and the full matrix, which runs on Linux and on macOS.
   a script under ``.github/lanes/`` it runs, names each of those, in what it runs or holds and not
   in a comment alone.
 - TF5-93: the slow lane (``-m slow``), lane J (``-m lane_j``, which reads the package index
-  for DeepEval and Ragas) and the full matrix (Python 3.11, 3.12 and 3.13) run on a push to
-  ``main`` and on the schedule, and never on a pull request.
+  for DeepEval and Ragas) and the full matrix (every Python the package is tested on) run on a
+  push to ``main`` and on the schedule, and never on a pull request.
 - TF5-94: the job ``clean-install``: builds the source archive and the wheel from the commit;
   installs the wheel with plain pip into a fresh environment, and the source archive in one
   cell; leaves the checkout for an empty folder with ``HOME`` set to another; checks
@@ -28,8 +28,10 @@ system: ``portable``, and the full matrix, which runs on Linux and on macOS.
   install and before the docs check, that refuses every connection but to this machine.
 - TF5-95: the workflow file says in its opening comment what each job is for, as
   ``release.yml`` does, and the lanes are the four ``pyproject.toml`` names, mark for mark.
-- TF5-96: the packaging: both commands and ``python -m poisson_trace``;
-  Python 3.11 to 3.13 declared and classified, macOS and Linux classified; ``pyarrow``
+- TF5-96: the packaging: both commands and ``python -m poisson_trace``; Python 3.11 or later
+  declared, with no upper bound, and classified exactly as the Pythons the full matrix and the
+  release's lanes run, 3.11, 3.12 and 3.13 among them, and not a Python the full matrix only
+  tries; macOS and Linux classified; ``pyarrow``
   declared at a floor of Trace's own, since Trace imports it itself, and the one installed at or above it; the setup skill and the
   pages' fixed files in the wheel, and neither ``tools/`` nor the tests; the description not
   the one that says Trace reads Prove's stored runs alone.
@@ -46,9 +48,9 @@ system: ``portable``, and the full matrix, which runs on Linux and on macOS.
   Linux, so this is the job that shows a number that differs between the two systems before a
   merge.
 - The full matrix on both systems: the pull-request lane, the slow lane and the math lane on
-  Python 3.11, 3.12 and 3.13 run on Linux (``ubuntu-latest``) and on macOS (``macos-latest``),
-  each Python on each system, on a push to ``main``, on the schedule and on a hand start, never
-  on a pull request. A pull request's lanes run on the one Python, so this is where the whole
+  every Python the package is tested on run on Linux (``ubuntu-latest``) and on macOS
+  (``macos-latest``), each Python on each system, on a push to ``main``, on the schedule and on
+  a hand start, never on a pull request. A pull request's lanes run on the one Python, so this is where the whole
   suite meets Linux on every Python the package declares.
 """
 
@@ -241,13 +243,29 @@ def test_tf5_96_the_commands_and_the_module() -> None:
     assert (REPO / "src" / "poisson_trace" / "__main__.py").is_file()
 
 
+def _matrix_pythons(job: str) -> tuple[list[str], list[str]]:
+    """A job's ``python:`` list, and the Pythons its ``include:`` adds as trial cells."""
+    listed = re.search(r"^\s+python: \[([^\]]*)\]", job, re.M)
+    assert listed, job
+    pythons = re.findall(r'"([^"]+)"', listed.group(1))
+    trials = re.findall(r'^\s+python: "([^"]+)"\n\s+trial: true\s*$', job, re.M)
+    return pythons, trials
+
+
 def test_tf5_96_the_pythons_and_systems_declared() -> None:
-    assert PROJECT["requires-python"] == ">=3.11,<3.14"
+    assert PROJECT["requires-python"] == ">=3.11"
     classifiers = PROJECT["classifiers"]
     for wanted in ("Programming Language :: Python :: 3.11", "Programming Language :: Python :: 3.12", "Programming Language :: Python :: 3.13",
                    "Operating System :: MacOS", "Operating System :: POSIX :: Linux", "License :: OSI Approved :: MIT License", "Typing :: Typed"):
         assert wanted in classifiers, wanted
-    assert not [c for c in classifiers if "Windows" in c or c.endswith(":: 3.14")]
+    assert not [c for c in classifiers if "Windows" in c]
+    classified = sorted(m.group(1) for c in classifiers if (m := re.fullmatch(r"Programming Language :: Python :: (3\.\d+)", c)))
+    full, trials = _matrix_pythons(jobs()["full"])
+    release = jobs((REPO / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
+    for pythons in (full, _matrix_pythons(release["lanes"])[0], _matrix_pythons(release["lane-j"])[0]):
+        assert sorted(pythons) == classified, (pythons, classified)
+    for trial in trials:
+        assert trial not in classified and not any(trial in _matrix_pythons(release[j])[0] for j in ("lanes", "lane-j")), trial
 
 
 def test_tf5_96_pyarrow_is_declared() -> None:
