@@ -540,6 +540,9 @@ help of every one, the options they share and the exit codes.
 [The config file](https://github.com/poisson-labs/trace/blob/main/docs/config.md) goes through
 `trace.toml` key by key. The same commands are functions in
 [the Python API](https://github.com/poisson-labs/trace/blob/main/docs/python.md).
+[Trace's notes on the command-line look](https://github.com/poisson-labs/trace/blob/main/docs/cli-look-notes.md)
+say where Trace does not yet follow the look the Poisson Labs tools share, and what ends each
+difference.
 
 ## Results from other tools
 
