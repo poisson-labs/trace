@@ -126,13 +126,33 @@ out, and an input with no flag is not an input that did not change.
 ## A try the harness failed
 
 Prove marks a try its harness failed, rather than the agent, with an error that begins
-`infra: `: the word, a colon and a space. Trace reads the mark in two places. The tally of
-tries with no outcome, counted as Prove counts it, takes a try as a harness failure when its
-error begins `infra: `, with the space. The failures by kind put a try under `crash` when its
-error begins `infra:`, with or without the space. The two marks differ on one string only: an
-error that begins `infra:` with no space after the colon is a `crash` in the failures by kind,
-and not a harness failure in the tally. Prove never writes such an error, so on a run Prove
-recorded the two agree.
+`infra: `: the word, a colon and a space. Prove's own tally of a run's tries with no outcome
+takes a try as a harness failure when its error begins so. Trace reads the mark in three places
+in its code:
+
+- **The tally of tries with no outcome**, `_tally_of` in `core.py`, for the tries of one
+  scenario (`--scenario`); a whole run's tally is Prove's own. It counts as Prove does: a try
+  with no outcome is a harness failure when its error begins `infra: `, with the space. A try
+  with an outcome is counted with the outcomes, whatever its error says.
+- **The failures by kind**, `_built_in` in `ingest/taxonomy.py`, put a try under `crash` when its
+  error begins `infra:`, with or without the space, and only when nothing before that rule gave
+  it a kind. Before it come the kind the results recorded for the try (a kind Break recorded
+  among them), your own rules in `trace.toml`, and the built-in rules for `timeout`,
+  `rate_limit`, `context_overflow`, `loop_detected`, `step_limit`, `guardrail_blocked`,
+  `tool_error`, `retrieval_error` and `format_error`, which read the words of the error among
+  other things.
+- **The exception class**, `_class_of` in `ingest/prove.py`: when the last line of an error of
+  several lines begins `infra:`, Trace takes no exception class from it.
+
+So the tally, which reads `infra: `, and the failures by kind, which read `infra:`, can differ,
+also on a run Prove recorded:
+
+- A try whose error is `infra: sandbox timed out` is a harness failure in the tally, and a
+  `timeout` in the failures by kind, because the timeout rule reads "timed out" first.
+- An error that begins `infra:` with no space after the colon, such as `infra:boom`, is a
+  `crash` in the failures by kind, and not a harness failure in the tally.
+- A try that has an outcome and an error that begins `infra: ` is counted with the outcomes in
+  the tally, and is a `crash` in the failures by kind when no earlier rule gives it a kind.
 
 ## What no test here covers
 
