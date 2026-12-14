@@ -13,7 +13,7 @@
   beside the other seven, names `import/1` stable, and gives each document's verdict words,
   with `stopped` in every set. A new section, "What the command line promises", holds the
   first two words of `--version`, the options of `where` and `compare`, and exit 2 with
-  nothing on stdout for a counting verb given no failures.
+  nothing on stdout for a counting verb given no failures when its other options are accepted.
 
 ### Changed
 
@@ -42,8 +42,11 @@
   notes beside them in `docs/cli-look-notes.md`: where Trace does not yet follow a rule, and
   what ends each difference. How **`--by`** draws the bands: each label's band is drawn with
   the labels, so a band can differ in its last digits between `--by kind` and `--by step`.
-  The **infra mark**, in `docs/how-it-decides.md`: the two places Trace reads it, and the one
-  string on which they differ.
+  The **infra mark**, in `docs/how-it-decides.md`: the three places Trace reads it, and why a
+  try the tally counts as a harness failure can come under another kind than `crash`.
+- **A verb's options before the verb**, in `docs/cli-look-notes.md` under rule 15: Trace reads a
+  verb's own options written before the verb as if written after it, and the import a reader's
+  options written before the tool.
 
 ## 0.5.0 — 2026-12-10
 
