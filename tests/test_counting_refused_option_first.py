@@ -1,15 +1,13 @@
-"""A counting verb given no failures is a wrong command line before its deliveries are refused.
+"""A counting verb given no failures: exit 2 when its other options are accepted.
 
 ``where``, ``compare``, ``fix-check`` and ``changes``, given no ``--event`` where no config gives
-the failures, exit 2 with nothing on stdout, with ``--json`` or without (the handover page, "What
-the command line promises"). That holds whatever else the command line asks: a delivery option
-the verb would refuse (``--svg`` naming a file that exists, ``--svg ""``, ``--out`` naming a
-folder that exists, ``--out ""``, ``--force`` with nothing to replace) does not turn the missing
-failures into a refusal, exit 1. Nothing is written: a file or folder a delivery names is left as
-it was.
-
-Once the failures are given, the same delivery options are refused as before, exit 1, with the
-same ``error:`` line, before any run is read.
+the failures, exit 2 with nothing on stdout, with ``--json`` or without, when the command's other
+options are accepted (the handover page, "What the command line promises", which says so in its
+exit-2 bullet). An option refused for itself is refused first, exit 1, with its own ``error:``
+line and nothing on stdout: a delivery option (``--svg`` naming a file that exists, ``--svg ""``,
+``--out`` naming a folder that exists, ``--out ""``, ``--force`` with nothing to replace) is
+looked at before the verb reads its config or any run. Nothing is written either way. With the
+failures given, the same options are refused in the same words.
 
 Lane: PR (each call reads the committed Prove 0.1.3 store's folder through Prove).
 """
@@ -18,8 +16,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import re
+
 import pytest
 from api_support import cli, workspace
+
+HANDOVER = Path(__file__).resolve().parent.parent / "docs" / "handover.md"
 
 #: Each counting verb's words with no ``--event``, as the promise page's exit-2 test gives them.
 NO_EVENT = {
@@ -49,7 +51,6 @@ TAKES = {
 CASES = [(verb, refused) for verb, names in TAKES.items() for refused in names]
 
 NO_CONFIG = "error: --event is required: no trace.toml here gives the failures"
-CONFIG_GIVES_NONE = "error: --event is required: trace.toml gives no failures"
 
 
 def _prepared(tmp: Path) -> Path:
@@ -66,56 +67,61 @@ def _left_as_it_was(work: Path) -> None:
     assert sorted(p.name for p in (work / "bundle").iterdir()) == ["kept.txt"]
 
 
-def _is_wrong_command_line(ran: object, first: str, verb: str) -> None:
-    assert ran.code == 2 and ran.out == "", ran.text  # type: ignore[attr-defined]
-    assert ran.err.splitlines()[:2] == [first, f"  next: poisson-trace {verb} --help"], ran.err  # type: ignore[attr-defined]
+def _refused_first(ran: object, line: str) -> None:
+    assert ran.code == 1 and ran.out == "", ran.text  # type: ignore[attr-defined]
+    first = ran.err.splitlines()[0]  # type: ignore[attr-defined]
+    if line:
+        assert first == line, ran.err  # type: ignore[attr-defined]
+    else:
+        assert first.startswith("error: --force applies to "), ran.err  # type: ignore[attr-defined]
+
+
+def test_the_page_s_exit_2_bullet_holds_when_the_other_options_are_accepted() -> None:
+    text = HANDOVER.read_text(encoding="utf-8")
+    bullets = [" ".join(b.split()) for b in re.split(r"\n(?=- )", text) if "Exit 2, nothing on stdout," in b]
+    assert len(bullets) == 1, bullets
+    said = bullets[0]
+    assert "and the command's other options are accepted" in said, said
+    assert "is refused first, exit 1" in said and "`--svg`" in said and "`--force`" in said, said
+
+
+@pytest.mark.parametrize("as_json", [False, True], ids=["plain", "json"])
+@pytest.mark.parametrize("verb", list(NO_EVENT))
+def test_no_failures_with_the_other_options_accepted_exits_2(tmp_path: Path, verb: str, as_json: bool) -> None:
+    work = _prepared(tmp_path)
+    ran = cli(work, [*NO_EVENT[verb], "--out", "new-bundle", *(["--json"] if as_json else [])])
+    assert ran.code == 2 and ran.out == "", ran.text
+    assert ran.err.splitlines()[:2] == [NO_CONFIG, f"  next: poisson-trace {verb} --help"], ran.err
+    assert not (work / "new-bundle").exists()
+    _left_as_it_was(work)
 
 
 @pytest.mark.parametrize("as_json", [False, True], ids=["plain", "json"])
 @pytest.mark.parametrize(("verb", "refused"), CASES, ids=[f"{v}: {r}" for v, r in CASES])
-def test_no_failures_and_no_config_exits_2_before_a_delivery_is_refused(
+def test_no_failures_and_an_option_refused_for_itself_is_refused_first(
     tmp_path: Path, verb: str, refused: str, as_json: bool
 ) -> None:
     work = _prepared(tmp_path)
-    words, _line = REFUSED[refused]
+    words, line = REFUSED[refused]
     ran = cli(work, [*NO_EVENT[verb], *words, *(["--json"] if as_json else [])])
-    _is_wrong_command_line(ran, NO_CONFIG, verb)
+    _refused_first(ran, line)
     _left_as_it_was(work)
 
 
-@pytest.mark.parametrize("as_json", [False, True], ids=["plain", "json"])
 @pytest.mark.parametrize("verb", list(NO_EVENT))
-def test_a_config_naming_no_failures_exits_2_before_a_delivery_is_refused(
-    tmp_path: Path, verb: str, as_json: bool
-) -> None:
+def test_a_config_naming_no_failures_and_a_refused_option_is_refused_first(tmp_path: Path, verb: str) -> None:
     work = _prepared(tmp_path)
     (work / "trace.toml").write_text('version = 1\n\n[store]\npath = "store"\n', encoding="utf-8")
     argv = [w for w in NO_EVENT[verb] if w not in ("--store", "store")]
-    ran = cli(work, [*argv, "--out", "bundle", *(["--json"] if as_json else [])])
-    _is_wrong_command_line(ran, CONFIG_GIVES_NONE, verb)
-    _left_as_it_was(work)
-
-
-@pytest.mark.parametrize("verb", list(NO_EVENT))
-def test_a_config_file_named_with_no_failures_exits_2_before_a_delivery_is_refused(tmp_path: Path, verb: str) -> None:
-    work = _prepared(tmp_path)
-    (work / "conf" / "none.toml").write_text('version = 1\n\n[store]\npath = "../store"\n', encoding="utf-8")
-    argv = [w for w in NO_EVENT[verb] if w not in ("--store", "store")]
-    ran = cli(work, [*argv, "--config", "conf/none.toml", "--out", "bundle", "--json"])
-    assert ran.code == 2 and ran.out == "", ran.text
-    assert ran.err.startswith("error: --event is required: ") and "gives no failures" in ran.err.splitlines()[0], ran.err
+    ran = cli(work, [*argv, "--out", "bundle", "--json"])
+    _refused_first(ran, REFUSED["--out names a folder that exists"][1])
     _left_as_it_was(work)
 
 
 @pytest.mark.parametrize(("verb", "refused"), CASES, ids=[f"{v}: {r}" for v, r in CASES])
-def test_with_the_failures_given_a_delivery_is_refused_as_before(tmp_path: Path, verb: str, refused: str) -> None:
+def test_with_the_failures_given_an_option_is_refused_in_the_same_words(tmp_path: Path, verb: str, refused: str) -> None:
     work = _prepared(tmp_path)
     words, line = REFUSED[refused]
     ran = cli(work, [*NO_EVENT[verb], "--event", "violated", *words, "--json"])
-    assert ran.code == 1 and ran.out == "", ran.text
-    first = ran.err.splitlines()[0]
-    if line:
-        assert first == line, ran.err
-    else:
-        assert first.startswith("error: --force applies to "), ran.err
+    _refused_first(ran, line)
     _left_as_it_was(work)
