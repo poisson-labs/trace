@@ -44,6 +44,9 @@
   the labels, so a band can differ in its last digits between `--by kind` and `--by step`.
   The **infra mark**, in `docs/how-it-decides.md`: the three places Trace reads it, and why a
   try the tally counts as a harness failure can come under another kind than `crash`.
+- **A verb's options before the verb**, in `docs/cli-look-notes.md` under rule 15: Trace reads a
+  verb's own options written before the verb as if written after it, and the import a reader's
+  options written before the tool.
 
 ## 0.5.0 — 2026-12-10
 

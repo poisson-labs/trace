@@ -43,6 +43,17 @@ does not yet do what a rule says, with the release that recorded it and what end
 - **Ends:** in a later minor release of Trace, not before 0.6.0; that release's changelog entry
   will name this line.
 
+### A verb's options before the verb
+
+- **Rule 15:** "a verb's options follow the verb"
+- **Trace:** a verb's own options may also be written before the verb, and are read as if
+  written after it: `poisson-trace --max-mde-hr 1.5 compare A B` is `poisson-trace compare A B
+  --max-mde-hr 1.5`. The import does the same with a reader's options written before the
+  tool, in `poisson-trace import` and `poisson-trace-import`.
+- **Recorded:** 0.5.1
+- **Ends:** in a later minor release of Trace, not before 0.6.0; that release's changelog entry
+  will name this line.
+
 ### Numbers
 
 - **Rule 10:** "rates and shares the tool computes to three decimals"; "a rate a person
