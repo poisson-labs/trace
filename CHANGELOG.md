@@ -13,6 +13,17 @@
   tool span that is no handoff, with a blank name and no `tool.name`, ended them with an
   unexpected failure; its call is now counted and named `tool`, as `import otel` names a tool
   call with no name. Its step is still `unnamed` by step.
+- **A tool span named only by spaces carries no name, through both readers.** A call read from
+  a Prove store kept the spaces as its name, and `import otel` named it by a digest and stored
+  the span under that digest, so `--by step` labelled the step by it. Both readers now name
+  the call `tool`, `import otel` stores the span with a blank name, and the step is `unnamed`
+  by step, as for a blank name. A name with spaces around letters is unchanged.
+- **An import names its writer from the moment it creates the run.** `produced_by` was added
+  to the run's `manifest.json` by rewriting the file after the run was marked complete, which
+  Prove's store format allows only while a run is still going, and a Ctrl-C after the run's
+  folder existed left a run that did not name its writer. The run is now created with
+  `produced_by`, the manifest is not written again once the run is complete, and a run
+  stopped by Ctrl-C names its writer. The manifest's contents are unchanged.
 
 ## 0.5.1 — 2026-12-14
 

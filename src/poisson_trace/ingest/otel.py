@@ -1668,11 +1668,13 @@ def _read_span(
     response = attrs.get("gen_ai.response.id")
     if isinstance(response, str) and response and how.evaluation is not None:
         reading.responses.setdefault(response, trace)
+    # a name of only spaces carries no name, as a blank one does: stored blank
+    shown = stored_name(name) if name.strip() else ""
     span = _Span(
         trace=trace,
         id=span_id,
         parent=_hex_id(_get(raw, "parentSpanId", "parent_span_id", "parent_id"), 16),
-        name=stored_name(name),
+        name=shown,
         start=start,
         end=None if no_end or backwards else end,
         status=_status(raw),
@@ -1684,7 +1686,7 @@ def _read_span(
         first_chunk=first_chunk if first_chunk is not None and first_chunk >= 0 else None,
         error_type=_error_type(attrs, events),
         finish=_finish(attrs, events),
-        tool=stored_name(tool if isinstance(tool, str) else name) or "tool",
+        tool=(stored_name(tool) if isinstance(tool, str) else shown) or "tool",
         attempt=attempt
         if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt >= 1
         else None,

@@ -17,9 +17,11 @@ that is not a descriptor, has been refused with nothing written. The run's ``eve
 Prove's full log: ``planned``, ``started``, ``progress`` at most once a second and once at the end,
 then ``finished``; or a closing ``progress`` and ``interrupted`` when Ctrl-C stops the import after
 its run folder exists, with what Prove holds. Rows are counted as Prove counts its own: a row with
-no outcome is ``errored``, the rest ``kept``. Each manifest gains ``produced_by`` (Trace's version,
-the files the run was made from with the verdicts file last, the tool, the reader and the import's
-options), added after Prove's last write of the manifest, which does not carry the key. A row with
+no outcome is ``errored``, the rest ``kept``. The run is created with ``produced_by`` in its
+manifest (Trace's version, the files the run was made from with the verdicts file last, the tool,
+the reader and the import's options), which Prove's own later writes of the manifest carry over;
+nothing writes the manifest once the run is complete, and a run that Ctrl-C stops after its folder
+exists names its writer as a complete one does. A row with
 an outcome and no recorded steps and no spans is stored as one step, so Prove's pages build over the
 store. The rows of a run whose source recorded no horizon share one, the most steps any of them
 took, so that the pages also build over a run whose rows took different numbers of steps.
@@ -28,7 +30,6 @@ took, so that the pages also build over a run whose rows took different numbers 
 from __future__ import annotations
 
 import json
-import os
 import shutil
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -377,21 +378,6 @@ def _produced_by(run: Run, verdicts: Mapping[str, Any] | None) -> dict[str, Any]
     }
 
 
-def _add_produced_by(path: Path, produced_by: Mapping[str, Any]) -> None:
-    """``produced_by`` added to the manifest at ``path`` as Prove last wrote it (Prove's
-    ``RunManifest`` does not carry the key), the document otherwise as Prove writes it, through
-    a temporary sibling renamed in."""
-    doc = json.loads(path.read_text(encoding="utf-8"))
-    doc["produced_by"] = dict(produced_by)
-    staging = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        staging.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-        os.replace(staging, path)
-    finally:
-        if staging.exists():
-            staging.unlink()
-
-
 def _held(store: Store, run: str) -> int:
     """The rows Prove holds of a run stopped short, as Prove's own closing progress reads them."""
     try:
@@ -500,7 +486,7 @@ def write(
         created_at=run.started,
     )
     try:
-        store.create_run(manifest)
+        store.create_run(manifest, produced_by=_produced_by(run, verdicts))
     except Exception as e:
         raise Refusal(
             f"Prove could not create the run {run.name} in {root} ({why(e)}); nothing was written"
@@ -525,7 +511,6 @@ def write(
         log.emit("progress", {"done": total, "kept": kept, "errored": errored, "total": total})
         ended = True
         log.emit("finished", {"status": "complete", "kept": kept})
-        _add_produced_by(Path(root) / run.name / MANIFEST, _produced_by(run, verdicts))
     except KeyboardInterrupt:
         # the run stays, partial; the closing count is what Prove holds
         if not ended:
