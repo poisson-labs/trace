@@ -257,13 +257,13 @@ def name_of(value: Any) -> str | None:
 
 def own_name(span: Mapping[str, Any]) -> str | None:
     """A span's own name: its step name; on a tool span that is no handoff its ``tool.name``, else
-    on an ``execute_tool`` span its name; then ``graph.node.id``, ``gen_ai.agent.name`` and
-    ``agent.name``; the first that gives one."""
+    its name as stored, which Prove gives as its tool's; then ``graph.node.id``,
+    ``gen_ai.agent.name`` and ``agent.name``; the first that gives one."""
     if isinstance(span.get("step_name"), str):
         return str(span["step_name"])
     if span.get("kind") == "tool" and not is_handoff(span):
         found = name_of(_attrs(span).get("tool.name"))
-        if found is None and span.get("operation") == "execute_tool":
+        if found is None:
             found = name_of(span.get("name"))
         if found is not None:
             return found
