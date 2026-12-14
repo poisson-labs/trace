@@ -512,12 +512,14 @@ def written_name(value: Any) -> str | None:
 
 def tool_name(span: Mapping[str, Any]) -> str | None:
     """The name a ``tool`` span that is no handoff gives its tool: its ``tool.name``, else its
-    own name when it is an ``execute_tool`` span. None for any other span, and for a tool span
-    that names no tool."""
+    own name as stored. Prove stores a tool span under its tool's name: the name given to
+    ``record()``, or on an imported span its ``gen_ai.tool.name``, which is then not in its
+    attributes, whatever its operation. None for any other span, and for a tool span whose
+    names are blank."""
     if span.get("kind") != "tool" or is_handoff(span):
         return None
     found = written_name(_attrs(span).get("tool.name"))
-    if found is None and span.get("operation") == "execute_tool":
+    if found is None:
         found = written_name(span.get("name"))
     return found
 
