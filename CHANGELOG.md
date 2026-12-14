@@ -13,7 +13,7 @@
   beside the other seven, names `import/1` stable, and gives each document's verdict words,
   with `stopped` in every set. A new section, "What the command line promises", holds the
   first two words of `--version`, the options of `where` and `compare`, and exit 2 with
-  nothing on stdout for a counting verb given no failures.
+  nothing on stdout for a counting verb given no failures when its other options are accepted.
 
 ### Changed
 
