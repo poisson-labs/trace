@@ -339,7 +339,8 @@ def test_ts_10_the_labels_at_each_step_are_those_the_spans_give(run: str, by: st
     assert [Counter({x["label"]: x["count"] for x in s["labels"]}) for s in steps] == want
     if by == "step" and run.startswith("fixture"):
         names = {x["label"] for s in steps for x in s["labels"]}
-        assert "unnamed" in names and names - {"unnamed"} and not names & set(KINDS), names
+        # the fixtures' tool spans are stored under the name "tool", which names their step
+        assert "unnamed" in names and names - {"unnamed"} and names & set(KINDS) == {"tool"}, names
 
 
 def test_ts_11_rows_off_the_clock_are_in_no_step() -> None:
@@ -1146,5 +1147,7 @@ def test_ts_53_where_by_step_returns_on_a_parent_cycle() -> None:
         pytest.fail("where --by step did not return within 10 seconds on a trace with a parent cycle")
     assert out.code == 0, out.text
     document = json.loads(out.out)
-    assert document["causes"] == [{**document["causes"][0], "cause": "unnamed", "deaths": 2}]
-    assert {x["label"] for s in document["steps"] for x in s["labels"]} == {"unnamed"}
+    # the dying leaf is a tool span stored under the name "tool"; the model call's leaf walks the
+    # cycle and finds no name
+    assert document["causes"] == [{**document["causes"][0], "cause": "tool", "deaths": 2}]
+    assert {x["label"] for s in document["steps"] for x in s["labels"]} == {"unnamed", "tool"}

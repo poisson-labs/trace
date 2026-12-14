@@ -201,7 +201,8 @@ instrumentation records it: a tool span that names no tool and is named `handoff
 page is about. In `timings` its `kind` is still `tool`, the kind stored.
 
 Under `--by step` a span's own name is the first of these it carries: a step name, a tool's
-name (`tool.name`, else the name of an `execute_tool` span), `graph.node.id`,
+name (`tool.name`, else the name its tool span is stored under: the name given to
+`record()`, or an imported span's `gen_ai.tool.name`, else its own), `graph.node.id`,
 `gen_ai.agent.name`, `agent.name`. A step with no name of its own takes its parent's, and so
 on up; a step with none above it is `unnamed`. So a tool call is labelled by its tool, and a
 model call or a handoff by its agent. A name is written as stored when it is printable, at

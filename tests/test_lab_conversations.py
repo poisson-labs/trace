@@ -409,10 +409,14 @@ def test_lc_20_a_name_not_written_as_it_is_is_its_digest() -> None:
 
 
 def test_lc_21_a_run_with_no_names_reads_unnamed() -> None:
-    assert set(_labels(_by_step("store")["R13"])) == {"unnamed"}
+    # Prove stores a tool span under its tool's name, here "tool": a tool step reads that name and
+    # every other step, which nothing names, reads unnamed
+    kinds, names = _labels(_by_kind("store")["R13"]), _labels(_by_step("store")["R13"])
+    assert names == ["tool" if kind == "tool" else "unnamed" for kind in kinds]
+    assert set(names) == {"tool", "unnamed"}
     for run in ("lc-plain", "lc-plain-b"):
         found = {label for item in _by_step("store", run=run).values() for label in _labels(item)}
-        assert found == {"unnamed"}, run
+        assert found == {"tool", "unnamed"}, run
 
 
 def _counts(doc: dict[str, Any]) -> list[list[Any]]:
@@ -449,7 +453,7 @@ def test_lc_33_a_tool_call_s_name_is_its_step_s_name(path: str, row: str) -> Non
     calls = [c.name for c in rows(path)[row].tool_calls]
     if row == "R12":
         assert calls == ["transfer_tool", "lookup"]
-        assert [_labels(names)[n] for n in tool_steps] == ["transfer_tool", TRIAGE]
+        assert [_labels(names)[n] for n in tool_steps] == ["transfer_tool", "lookup"]
     else:
         assert calls == [_labels(names)[n] for n in tool_steps]
         assert len(calls) >= 1
