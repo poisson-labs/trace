@@ -220,6 +220,10 @@ def _main(session: look.Session) -> int:
     if look.asks(session.argv, valued, "--version"):
         look.out(look.version_line())
         return look.DONE
+    if look.asks(session.argv, valued, "--json"):
+        # known from the words, before the folder or the config is read: Ctrl-C at any point
+        # after this prints the import's stop document, and stdout stays one document
+        session.render = _stopped_json
     args, at = look.verb_first(session.argv, valued, _KEPT, look.options(every), PROG)
     try:
         return _read(session, parser, subs, further, args, at)
@@ -276,8 +280,6 @@ def _read(
         if said is not None:
             subs[ns.tool].error(said)
     session.debug = bool(getattr(ns, "debug", False))
-    if getattr(ns, "json", False):
-        session.render = _stopped_json
     if ns.tool in further:
         return further[ns.tool](ns)
     typed = {w.split("=", 1)[0] for w in args if w.startswith("--")}

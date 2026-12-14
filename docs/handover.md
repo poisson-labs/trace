@@ -374,7 +374,8 @@ today, and fail when one is renamed or removed without the number moving.
   `--max-mde-hr X`.
 - **Exit 2, nothing on stdout,** with `--json` or without, when a counting verb (`where`,
   `compare`, `fix-check`, `changes`) is given no `--event` and no `trace.toml` gives the
-  failures.
+  failures, and the command's other options are accepted. An option refused for itself, such as
+  `--svg` naming a file that exists without `--force`, is refused first, exit 1.
 - Each listed option keeps its name and meaning within this major version of Trace. An option
   is removed only through the deprecation window: the old name keeps working for two minor
   releases and at least 14 days, and prints one `note:` on stderr.
