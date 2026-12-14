@@ -9,6 +9,10 @@
   is named only by `gen_ai.tool.name`, was labelled `unnamed`; it is now named by its
   `tool.name`, else by the name Prove stores it under. A handoff is still a handoff, and a
   tool span that names no tool is still `unnamed`.
+- **`compare`, `fix-check` and `changes` answer on a tool span with a blank name.** A stored
+  tool span that is no handoff, with a blank name and no `tool.name`, ended them with an
+  unexpected failure; its call is now counted and named `tool`, as `import otel` names a tool
+  call with no name. Its step is still `unnamed` by step.
 
 ## 0.5.1 — 2026-12-14
 

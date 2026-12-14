@@ -217,8 +217,12 @@ def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
     duration = None if end is None or start is None else max(0.0, (end - start) / 1e9)
     failed = bool(span.get("error"))
     name = tool_name(span)
+    if name is None:
+        # a tool span with a blank name and no tool.name is still a call: named by the word the
+        # OpenTelemetry reader names a tool call with no name by
+        name = str(span.get("name") or "") or "tool"
     return ToolCallRecord(
-        name=str(span.get("name") or "") if name is None else name,
+        name=name,
         status="error" if failed else "ok",
         duration_s=duration,
         error_type=SPAN_ERROR if failed else None,
