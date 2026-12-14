@@ -18,7 +18,8 @@ changelog that say what this release changed.
 - **DH.28** Neither ``tests/fixtures/pacing/main-pins.json`` nor
   ``tests/fixtures/weave-reader/main-pins.json`` has an ``app`` key, and neither folder's
   ``make_main_pins.py`` writes one. Lane: NP.
-- **DH.29** The CHANGELOG's top entry is 0.5.1's, ``unreleased`` until the release. It holds one
+- **DH.29** The CHANGELOG's entry for 0.5.1 is its top entry, or stands under entries that are
+  all ``unreleased``; it is ``unreleased`` until the release. Found by its version, it holds one
   line for each item of ``CHANGES``, each found by its words, under its heading. Its line on
   Python names as tested exactly the classifiers' Pythons. Lane: NP.
 
@@ -202,12 +203,13 @@ CHANGES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
-def top_entry() -> tuple[str, str, dict[str, list[str]]]:
-    """The newest entry: its version, its date word, and its lines by heading, each list item
-    joined to one line."""
+def top_entry(version: str = "") -> tuple[str, str, dict[str, list[str]]]:
+    """The newest entry, or the entry for ``version``: its version, its date word, and its
+    lines by heading, each list item joined to one line."""
     text = CHANGELOG.read_text(encoding="utf-8")
-    head = re.search(r"^## (\S+) — (\S+)$", text, re.M)
-    assert head, "no entry"
+    which = re.escape(version) if version else r"\S+"
+    head = re.search(rf"^## ({which}) — (\S+)$", text, re.M)
+    assert head, f"no entry {version}"
     rest = text[head.end():]
     nxt = re.search(r"^## ", rest, re.M)
     body = rest[: nxt.start()] if nxt else rest
@@ -231,7 +233,10 @@ def classifier_pythons() -> list[str]:
 
 
 def test_dh_29_the_top_entry_is_0_5_1_s() -> None:
-    version, said, _lines = top_entry()
+    text = CHANGELOG.read_text(encoding="utf-8")
+    above = re.findall(r"^## (\S+) — (\S+)$", text[: text.index("\n## 0.5.1 — ")], re.M)
+    assert all(word == "unreleased" for _v, word in above), above
+    version, said, _lines = top_entry("0.5.1")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert version == "0.5.1", version
     if project["version"] == "0.5.1":
@@ -242,14 +247,14 @@ def test_dh_29_the_top_entry_is_0_5_1_s() -> None:
 
 @pytest.mark.parametrize(("heading", "words"), CHANGES, ids=[w[0] for _h, w in CHANGES])
 def test_dh_29_one_line_for_each_item_under_its_heading(heading: str, words: tuple[str, ...]) -> None:
-    _version, _said, lines = top_entry()
+    _version, _said, lines = top_entry("0.5.1")
     under = lines.get(heading, [])
     holding = [line for line in under if all(w.lower() in line.lower() for w in words)]
     assert len(holding) == 1, (heading, words, under)
 
 
 def test_dh_29_the_python_line_names_the_classifiers_pythons() -> None:
-    _version, _said, lines = top_entry()
+    _version, _said, lines = top_entry("0.5.1")
     (line,) = [line for line in lines.get("Changed", []) if "installs on python 3.11 or later" in line.lower()]
     tested = line[line.lower().index("tested on"):]
     named = sorted(set(re.findall(r"\b3\.\d+\b", tested)))
