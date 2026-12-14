@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.2 — unreleased
+
+### Fixed
+
+- **`where` and `compare` by step name a tool step by its tool** on a store Prove wrote. A
+  tool span made with Prove's `record("tool", "<name>")`, or an imported tool span whose tool
+  is named only by `gen_ai.tool.name`, was labelled `unnamed`; it is now named by its
+  `tool.name`, else by the name Prove stores it under. A handoff is still a handoff, and a
+  tool span that names no tool is still `unnamed`.
+
 ## 0.5.1 — 2026-12-14
 
 ### Added
