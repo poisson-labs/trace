@@ -1081,6 +1081,10 @@ def _counting(
     """where, compare, fix-check and changes: the verb's function once, with the run words,
     the options typed and the reader's flags for runs given as folders; then its deliveries,
     the result's own methods; then what it gives, printed."""
+    _own_checks(ns)
+    # where the deliveries write is looked at before any run is read; each asks again when it
+    # writes, as the API's own callers need
+    api._check_deliveries(svg=getattr(ns, "svg", None), out=ns.out, force=ns.force)
     kwargs = _with_config(_given(ns, parser, typed, "--store"))
     positionals = {a.dest: getattr(ns, a.dest) for a in parser._actions if not a.option_strings}
     reader_flags: dict[str, Any] = {}
@@ -1090,14 +1094,7 @@ def _counting(
             parser.error(f"unrecognized arguments: {' '.join(extra)}")
         reader_flags = _reader_flags(ns.verb, tool, extra)
     function: Callable[..., Any] = getattr(api, _FUNCTION[ns.verb])
-    # where the deliveries write is looked at once the verb is prepared, so that a wrong command
-    # line is found first, and before any run is read; each asks again when it writes, as the
-    # API's own callers need
-    token = api._PREPARED.set(functools.partial(_deliveries_checked, ns))
-    try:
-        result = function(ns.store, *positionals.values(), **kwargs, **reader_flags)
-    finally:
-        api._PREPARED.reset(token)
+    result = function(ns.store, *positionals.values(), **kwargs, **reader_flags)
     if getattr(ns, "svg", None) is not None:
         result = result.write_svg(ns.svg, force=ns.force)
     if ns.out is not None:
@@ -1107,14 +1104,8 @@ def _counting(
     return _printed(result, ns.json)
 
 
-def _deliveries_checked(ns: argparse.Namespace) -> None:
-    """What ``--svg``, ``--out`` and ``--force`` refuse, as typed and about their paths."""
-    _own_checks(ns)
-    api._check_deliveries(svg=getattr(ns, "svg", None), out=ns.out, force=ns.force)
-
-
 def _own_checks(ns: argparse.Namespace) -> None:
-    """What the command line refuses about how it was typed, before any run is read: an
+    """What the command line refuses about how it was typed, before anything is read: an
     empty ``--svg`` or ``--out``, and ``--force`` with neither."""
     svg = getattr(ns, "svg", None)
     if ns.verb == "where":

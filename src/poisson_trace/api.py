@@ -167,14 +167,6 @@ def _keywords_given(fn: Callable[P, R]) -> Callable[P, R]:
     return wrapper
 
 
-#: What the command line checks once a counting verb is prepared (its config read and its
-#: failures known) and before any run is read: where its deliveries would write. A wrong command
-#: line, such as no failures given, is so found before a delivery option is refused.
-_PREPARED: contextvars.ContextVar[Callable[[], None] | None] = contextvars.ContextVar(
-    "prepared", default=None
-)
-
-
 # ---------- the values, as the parser would take them ----------
 
 
@@ -465,9 +457,6 @@ def _counting(
     ns = _namespace(verb, store, positionals, keywords, reader_flags)
     with _calling(ns):
         core.prepare(ns)
-        check = _PREPARED.get()
-        if check is not None:
-            check()
         plan = core.plan_folders(ns)
         flags = None
         if plan.kind == "tool":
