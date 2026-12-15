@@ -71,7 +71,7 @@ RUNS = {"before": "agent before", "after": "agent after"}
 #: The versions the recipe uses: Tasks pinned here (Tasks 0.4.6 from PyPI), the one the lanes,
 #: the page and the clean install hold; Prove at the floor Trace declares or above it.
 TASKS_VERSION = "0.4.6"
-PROVE_VERSION = "0.4.0"
+PROVE_VERSION = "0.7.1"
 TASKS_PIN = f"poisson-tasks=={TASKS_VERSION}"
 #: The oldest Tasks the dev extra declares: the first release that keeps the model calls a Tasks
 #: run allows beside its task lines, so no test needs its verifiers extra.
