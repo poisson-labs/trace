@@ -10,7 +10,7 @@
     "made_by": "tests/fixtures/lab-conversations/make.py"
   },
   "name": "lc-a",
-  "poisson_prove_version": "0.4.0",
+  "poisson_prove_version": "0.7.1",
   "retain_traces_for": null,
   "run_id": "20261208T100000Z-1ca0",
   "run_salt": "1c00000000000001",
