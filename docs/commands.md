@@ -131,7 +131,7 @@ before anything in it is read, in one line such as
 `error: the store at prove-runs holds poisson.store/2, a newer format than this Trace reads (poisson.store/1)`.
 An installed Prove that lacks something Trace imports from it is refused in one line with exit
 code 1 and no `next:` line, such as
-`error: Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.4.0 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`,
+`error: Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.7.1 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`,
 and `doctor`'s Prove check fails on it with
 `poisson-prove 0.9.0 is installed and has no poisson_prove.store.RunTally, which Trace imports from it`
 and exit code 4. A store whose `.poisson/store.json` is not a store descriptor is refused in
