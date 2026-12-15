@@ -206,7 +206,7 @@ def test_dh_37_the_page_the_provenance_and_the_clean_install_name_tasks_0_4_6() 
 
 def test_dh_37_each_lanes_file_holds_tasks_0_4_6() -> None:
     files = sorted(LANES.glob("lanes-*.txt"))
-    assert len(files) == 3, files
+    assert [path.name for path in files] == [f"lanes-{python}.txt" for python in _classified()], files
     for path in files:
         held = re.findall(r"^poisson-tasks\S*", path.read_text(encoding="utf-8"), re.M)
         assert held == [f"poisson-tasks=={TASKS}"], (path.name, held)
