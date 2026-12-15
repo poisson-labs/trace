@@ -30,10 +30,12 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import struct
 import zlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -203,6 +205,33 @@ def _stream_documents(
         yield from _binary_documents(path, stream, size)
 
 
+# ---------- how deep JSON is read ----------
+
+#: The most levels of arrays and objects JSON is decoded to. Python's decoder stops at about this
+#: many on 3.12 and 3.13, and at about 1,000 on 3.11; on 3.14 it counts no levels and reads until
+#: the C stack runs out, which is another depth on every platform.
+LEVELS = 10_000
+_STRING = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"', re.DOTALL)
+_STEP = {ord("["): 1, ord("{"): 1, ord("]"): -1, ord("}"): -1}
+_NO_BRACKET = bytes(set(range(256)) - set(_STEP))
+
+
+def _levels(text: str) -> int:
+    """How deep the arrays and objects of a JSON text nest; a bracket inside a string is text."""
+    brackets = _STRING.sub("", text).encode("utf-8", "surrogatepass").translate(None, _NO_BRACKET)
+    return max(accumulate(map(_STEP.__getitem__, brackets)), default=0)
+
+
+def loads(text: str) -> Any:
+    """The value a JSON text encodes. JSON nested more than ``LEVELS`` deep raises
+    ``RecursionError``, as the decoder itself does where it stops sooner, so what is too deep to
+    read does not depend on how deep the running Python's decoder goes."""
+    # text with no more opening brackets than that cannot nest deeper, and is not measured
+    if text.count("[") + text.count("{") > LEVELS and _levels(text) > LEVELS:
+        raise RecursionError(f"JSON nested more than {LEVELS} levels deep")
+    return json.loads(text)
+
+
 # ---------- text: JSON Lines, or one document ----------
 
 
@@ -249,11 +278,11 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
             break
     deep = False
     try:
-        doc = json.loads(_decoded(path, line, first=True))
+        doc = loads(_decoded(path, line, first=True))
     except ValueError:
         doc = None
     except RecursionError:
-        # nested past what the decoder holds: a line of JSON Lines, or a document on one line
+        # nested past what is decoded: a line of JSON Lines, or a document on one line
         doc, deep = None, True
     if marked(doc):
         assert isinstance(doc, Mapping)
@@ -266,7 +295,7 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
             if not line.strip():
                 continue
             try:
-                doc = json.loads(_decoded(path, line))
+                doc = loads(_decoded(path, line))
             except ValueError:
                 raise _not_otlp(path, f"line {number} is not JSON") from None
             except RecursionError:
@@ -288,7 +317,7 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
     if _content(whole) > MOST:
         raise _too_long(path)
     try:
-        doc = json.loads(_decoded(path, whole, first=True))
+        doc = loads(_decoded(path, whole, first=True))
     except ValueError:
         raise _not_otlp(path, "it is not JSON") from None
     except RecursionError:
@@ -308,7 +337,7 @@ def _batch_documents(path: Path, raw: bytes, where: str) -> Iterator[Mapping[str
         if not line.strip():
             continue
         try:
-            doc = json.loads(_decoded(path, line, first=True))
+            doc = loads(_decoded(path, line, first=True))
         except ValueError:
             raise _not_otlp(path, f"{where} is not JSON") from None
         except RecursionError:

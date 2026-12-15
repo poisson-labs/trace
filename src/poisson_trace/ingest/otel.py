@@ -849,11 +849,11 @@ def _float(value: Any) -> float | None:
 
 def _decoded(value: Any) -> Any:
     """A value that may be JSON text, as the value it encodes; None when it is text that is
-    not JSON. JSON nested too deeply for the decoder is text that is not JSON, and is noted
-    for the count of values not read."""
+    not JSON. JSON nested too deeply to decode is text that is not JSON, and is noted for the
+    count of values not read."""
     if isinstance(value, str):
         try:
-            return json.loads(value)
+            return otel_files.loads(value)
         except ValueError:
             return None
         except RecursionError:
