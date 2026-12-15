@@ -4,30 +4,31 @@ module and not collected.
 
 The rule these tests hold (the floor takes the place of an exact pin, ``poisson-prove==0.1.3``):
 
-1. **The floor.** ``pyproject.toml`` declares ``poisson-prove>=0.4.0`` with no upper cap.
+1. **The floor.** ``pyproject.toml`` declares ``poisson-prove>=0.7.1`` with no upper cap.
    ``pin_support`` holds it for every test (``RECORDED``, ``REQUIREMENT``, ``INSTALL``).
 2. **What Trace refuses**. The floor is read back from the installed package's own
    metadata (``look.PROVE_VERSION``). Trace reads any Prove at or above it and refuses three
    things, each in one ``error:`` line with the one command that fixes it under it:
 
-   - a Prove below the floor: ``… through Prove (the poisson-prove package, version 0.4.0 or
-     later) and found poisson-prove 0.3.0``;
-   - no Prove: ``… (the poisson-prove package, version 0.4.0 or later), which is not installed
+   - a Prove below the floor: ``… through Prove (the poisson-prove package, version 0.7.1 or
+     later) and found poisson-prove 0.7.0``;
+   - no Prove: ``… (the poisson-prove package, version 0.7.1 or later), which is not installed
      here``;
    - a Prove that states no version: ``… and found a poisson-prove that states no version``.
 
-   The command is ``pip install "poisson-prove>=0.4.0"``, quoted because a shell reads ``>``.
-   ``doctor`` names the floor too: ``poisson-prove X (Trace reads version 0.4.0 or later)`` when
-   ready, and ``poisson-prove X is installed, and Trace reads version 0.4.0 or later`` when not.
-   A pre-release of the floor itself (``0.4.0rc1``) is below it, as pip orders versions, and a
+   The command is ``pip install "poisson-prove>=0.7.1"``, quoted because a shell reads ``>``.
+   ``doctor`` names the floor too: ``poisson-prove X (Trace reads version 0.7.1 or later)`` when
+   ready, and ``poisson-prove X is installed, and Trace reads version 0.7.1 or later`` when not.
+   A pre-release of the floor itself (``0.7.1rc1``) is below it, as pip orders versions, and a
    version Trace cannot read as numbers is refused as found.
 3. **What does not move**. Trace goes on printing the Prove it finds
    (``--version``, ``doctor``, ``"prove": {"version"}`` in ``--json``, ``versions.prove`` in a
    saved result), and copying that Prove's ``style.css`` and ``ui.js`` into its pages. The tests
    that hold what main prints write that version as their pins hold it
    (``pin_support.as_pinned``), and check each copied file against the installed Prove's. The
-   store Prove 0.1.3 made is kept as the fixture of the stored format's 1.0; the floor's own
-   store, ``prove-0.4.0``, is the fixture of 1.2, and Trace reads both alike.
+   store Prove 0.1.3 made is kept as the fixture of the stored format's 1.0, and the store Prove
+   0.4.0 made, ``prove-0.4.0``, as the fixture of 1.2, which the floor writes too; Trace reads both
+   alike.
 4. **A store in a newer format**. "Newer than Trace knows" is the store format's
    own rule (Prove 0.4.0's ``docs/artifact-format.md``): the store descriptor,
    ``.poisson/store.json``, says ``"format": "poisson.store/N"``, and a reader refuses a major
@@ -66,15 +67,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from pin_support import FORMAT_1_0, INSTALL, OR_LATER, RECORDED
+from pin_support import FORMAT_1_0, FORMAT_1_2, INSTALL, OR_LATER
 
 TESTS = Path(__file__).resolve().parent
 REPO = TESTS.parent
 FIXTURES = TESTS / "fixtures"
 STORES = FIXTURES / "prove-stores"
-#: The stored format's 1.0, as Prove 0.1.3 wrote it, and its 1.2, as the floor writes it.
+#: The stored format's 1.0, as Prove 0.1.3 wrote it, and its 1.2, as Prove 0.4.0 wrote it.
 STORE_1_0 = STORES / f"prove-{FORMAT_1_0}"
-STORE_1_2 = STORES / f"prove-{RECORDED}"
+STORE_1_2 = STORES / f"prove-{FORMAT_1_2}"
 #: Each store's two runs, the older first, by id; each is named "agent before" and "agent after".
 RUNS = {
     STORE_1_0: ("20261104T162926Z-b4d5", "20261104T162928Z-1596"),
