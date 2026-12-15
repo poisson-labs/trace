@@ -145,15 +145,15 @@ def test_one_faulty_commit_deep_in_the_history_fails_it(tmp_path: Path) -> None:
     assert ran.stdout.splitlines() == [f"{made[1][:12]}: committer TaylorKolasinski <someone@example.com>"]
 
 
-#: The one commit the check lets through by its hash: main's merge of pull request 10, made on
-#: GitHub's site and so committed as GitHub, which cannot be rewritten because main refuses
-#: force-pushes. No other commit is excepted.
-EXCEPTED = "148990c4f35c4fe13857eff1c13ee899e51f25fd"
+#: The two commits the check lets through by their hashes: main's merges of pull requests 10
+#: and 35, each made on GitHub's site and so committed as GitHub, which cannot be rewritten
+#: because main refuses force-pushes. No other commit is excepted.
+EXCEPTED = ["148990c4f35c4fe13857eff1c13ee899e51f25fd", "833bde88da0000ddbbe2184bc88d2d866899d117"]
 
 
-def test_no_commit_but_the_one_merge_is_let_through_by_its_hash() -> None:
+def test_no_commit_but_the_two_merges_are_let_through_by_their_hashes() -> None:
     held = re.findall(r"\b[0-9a-f]{40}\b", CHECK.read_text(encoding="utf-8"))
-    assert held == [EXCEPTED], f"only {EXCEPTED} is excepted by its hash, and once: {held}"
+    assert held == EXCEPTED, f"only {EXCEPTED} are excepted by their hashes, each once: {held}"
 
 
 def test_the_release_runs_it_over_the_whole_history() -> None:
