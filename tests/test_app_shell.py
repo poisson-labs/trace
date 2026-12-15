@@ -6,16 +6,17 @@ commit it was copied from (``PROVE_COMMIT``, the fixture's ``commit``: a commit 
 every definition the fixture lists is that commit's, its syntax tree equal to Prove's once the
 fixture's renames are made (``poisson-prove`` to ``poisson-trace``): the bands, the key bar, the
 focus marker, the message line, the width and line-break rules. A method of Prove's ``ProveApp``
-is a method of the shell's class ``Shell``. The comparison reads the installed Prove's two app
-files, when the installed Prove is the floor, without the network. The app imports none of Prove's
-private modules; Textual is imported by the app's modules alone, and nothing else Trace imports
-loads it; Textual is a declared dependency.
+is a method of the shell's class ``Shell``. The comparison reads that release's two app files,
+kept under ``tests/fixtures/app/prove-0.1.3/`` as the release's wheel holds them and held to the
+digests the fixture records, so it runs whatever Prove is installed, without the network. The app
+imports none of Prove's private modules; Textual is imported by the app's modules alone, and
+nothing else Trace imports loads it; Textual is a declared dependency.
 """
 
 from __future__ import annotations
 
 import ast
-import importlib.util
+import hashlib
 import json
 import subprocess
 import sys
@@ -26,21 +27,16 @@ import pytest
 from app_support import PACKAGE, PROVE_SHELL, REPO, SHELL_MODULE, app_files, imports_of
 
 SHELL = json.loads(PROVE_SHELL.read_text(encoding="utf-8"))
-
-
-def _at_the_floor() -> None:
-    """The copy is compared with the floor's app files, the oldest Prove Trace reads. A later Prove's are its own
-    to change, and nothing of them is held: under one, the comparison is skipped and says so."""
-    from pin_support import RECORDED, installed
-
-    if installed() != RECORDED:
-        pytest.skip(f"poisson-prove {installed()} is installed; the copy is compared with the floor's files ({RECORDED})")
+#: The release's two app files, as its wheel on PyPI holds them. A later Prove's are its own to
+#: change, and nothing of them is held.
+RELEASE_FILES = PROVE_SHELL.parent / f"prove-{SHELL['release']}"
 
 
 def _prove_file(name: str) -> Path:
-    spec = importlib.util.find_spec("poisson_prove")
-    assert spec is not None and spec.origin is not None
-    return Path(spec.origin).parent / name
+    """One of the release's app files, once its bytes are the ones the fixture records."""
+    path = RELEASE_FILES / name
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == SHELL["files"][name], path
+    return path
 
 
 def _definitions(tree: ast.Module) -> dict[str, ast.AST]:
@@ -106,7 +102,6 @@ COPIED = [(f, n) for f, names in SHELL["copied"].items() for n in names]
 
 @pytest.mark.parametrize(("source", "name"), COPIED, ids=[f"{f}:{n}" for f, n in COPIED])
 def test_tf19_8_each_definition_is_the_commits(source: str, name: str) -> None:
-    _at_the_floor()
     prove = _definitions(ast.parse(_prove_file(source).read_text(encoding="utf-8")))
     trace = _definitions(_shell_tree())
     theirs = prove[name]
