@@ -34,8 +34,8 @@ Trace finds the step where runs fail and sorts each failure into one of thirteen
 as a timeout, a tool error or a wrong answer. More about it is on the Trace page at
 [poissonlabs.ai/tools/trace](https://poissonlabs.ai/tools/trace/).
 
-Trace installs on Python 3.11 or later, on macOS and Linux. It is tested on Python 3.11, 3.12
-and 3.13. Trace runs nothing, captures nothing and sends nothing.
+Trace installs on Python 3.11 or later, on macOS and Linux. It is tested on Python 3.11,
+3.12, 3.13 and 3.14. Trace runs nothing, captures nothing and sends nothing.
 
 ---
 

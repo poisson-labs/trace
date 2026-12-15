@@ -6,7 +6,7 @@ suite, and the rules a change is held to. If you only want to use Trace, the
 
 ## A working copy
 
-Trace needs Python 3.11, 3.12 or 3.13. The suite is run on two of them before a change is
+Trace needs Python 3.11 or later. The suite is run on two Pythons before a change is
 merged: Python 3.11, the oldest the package declares, and Python 3.12. Make an environment
 for each:
 
@@ -153,5 +153,5 @@ Sign your commits. Keep a commit to one thing, and say in its message what chang
 user. `CHANGELOG.md` gets a line for every change a user can see.
 
 A release is a signed tag: `.github/workflows/release.yml` builds the package from the tag,
-runs the lanes above on Python 3.11, 3.12 and 3.13, and publishes. `.github/workflows/ci.yml` runs
-the same lanes on pull requests and on `main`.
+runs the lanes above on Python 3.11, 3.12, 3.13 and 3.14, and publishes.
+`.github/workflows/ci.yml` runs the same lanes on pull requests and on `main`.

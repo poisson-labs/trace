@@ -6,6 +6,8 @@
 
 - **Trace needs Prove 0.7.1 or later**, where it needed 0.4.0: an import creates its run with
   `Store.create_run(manifest, produced_by=...)`, which Prove lists as stable from 0.7.1.
+- **Trace runs on Python 3.14**, on macOS and Linux, and its classifiers name it. It is now
+  tested on Python 3.11, 3.12, 3.13 and 3.14.
 
 ### Fixed
 
