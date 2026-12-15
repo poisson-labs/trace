@@ -1,22 +1,32 @@
-# The three Prove stores the store tests and the floor's tests read
+# The four Prove stores the store tests and the floor's tests read
 
-Three stores written by Prove's own `sweep` on its keyless mock agent, with no key, no network and
-no model: one by the oldest published Prove that Trace reads (0.4.0, the floor Trace declares), one
-by the published Prove that Trace pinned before it declared a floor (0.1.3), and one by Prove under
-its old name, before it was published. Nothing in any of them was written or edited by hand.
+Four stores written by Prove's own `sweep` on its keyless mock agent, with no key, no network and
+no model: one by the oldest published Prove that Trace reads (0.7.1, the floor Trace declares), one
+by the Prove that was the floor before it (0.4.0), one by the published Prove that Trace pinned
+before it declared a floor (0.1.3), and one by Prove under its old name, before it was published.
+Nothing in any of them was written or edited by hand.
 
 | store | written by | when | how to get that Prove |
 |---|---|---|---|
-| `prove-0.4.0/` | `poisson-prove` 0.4.0 (import `poisson_prove`), from PyPI: `poisson-prove==0.4.0`; Trace declares `poisson-prove>=0.4.0` | 2026-11-18 | `pip install poisson-prove==0.4.0`; Trace's own line is `pip install "poisson-prove>=0.4.0"` |
+| `prove-0.7.1/` | `poisson-prove` 0.7.1 (import `poisson_prove`), from PyPI: `poisson-prove==0.7.1`; Trace declares `poisson-prove>=0.7.1` | 2026-12-15 | `pip install poisson-prove==0.7.1`; Trace's own line is `pip install "poisson-prove>=0.7.1"` |
+| `prove-0.4.0/` | `poisson-prove` 0.4.0 (import `poisson_prove`), from PyPI: `poisson-prove==0.4.0` | 2026-11-18 | `pip install poisson-prove==0.4.0` |
 | `prove-0.1.3/` | `poisson-prove` 0.1.3 (import `poisson_prove`), from PyPI: `poisson-prove==0.1.3` | 2026-11-04 | `pip install poisson-prove==0.1.3` |
 | `prove-0.0.1/` | `proofload` 0.0.1, Prove's name before it was published as `poisson-prove` | 2026-10-28 | never on a package index; its wheel was `proofload-0.0.1-py3-none-any.whl` (sha256 `f2fde54ca8bc1ae6ccbfa9f8d057904b526c8a11722360fbb7587e2b6f40a76d`) |
 
-`prove-0.4.0/` was made by `make.py` beside this file in a fresh Python 3.11.7 environment that
-held only `poisson-prove==0.4.0` from PyPI and what it pulls in (numpy 2.4.6, pandas 3.1.1,
-pyarrow 26.0.1, scipy 1.17.1, rich 15.0.0, textual 8.2.8, threadpoolctl 3.8.0 and their own
-needs), with `HOME` a scratch folder. Trace declares Prove 0.4.0 as its floor, so the store the
-recipe makes is made by the floor. It is the fixture of the stored format's 1.2, which Prove 0.4.0
-writes.
+`prove-0.7.1/` was made on 2026-12-15 by `make.py` beside this file (sha256 `f881214e5c36054b`
+for `make.py`, `690368203d9ccf5d` for `sweep.toml`) in a fresh Python 3.11.15 environment that held
+only `poisson-prove==0.7.1` from PyPI and what it pulls in (numpy 2.4.6, pandas 3.1.2, pyarrow
+26.0.1, scipy 1.17.1, rich 15.0.0, textual 8.2.8, threadpoolctl 3.8.0 and their own needs), with
+`HOME` a scratch folder and no other environment. Trace declares Prove 0.7.1 as its floor, so the
+store the recipe makes is made by the floor. Prove 0.7.1 writes the stored format's 1.2, as 0.4.0
+did.
+
+`prove-0.4.0/` is kept as `poisson-prove` 0.4.0 wrote it, when 0.4.0 was the floor, as the fixture
+of the stored format's 1.2 written by a Prove older than the floor, which Trace goes on reading. It
+was made by `make.py` as it then was (the same three steps as below, for 0.4.0) in a fresh Python
+3.11.7 environment that held only `poisson-prove==0.4.0` from PyPI and what it pulls in (numpy
+2.4.6, pandas 3.1.1, pyarrow 26.0.1, scipy 1.17.1, rich 15.0.0, textual 8.2.8, threadpoolctl 3.8.0
+and their own needs), with `HOME` a scratch folder. It is not made again.
 
 `prove-0.1.3/` is kept as `poisson-prove` 0.1.3 wrote it, as the fixture of the stored format's
 1.0, which Trace goes on reading. It was made by `make.py` as it then was (the same three steps
@@ -32,22 +42,22 @@ so it is not made again.
 
 ## The recipe
 
-`make.py` beside this file is the whole recipe for `prove-0.4.0/`, and `sweep.toml` the spec it
-reads (and the spec `prove-0.1.3/` and `prove-0.0.1/` were swept from): the mock agent over two tasks (`search`,
-`refund`) and two tool failure rates (0.0, 0.55), 40 replicates each, 160 rollouts a run,
-`t_unit = tool_calls`, target id `mock-agent`.
+`make.py` beside this file is the whole recipe for `prove-0.7.1/`, and `sweep.toml` the spec it
+reads (and the spec `prove-0.4.0/`, `prove-0.1.3/` and `prove-0.0.1/` were swept from): the mock
+agent over two tasks (`search`, `refund`) and two tool failure rates (0.0, 0.55), 40 replicates
+each, 160 rollouts a run, `t_unit = tool_calls`, target id `mock-agent`.
 
 ```
-pip install poisson-prove==0.4.0
+pip install poisson-prove==0.7.1
 python make.py DEST
 ```
 
-It refuses a Python whose `poisson_prove` is not 0.4.0 (`--python PYTHON` names another
+It refuses a Python whose `poisson_prove` is not 0.7.1 (`--python PYTHON` names another
 interpreter), and runs, in order:
 
-1. `python -m poisson_prove sweep sweep.toml --target poisson_prove.examples.mock_agent:rollout --salt 5eed000000000016 --name "agent before" --note "the agent as it was" --max-mde 0.5 --yes --store prove-0.4.0`
-2. `python -m poisson_prove sweep sweep.toml --target poisson_prove.examples.mock_agent:rollout_patched --pair-with latest --name "agent after" --note "retry each tool call once" --max-mde 0.5 --yes --store prove-0.4.0`
-3. `python -m poisson_prove diff "agent before" "agent after" --event violated --save --store prove-0.4.0`
+1. `python -m poisson_prove sweep sweep.toml --target poisson_prove.examples.mock_agent:rollout --salt 5eed000000000016 --name "agent before" --note "the agent as it was" --max-mde 0.5 --yes --store prove-0.7.1`
+2. `python -m poisson_prove sweep sweep.toml --target poisson_prove.examples.mock_agent:rollout_patched --pair-with latest --name "agent after" --note "retry each tool call once" --max-mde 0.5 --yes --store prove-0.7.1`
+3. `python -m poisson_prove diff "agent before" "agent after" --event violated --save --store prove-0.7.1`
 
 `prove-0.0.1/` was swept from the same spec with the same salt by `proofload` 0.0.1's own
 `sweep` (`python -m proofload --store prove-0.0.1 sweep sweep.toml --target
@@ -55,12 +65,17 @@ proofload.examples.mock_agent:rollout --salt 5eed000000000016 --max-mde 0.5 --ye
 patched agent with `--pair-with` the first run).
 
 The salt is fixed and the mock agents are the same code under both package names and in every
-release, so the three stores hold the same outcomes, row for row: the first run of each 66 `violated`, 6 `timeout` and
+release, so the four stores hold the same outcomes, row for row: the first run of each 66 `violated`, 6 `timeout` and
 88 `completed` of 160; the second 21, 20 and 119. A second run of the recipe stores the same
 outcomes; the run ids, the times and the files that carry them differ.
 
 ## What each store holds
 
+- **`prove-0.7.1/`**: runs `20261215T144217Z-9ed2`, named `agent before` at sweep time with the
+  note `the agent as it was`, and `20261215T144219Z-d614`, named `agent after` with the note
+  `retry each tool call once`, paired with it. As poisson-prove 0.7.1 writes a store, in the
+  stored format's 1.2, the same keys and files as `prove-0.4.0/` below with `poisson_prove_version`
+  0.7.1, and the saved comparison of step 3 under `artifacts/comparison/8c15b0de160acbc3/`.
 - **`prove-0.4.0/`**: runs `20261118T165736Z-838d`, named `agent before` at sweep time with the
   note `the agent as it was`, and `20261118T165742Z-a070`, named `agent after` with the note
   `retry each tool call once`, paired with it. As poisson-prove 0.4.0 writes a store, in the
@@ -81,5 +96,5 @@ outcomes; the run ids, the times and the files that carry them differ.
   version under `proofload_version` and no `name`, the rows in three Parquet parts per run,
   traces under the schema `proofload.trace/1`; no `.poisson/` folder and no `events.jsonl`.
 
-`SHA256SUMS` lists every file of the three stores (64), in the format `shasum -a 256` prints. Verify
+`SHA256SUMS` lists every file of the four stores (92), in the format `shasum -a 256` prints. Verify
 with `cd tests/fixtures/prove-stores && shasum -a 256 -c SHA256SUMS`.

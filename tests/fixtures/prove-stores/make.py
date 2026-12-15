@@ -1,6 +1,6 @@
-"""Make the Prove store the floor's tests read, ``prove-0.4.0/``, by running the published Prove's
-own sweep on its keyless mock agent: poisson-prove 0.4.0 from PyPI (``poisson-prove==0.4.0``,
-installed with ``pip install poisson-prove==0.4.0``), the oldest Prove that Trace reads. Its runs
+"""Make the Prove store the floor's tests read, ``prove-0.7.1/``, by running the published Prove's
+own sweep on its keyless mock agent: poisson-prove 0.7.1 from PyPI (``poisson-prove==0.7.1``,
+installed with ``pip install poisson-prove==0.7.1``), the oldest Prove that Trace reads. Its runs
 are named and given a note at sweep time and a comparison of them is saved, so it holds the store
 descriptor, the event logs and an artifact under ``.poisson/``, and every key the stored format
 has gained since 1.0: ``produced_by`` (1.1), and ``note``, ``note_a`` and ``note_b`` (1.2).
@@ -12,9 +12,11 @@ recipe refuses any other version. Nothing here calls a model or the network; the
 so a second run stores the same outcomes, and only the run ids, the times and the files that
 carry them differ.
 
-The two stores beside it are not made here. ``prove-0.1.3/`` is kept as poisson-prove 0.1.3
-wrote it, by this recipe as it then was (the same sweeps, with no notes): it is the
-fixture of the stored format's 1.0. ``prove-0.0.1/`` is kept as Prove wrote it under
+The three stores beside it are not made here. ``prove-0.4.0/`` is kept as poisson-prove 0.4.0
+wrote it, by this recipe as it then was (the same sweeps and notes), when 0.4.0 was the floor: it
+is the fixture of the stored format's 1.2 as an older Prove wrote it. ``prove-0.1.3/`` is kept as
+poisson-prove 0.1.3 wrote it, by this recipe as it then was (the same sweeps, with no notes): it is
+the fixture of the stored format's 1.0. ``prove-0.0.1/`` is kept as Prove wrote it under
 its old name, ``proofload`` 0.0.1, which was never on a package index (see PROVENANCE.md).
 """
 
@@ -27,7 +29,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PROVE = "0.4.0"  # poisson-prove==0.4.0, from PyPI
+PROVE = "0.7.1"  # poisson-prove==0.7.1, from PyPI
 NOTES = ("the agent as it was", "retry each tool call once")
 SALT = "5eed000000000016"
 

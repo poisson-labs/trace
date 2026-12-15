@@ -1,6 +1,6 @@
 """The Prove that Trace reads, as the tests know it: written here once, so no test holds another.
 
-Trace declares a floor, ``poisson-prove>=0.4.0`` with no upper cap, and reads any Prove at or
+Trace declares a floor, ``poisson-prove>=0.7.1`` with no upper cap, and reads any Prove at or
 above it. The floor is moved later only on purpose. Before the floor Trace named one exact
 Prove, last 0.1.3, the Prove that made the store ``prove-0.1.3`` and the Prove every pin of
 what main prints was taken with until the floor. Moving the floor moves this file, the one
@@ -13,7 +13,7 @@ import importlib.metadata
 import re
 
 #: The oldest Prove that Trace reads: the floor ``pyproject.toml`` declares.
-RECORDED = "0.4.0"
+RECORDED = "0.7.1"
 REQUIREMENT = f"poisson-prove>={RECORDED}"
 # the one command that installs a Prove Trace reads, from PyPI; quoted, since a shell reads ``>``
 INSTALL = f'pip install "{REQUIREMENT}"'
@@ -24,9 +24,10 @@ OR_LATER = f"{RECORDED} or later"
 #: fixture of the stored format's 1.0, and the Prove every pin of what main prints was
 #: taken with before the floor.
 FORMAT_1_0 = "0.1.3"
-#: The Prove that made ``tests/fixtures/prove-stores/prove-0.4.0``: the floor, which writes the
-#: stored format's 1.2.
-FORMAT_1_2 = RECORDED
+#: The Prove that made ``tests/fixtures/prove-stores/prove-0.4.0``, the store kept as the fixture of
+#: the stored format's 1.2: the floor until the floor moved to 0.7.1, which writes the same 1.2, so
+#: the store stands for one an older Prove wrote that Trace goes on reading.
+FORMAT_1_2 = "0.4.0"
 
 # Commits of the archived Prove repository that Trace once named (its pin comment, the fixture
 # recipes). Written in halves so this file never holds one whole and the scan for them
@@ -53,7 +54,7 @@ def release(version: str) -> tuple[int, ...]:
 
 def at_or_above_the_floor(version: str) -> bool:
     """Whether ``version`` is the floor or a later Prove, as pip orders versions: a pre-release
-    of the floor itself (``0.4.0rc1``, ``0.4.0.dev1``) is below it."""
+    of the floor itself (``0.7.1rc1``, ``0.7.1.dev1``) is below it."""
     mine, floor = release(version), release(RECORDED)
     width = max(len(mine), len(floor))
     mine, floor = mine + (0,) * (width - len(mine)), floor + (0,) * (width - len(floor))
@@ -71,7 +72,7 @@ def as_pinned(text: str, found: str | None = None) -> str:
       ``result.json`` and in ``init --json``;
     - ``"prove": ...`` among a saved result's ``versions``;
     - ``doctor``'s line, which under the floor reads ``poisson-prove X (Trace reads version
-      0.4.0 or later)`` and on main read ``poisson-prove 0.1.3 (the version Trace reads)``;
+      0.7.1 or later)`` and on main read ``poisson-prove 0.1.3 (the version Trace reads)``;
     - the version line, ``(poisson-prove X, Python``;
     - ``"poisson_prove_version": ...``, the stamp Prove writes in a run's manifest;
     - a page's line of what made it, ``poisson-trace V · poisson-prove X``;

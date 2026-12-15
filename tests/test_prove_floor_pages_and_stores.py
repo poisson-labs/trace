@@ -7,8 +7,9 @@ the fixture stores Prove made are what their provenance says.
 - PF-9: the README and the install pages give one install line: no line installs Prove on its
   own, and no page says Prove is off the package index or installed separately.
 - PF-14: every fixture store the suite reads that was made with Prove is listed. The store 0.1.3
-  made is kept as it wrote it, the fixture of the stored format's 1.0; the stores made before
-  Prove was published are kept as written; the floor's store is written whole by the floor.
+  made is kept as it wrote it, the fixture of the stored format's 1.0; the store 0.4.0 made is
+  kept as it wrote it, the fixture of 1.2 written by a Prove older than the floor; the stores made
+  before Prove was published are kept as written; the floor's store is written whole by the floor.
 - PF-15: the store's recipe names the PyPI version that made it, never a commit, refuses any
   other Prove, and makes the store again.
 - PF-16: no commit of the archived Prove repository is named anywhere in the repository.
@@ -26,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from pin_support import FORMAT_1_0, INSTALL, OLD_PROVE_COMMITS, RECORDED, REQUIREMENT, at_or_above_the_floor, installed
+from pin_support import FORMAT_1_0, FORMAT_1_2, INSTALL, OLD_PROVE_COMMITS, RECORDED, REQUIREMENT, at_or_above_the_floor, installed
 
 TESTS = Path(__file__).resolve().parent
 REPO = TESTS.parent
@@ -36,6 +37,9 @@ STORES = FIXTURES / "prove-stores"
 PINNED_STORE = STORES / f"prove-{RECORDED}"
 #: The store poisson-prove 0.1.3 made, kept as the fixture of the stored format's 1.0.
 KEPT_STORE = STORES / f"prove-{FORMAT_1_0}"
+#: The store poisson-prove 0.4.0 made when it was the floor, kept as the fixture of the stored
+#: format's 1.2 written by a Prove older than the floor.
+KEPT_1_2_STORE = STORES / f"prove-{FORMAT_1_2}"
 #: The floor as one exact published version: what the recipe installs to make the floor's store.
 EXACT = f"poisson-prove=={RECORDED}"
 PAGES = [REPO / "README.md", *sorted((REPO / "docs").rglob("*.md"))]
@@ -225,13 +229,14 @@ MADE_WITH_PROVE = {
     "humaneval": "real runs, 2026-09-05, copied outcome-only",
     "prove-stores/prove-0.0.1": "Prove's own sweep on its mock agent, under its old name proofload 0.0.1",
     f"prove-stores/prove-{FORMAT_1_0}": "Prove's own sweep on its mock agent, poisson-prove 0.1.3 from PyPI: the stored format's 1.0",
+    f"prove-stores/prove-{FORMAT_1_2}": "Prove's own sweep on its mock agent, poisson-prove 0.4.0 from PyPI: the stored format's 1.2, kept",
     f"prove-stores/prove-{RECORDED}": "Prove's own sweep on its mock agent, poisson-prove from PyPI at the floor",
-    "steps-timings/store": "hand-built traces written through Prove's own store by poisson-prove at the floor, three of run D's rows edited after",
-    "scenario-filter/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
+    "steps-timings/store": "hand-built traces written through Prove's own store by poisson-prove 0.4.0, three of run D's rows edited after",
+    "scenario-filter/store": "hand-built traces written through Prove's own store by poisson-prove 0.4.0",
     "lab-conversations/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
-    "reader-follow-up/store": "hand-built traces written through Prove's own store by poisson-prove at the floor",
-    "reader-follow-up/break-store": "hand-built rows with Break's record written through Prove's own store by poisson-prove at the floor",
-    "reader-follow-up/old-import": "hand-built OTLP spans imported by poisson-trace 0.4.0 through Prove's own store at the floor",
+    "reader-follow-up/store": "hand-built traces written through Prove's own store by poisson-prove 0.4.0",
+    "reader-follow-up/break-store": "hand-built rows with Break's record written through Prove's own store by poisson-prove 0.4.0",
+    "reader-follow-up/old-import": "hand-built OTLP spans imported by poisson-trace 0.4.0 through Prove's own store, poisson-prove 0.4.0",
 }
 
 
@@ -261,7 +266,8 @@ def test_pf_14_every_store_made_with_prove_is_listed() -> None:
 # The stores Prove made before it was published are kept as they were written: the
 # three real-run pairs cannot be made again without paying for the model runs, and the 0.0.1
 # store is the old shape TF16 reads beside the new. The store 0.1.3 made is kept as the fixture of
-# the stored format's 1.0. The rest are made by the recorded Prove, the floor.
+# the stored format's 1.0, and the store 0.4.0 made as the fixture of its 1.2. The prove-stores
+# recipe makes the floor's store with the recorded Prove, the floor.
 BEFORE_PUBLISHED = {"tau2", "cs", "humaneval", "prove-stores/prove-0.0.1"}
 KEPT_1_0 = {f"prove-stores/prove-{FORMAT_1_0}"}
 
@@ -316,6 +322,28 @@ def test_pf_14_the_floors_store_is_written_whole_by_the_floor() -> None:
     assert notes == ["the agent as it was", "retry each tool call once"] == [comparison["note_a"], comparison["note_b"]]
 
 
+def test_pf_14_the_store_0_4_0_made_is_kept_as_written() -> None:
+    """The fixture of the stored format's 1.2, made by the Prove that was the floor before it:
+    its runs, its store descriptor and its saved comparison state that Prove and no other, with
+    every key the stored format has gained since 1.0 (``produced_by``, 1.1; the notes, 1.2)."""
+    runs = sorted(KEPT_1_2_STORE.glob("*/manifest.json"))
+    assert len(runs) == 2
+    descriptor = json.loads((KEPT_1_2_STORE / ".poisson" / "store.json").read_text(encoding="utf-8"))
+    assert descriptor["format"] == "poisson.store/1" and descriptor["created_by"] == {"tool": "poisson-prove", "version": FORMAT_1_2}
+    assert [(w["tool"], w["version"]) for w in descriptor["writers"]] == [("poisson-prove", FORMAT_1_2)]
+    (artifact,) = (KEPT_1_2_STORE / ".poisson" / "artifacts" / "comparison").glob("*/artifact.json")
+    made = json.loads(artifact.read_text(encoding="utf-8"))
+    assert (made["tool"], made["tool_version"]) == ("poisson-prove", FORMAT_1_2), artifact
+    comparison = json.loads((artifact.parent / "comparison.json").read_text(encoding="utf-8"))
+    notes = []
+    for path in runs:
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        assert set(_versions(manifest, "poisson_prove_version")) == {FORMAT_1_2}, path
+        assert manifest["produced_by"]["tool"] == "poisson-prove" and manifest["produced_by"]["version"] == FORMAT_1_2, path
+        notes.append(manifest["note"])
+    assert notes == ["the agent as it was", "retry each tool call once"] == [comparison["note_a"], comparison["note_b"]]
+
+
 # ---------- PF-15 ----------
 
 
@@ -323,7 +351,7 @@ def test_pf_15_the_recipe_names_the_pypi_version() -> None:
     """The store's recipe and its provenance say which published Prove made it, by the PyPI
     requirement of that one version (the floor, exactly), and how to get it; the provenance also
     gives the requirement Trace declares and Trace's own install line, and says the 0.1.3 store
-    is kept."""
+    is kept, as is the 0.4.0 store."""
     provenance = (STORES / "PROVENANCE.md").read_text(encoding="utf-8")
     make = (STORES / "make.py").read_text(encoding="utf-8")
     for text in (provenance, make):
@@ -332,6 +360,8 @@ def test_pf_15_the_recipe_names_the_pypi_version() -> None:
     assert f"prove-{RECORDED}/" in provenance and "make.py" in provenance
     assert f"prove-{FORMAT_1_0}/" in provenance and f"poisson-prove=={FORMAT_1_0}" in provenance
     assert f"poisson-prove=={FORMAT_1_0}" not in make
+    assert f"prove-{FORMAT_1_2}/" in provenance and f"poisson-prove=={FORMAT_1_2}" in provenance
+    assert f"poisson-prove=={FORMAT_1_2}" not in make
 
 
 def test_pf_15_the_recipe_refuses_a_prove_that_is_not_the_floor(tmp_path: Path) -> None:

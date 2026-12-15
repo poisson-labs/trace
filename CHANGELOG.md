@@ -2,6 +2,11 @@
 
 ## 0.5.2 — unreleased
 
+### Changed
+
+- **Trace needs Prove 0.7.1 or later**, where it needed 0.4.0: an import creates its run with
+  `Store.create_run(manifest, produced_by=...)`, which Prove lists as stable from 0.7.1.
+
 ### Fixed
 
 - **`where` and `compare` by step name a tool step by its tool** on a store Prove wrote. A
