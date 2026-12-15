@@ -29,10 +29,12 @@ def test_tf16_13_the_stores_are_listed_with_their_digests_and_their_recipe() -> 
     for line in (STORES / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         digest, _, name = line.partition("  ")
         sums[name.removeprefix("./")] = digest
-    # the floor's store beside the two (test_prove_floor_pages_and_stores.py, PF-14, holds what it is)
-    from pin_support import RECORDED
+    # beside the two, the floor's store and the 1.2 store Prove 0.4.0 made
+    # (test_prove_floor_pages_and_stores.py, PF-14, holds what each is)
+    from pin_support import FORMAT_1_2, RECORDED
 
-    files = {str(p.relative_to(STORES)): p for root in (OLD, NEW, STORES / f"prove-{RECORDED}") for p in root.rglob("*") if p.is_file()}
+    roots = (OLD, NEW, STORES / f"prove-{FORMAT_1_2}", STORES / f"prove-{RECORDED}")
+    files = {str(p.relative_to(STORES)): p for root in roots for p in root.rglob("*") if p.is_file()}
     assert set(sums) == set(files)
     assert {name: _sha256(p) for name, p in files.items()} == sums
     provenance = (STORES / "PROVENANCE.md").read_text(encoding="utf-8")
