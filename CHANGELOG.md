@@ -29,6 +29,15 @@
   folder existed left a run that did not name its writer. The run is now created with
   `produced_by`, the manifest is not written again once the run is complete, and a run
   stopped by Ctrl-C names its writer. The manifest's contents are unchanged.
+- **`import otel` stops at the same nesting on Python 3.14 as before it.** It relied on
+  Python's JSON decoder to stop on input nested too deep, and 3.14's reads on until its stack
+  runs out, so a file refused on 3.13 was read, and deep JSON in a string attribute was not
+  counted as a value not read. The reader now stops at 10,000 levels itself, about where 3.12
+  and 3.13 stop; 3.11 still stops at about 1,000.
+- **An import stopped by Ctrl-C before its first row leaves its log.** A stop while the run was
+  created or `.poisson/store.json` was written left a run folder with no `events.jsonl`. The
+  log is now written as soon as the folder exists and ends with `interrupted`, as at any later
+  point.
 
 ## 0.5.1 — 2026-12-14
 
