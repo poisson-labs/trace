@@ -18,8 +18,9 @@ changelog that say what this release changed.
 - **DH.28** Neither ``tests/fixtures/pacing/main-pins.json`` nor
   ``tests/fixtures/weave-reader/main-pins.json`` has an ``app`` key, and neither folder's
   ``make_main_pins.py`` writes one. Lane: NP.
-- **DH.29** The CHANGELOG's entry for 0.5.1 is its top entry, or stands under entries that are
-  all ``unreleased``; it is ``unreleased`` until the release. Found by its version, it holds one
+- **DH.29** The CHANGELOG's entry for 0.5.1 stands only under entries for later versions; it
+  and each entry above it is ``unreleased`` until the package's version reaches it, and dated
+  from then. Found by its version, it holds one
   line for each item of ``CHANGES``, each found by its words, under its heading. Its line on
   Python names as tested exactly the classifiers' Pythons. Lane: NP.
 
@@ -232,17 +233,21 @@ def classifier_pythons() -> list[str]:
                   if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", c))
 
 
-def test_dh_29_the_top_entry_is_0_5_1_s() -> None:
+def test_dh_29_the_entries_from_0_5_1_on_are_dated_by_the_version() -> None:
+    def numbers(version: str) -> tuple[int, ...]:
+        return tuple(int(part) for part in version.split("."))
+
     text = CHANGELOG.read_text(encoding="utf-8")
-    above = re.findall(r"^## (\S+) — (\S+)$", text[: text.index("\n## 0.5.1 — ")], re.M)
-    assert all(word == "unreleased" for _v, word in above), above
-    version, said, _lines = top_entry("0.5.1")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    above = re.findall(r"^## (\S+) — (\S+)$", text[: text.index("\n## 0.5.1 — ")], re.M)
+    version, said, _lines = top_entry("0.5.1")
     assert version == "0.5.1", version
-    if project["version"] == "0.5.1":
-        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", said), said
-    else:
-        assert said == "unreleased", said
+    for entry, word in [*above, (version, said)]:
+        assert numbers(entry) >= numbers("0.5.1"), (entry, word)
+        if numbers(project["version"]) >= numbers(entry):
+            assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", word), (entry, word)
+        else:
+            assert word == "unreleased", (entry, word)
 
 
 @pytest.mark.parametrize(("heading", "words"), CHANGES, ids=[w[0] for _h, w in CHANGES])
