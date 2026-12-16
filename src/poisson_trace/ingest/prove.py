@@ -58,6 +58,7 @@ from poisson_trace.ingest.rows import (
     SpanRecord,
     ToolCallRecord,
     agent_spans,
+    finite,
     is_handoff,
     tool_name,
 )
@@ -89,7 +90,8 @@ def _num(x: Any) -> float | None:
         return None
     try:
         value = float(x)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # an integer too large to be a float is no number
         return None
     return None if math.isnan(value) else value
 
@@ -121,7 +123,8 @@ def _tokens(span: Mapping[str, Any], side: str) -> int | None:
 
 def _row_tokens(span: Mapping[str, Any], side: str) -> int | None:
     """A side of a span's tokens as the row sums them: Prove's own count; else, on a model
-    span only, the OpenInference count in its attributes when that is a whole number from zero.
+    span only, the OpenInference count in its attributes when that is a whole number from zero
+    that a float can hold.
     A span that repeats its children's counts in its attributes is never read for them."""
     own = _tokens(span, side)
     if own is not None or span.get("kind") != "llm":
@@ -131,7 +134,7 @@ def _row_tokens(span: Mapping[str, Any], side: str) -> int | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value if value >= 0 else None
+        return value if value >= 0 and finite(value) is not None else None
     if isinstance(value, float) and math.isfinite(value) and value.is_integer() and value >= 0:
         return int(value)
     return None
@@ -142,8 +145,8 @@ def _cost(meta: Mapping[str, Any]) -> float | None:
     characters written as text; anything else is no cost."""
     cost = meta.get("cost_usd")
     if isinstance(cost, (int, float)) and not isinstance(cost, bool):
-        value = float(cost)
-        return value if math.isfinite(value) and value >= 0 else None
+        value = finite(cost)
+        return value if value is not None and value >= 0 else None
     if isinstance(cost, str) and len(cost) <= DECIMAL_CHARS and DECIMAL.fullmatch(cost):
         return float(cost)
     return None

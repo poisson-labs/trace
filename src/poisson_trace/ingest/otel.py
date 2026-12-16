@@ -87,6 +87,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     agent_spans,
+    finite,
     is_handoff,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
@@ -721,6 +722,9 @@ def _any_value(held: Any, depth: int = 1) -> Any:
         return value if isinstance(value, str) else str(value)
     value = _get(held, "intValue", "int_value")
     if value is not None:
+        if isinstance(value, str):
+            # digits past ``_DIGITS`` are no number, whatever the interpreter would convert
+            return _whole(value)
         try:
             return int(value)
         except (TypeError, ValueError):
@@ -837,9 +841,8 @@ def _spelt(value: Any) -> str:
 
 
 def _is_number(value: Any) -> bool:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    return math.isfinite(value)
+    """A finite number that is not true or false: an integer too large to be a float is none."""
+    return finite(value) is not None
 
 
 def _float(value: Any) -> float | None:
@@ -1259,13 +1262,15 @@ class _Reading:
 
 def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
     """The first of the keys the span holds a count under; a value that is not a whole number
-    from zero is not read, and is counted."""
+    from zero, or is one too large to be a float, is not read, and is counted."""
     found = None
     for key in keys:
         if key not in attrs or attrs[key] is None:
             continue
         value = attrs[key]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, int) or not _is_number(value):
+            missed[0] += 1
+        elif value < 0:
             missed[0] += 1
         elif found is None:
             found = value

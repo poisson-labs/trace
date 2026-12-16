@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row
+from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite
 
 #: The columns of a ``.csv`` verdicts file, and the keys of a ``.jsonl`` one.
 COLUMNS: tuple[str, ...] = ("case", "input", "outcome", "score", "failure_kind")
@@ -103,7 +103,13 @@ def _number(path: Path, line: int, what: str, value: Any, text: bool = False) ->
                 path, line, f"gives {what} {json.dumps(value)}, which is not a number"
             ) from None
     elif isinstance(value, (int, float)):
-        out = float(value)
+        try:
+            out = float(value)
+        except OverflowError:
+            raise _bad(
+                path, line, f"gives {what} an integer of more than 308 digits, which is not a "
+                "finite number"
+            ) from None
     else:
         raise _bad(path, line, f"gives {what} {json.dumps(value)}, which is not a number")
     if not math.isfinite(out):
@@ -155,7 +161,7 @@ def _verdict(path: Path, line: int, cells: Mapping[str, Any], text: bool) -> Ver
         for name, value in held.items():
             if isinstance(value, (bool, str)):
                 feedback[str(name)] = value
-            elif isinstance(value, (int, float)) and math.isfinite(value):
+            elif finite(value) is not None:
                 feedback[str(name)] = float(value)
             else:
                 raise _bad(
