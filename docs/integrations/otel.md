@@ -190,8 +190,18 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   kept.
 - **Tokens.** Summed over the model calls, from `gen_ai.usage.input_tokens` and
   `gen_ai.usage.output_tokens`, their older names, or OpenInference's `llm.token_count.*`.
-  Where a framework's model-call span wraps the client library's own, the pair is one call
-  with one set of counts. Reasoning tokens are read from a model call's
+  A model call is a model-call span with no model-call span under it: where a framework's
+  model-call span wraps the client library's own, the pair is one call with one set of
+  counts, the inner span's, else the outer's. Counts an agent span repeats for its whole run
+  are not added again. With no call carrying counts, the root span's own are read. A call
+  that records only a total, such as `llm.token_count.total` or
+  `gen_ai.usage.total_tokens`, adds its total. Tokens in, and tokens out, are known only
+  when every call that recorded counts recorded them, and the total only when every such
+  call has one, its own or its two sides added: a call that recorded tokens in and no tokens
+  out leaves the conversation's tokens out and its total not recorded. A call that recorded
+  no count at all, such as one refused before the model answered, is left out of the sums.
+  A run Prove swept from the same spans reads the same tokens and model calls. Reasoning
+  tokens are read from a model call's
   `gen_ai.usage.reasoning.output_tokens`, its older names, OpenInference's
   `llm.token_count.completion_details.reasoning` or OpenLLMetry's
   `llm.usage.reasoning_tokens`. A total over an agent's whole run, such as the
