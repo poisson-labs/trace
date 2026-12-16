@@ -236,6 +236,10 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   ended in error is read for one thing, whether it says the agent reached its own turn limit,
   and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
+  In a conversation of several traces it runs from its first root span's start to its last
+  root span's end, a simulated user's among them. A conversation that never ended has no wall
+  time. Where its last trace is a simulated user's turn that never ended, it runs to the
+  latest end of its traces that did.
   Time to first token is read from `gen_ai.response.time_to_first_chunk` alone.
   `gen_ai.server.time_to_first_token` is not read, since tools write it in different units,
   so rows from Strands and from OpenLIT have no time to first token.
