@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.5.3 — unreleased
+
+### Fixed
+
+- **Tokens are counted once on a Prove run captured from OpenTelemetry.** A run Prove swept
+  summed the tokens of every span and counted every model span as a call, so where a framework
+  repeats a run's usage on its agent span (Agent Framework, Strands) or wraps the client
+  library's model span in its own (Pydantic AI under Logfire), it read twice the tokens, and
+  Logfire twice the model calls, that `import otel` reads for the same conversation. Both now
+  read them one way: summed over the model calls, each call's counts once.
+- **A token count no call recorded is no longer read as zero.** Where one model call recorded
+  tokens in and no tokens out, both readers gave the other calls' tokens out and a total made
+  from them; tokens out and the total are now not recorded. A call that records only a total
+  is now counted, where `import otel` dropped it. Runs imported before keep what they stored.
+- **A conversation of several traces has a wall time only once it ended.** A last
+  simulated-user turn with no end left a conversation that ended with no wall time, and one
+  that ended gave a conversation whose agent never finished a wall time; the first now runs to
+  the latest end of its traces that ended, and the second has none, as a single trace that
+  never ended has none.
+- **A key only a discarded span carries is refused by name.** Where only a Logfire pending
+  placeholder or a span with no start carried the key `--episode-from attr:KEY` or
+  `--outcome-from attr:KEY` names, the import refused with a line that did not name it; it now
+  says no span of the files carries it.
+- **An integer too large for a float no longer ends a command.** An integer of 309 digits or
+  more as a token count, cost, score or time in an OpenTelemetry file, as a score in a verdicts
+  file, or as a cost or count in a run Prove swept stopped `import otel`, the verdicts join and
+  `compare` with an unexpected failure; it is now read as no number, and the verdicts file is
+  refused at its line.
+
 ## 0.5.2 — 2026-12-16
 
 ### Changed
