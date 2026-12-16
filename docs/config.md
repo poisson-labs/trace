@@ -152,7 +152,8 @@ A try of a run Prove swept has its tokens in and out summed over its steps: each
 Prove's own count where Prove recorded one, else, on a model call, the OpenInference count the
 span carries (`llm.token_count.prompt` for tokens in, `llm.token_count.completion` for tokens
 out) when it is a whole number. Its total tokens are the two added, and empty when either side
-is. Its `cost_usd` is read when the rollout writes it as a number from `0`, or as a plain
+is. Its `cost_usd` is read when the rollout writes it as a number from `0` that a
+floating-point number can hold, or as a plain
 decimal in text such as `"0.051876"`: digits with at most one point, no sign, no exponent, no
 spaces, at most 32 characters. Anything else, `null` among it, is no cost.
 
