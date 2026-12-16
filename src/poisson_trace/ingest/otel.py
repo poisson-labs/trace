@@ -2127,11 +2127,19 @@ def _read_back(spans: Sequence[_Span]) -> _Read:
     )
 
 
+def _counts_tokens(span: _Span) -> bool:
+    """Whether a span records a count of tokens in, out or in all."""
+    tokens = span.tokens
+    return tokens is not None and any(tokens[at] is not None for at in (0, 1, 4))
+
+
 def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[str, str]]:
     """Tokens and cost, summed over the model calls, each call's own figures or its nearest
     ``llm`` ancestor's with each ancestor counted once; else the roots' own. A simulated user's
     spans are read for neither: ``roots`` are the roots that are not one. What nothing recorded
-    stays None."""
+    stays None. Tokens in, and tokens out, are known only when every span read for tokens
+    recorded them, and the total only when every such span has one, its own or its two sides
+    added: a count a span did not record is never read as zero."""
     names = ("input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens")
     signals: dict[str, Any] = dict.fromkeys(names)
     sources: dict[str, str] = {}
@@ -2139,30 +2147,23 @@ def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[st
     taken: set[str] = set()
     held: list[tuple[int | None, ...]] = []
     for call in calls:
-        holder = next(
-            (
-                s
-                for s in read.holders(call)
-                if s.tokens is not None and (s.tokens[0] is not None or s.tokens[1] is not None)
-            ),
-            None,
-        )
+        holder = next((s for s in read.holders(call) if _counts_tokens(s)), None)
         if holder is not None and holder.id not in taken and holder.tokens is not None:
             taken.add(holder.id)
             held.append(holder.tokens)
     if held:
         sources["tokens_from"] = "model calls"
     else:
-        held = [
-            root.tokens
-            for root in roots
-            if root.tokens is not None
-            and (root.tokens[0] is not None or root.tokens[1] is not None)
-        ]
+        held = [root.tokens for root in roots if root.tokens is not None and _counts_tokens(root)]
         if held:
             sources["tokens_from"] = "root span"
     if held:
-        for at, name in enumerate(names[:4]):
+        for at, name in enumerate(names[:2]):
+            sides = [tokens[at] for tokens in held]
+            if None not in sides:
+                signals[name] = sum(n for n in sides if n is not None)
+        for at, name in enumerate(names[2:4], 2):
+            # cached and reasoning tokens are parts of a side some calls do not break out
             counted = [tokens[at] for tokens in held if tokens[at] is not None]
             if counted:
                 signals[name] = sum(n for n in counted if n is not None)
