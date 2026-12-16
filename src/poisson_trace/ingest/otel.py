@@ -1601,9 +1601,6 @@ def _read_span(
     # the values nested too deeply to read, counted apart from the counts that are no number
     deep = [0]
     attrs = _attributes(raw.get("attributes"), deep)
-    for named in how.declared:
-        if _lookup(named, attrs, scope, resource) is not None:
-            reading.carried.add(named)
     if attrs.get("logfire.span_type") == "pending_span":
         # a placeholder Logfire writes when a span starts: never a span of the run
         reading.pending.add(key)
@@ -1614,6 +1611,11 @@ def _read_span(
         reading.no_start.add(key)
         reading.not_read += deep[0]
         return
+    # a key counts as carried only on a span of the run: not on a placeholder, nor on a span
+    # with no start, both left out above
+    for named in how.declared:
+        if _lookup(named, attrs, scope, resource) is not None:
+            reading.carried.add(named)
     if how.episode_key is None:
         for id_key in CONVERSATION_IDS:
             value = attrs.get(id_key)
@@ -2394,9 +2396,17 @@ def _row(
             span_kind = "agent"
         elif leaf is not None:
             span_kind = leaf.step_kind or read.kind.get(leaf.id)
+    # the wall time runs from the first root's start to the last root's end, a simulated
+    # user's among them; a conversation that never ended has none, and where its last trace is
+    # a simulated user's that never ended, it runs to the latest end of its traces that did
     wall = None
-    if first is not None and last is not None and last.end is not None and last.end >= first.start:
-        wall = (last.end - first.start) / 1e9
+    ends = [
+        t.root.end for t in conversation.traces if t.root is not None and t.root.end is not None
+    ]
+    if ended and first is not None and ends:
+        end = last.end if last is not None and last.end is not None else max(ends)
+        if end >= first.start:
+            wall = (end - first.start) / 1e9
     ttft = None
     if model_calls:
         chunk = next(
