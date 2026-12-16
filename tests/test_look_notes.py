@@ -254,8 +254,16 @@ def test_dh_29_one_line_for_each_item_under_its_heading(heading: str, words: tup
 
 
 def test_dh_29_the_python_line_names_the_classifiers_pythons() -> None:
-    _version, _said, lines = top_entry("0.5.1")
-    (line,) = [line for line in lines.get("Changed", []) if "installs on python 3.11 or later" in line.lower()]
-    tested = line[line.lower().index("tested on"):]
-    named = sorted(set(re.findall(r"\b3\.\d+\b", tested)))
-    assert named == classifier_pythons(), (named, line)
+    """The newest entry that says which Pythons Trace is tested on names the classifiers' Pythons;
+    0.5.1's, a released entry, names the three it was tested on."""
+    def tested(version: str) -> list[list[str]]:
+        _version, _said, lines = top_entry(version)
+        said = [line[line.lower().index("tested on python"):] for line in lines.get("Changed", [])
+                if "tested on python" in line.lower()]
+        return [sorted(set(re.findall(r"\b3\.\d+\b", line))) for line in said]
+
+    (released,) = tested("0.5.1")
+    assert released == ["3.11", "3.12", "3.13"], released
+    entries = re.findall(r"^## (\S+) — ", CHANGELOG.read_text(encoding="utf-8"), re.M)
+    (newest,) = next(found for version in entries if (found := tested(version)))
+    assert newest == classifier_pythons(), newest

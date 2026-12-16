@@ -18,8 +18,9 @@ the recipe, its lanes and the clean install pin one Tasks.
   ``MAX_MODEL_CALLS`` from ``poisson_tasks.task_lines``. No ``.py`` file under ``tests/`` or
   ``examples/`` imports ``poisson_tasks.taskset`` or ``poisson_tasks.export_verifiers``, read as
   imports and not as strings. Lane: PR.
-- **DH.22** ``generate`` on the lanes' Tasks writes the recipe's committed task files byte for
-  byte. A trial Python has no classifier and no lanes file, so there it skips. Lane: PR.
+- **DH.22** ``generate`` on the lanes' Tasks, or on a newer one where a lane installs it, writes
+  the recipe's committed task files byte for byte. A trial Python has no classifier and no lanes
+  file, so there it skips. Lane: PR.
 - **DH.37** The recipe's page, its ``PROVENANCE.md`` and ``ci.yml``'s clean-install job each
   name Tasks 0.4.6 and no other Tasks version. Each lanes file holds ``poisson-tasks==0.4.6``.
   The newest-Tasks job installs ``poisson-tasks`` with no version. No file under ``.github/``
@@ -171,7 +172,9 @@ def test_dh_22_generate_on_the_lanes_tasks_writes_the_committed_task_files(tmp_p
     lanes = LANES / f"lanes-{running}.txt"
     pinned = re.search(r"^poisson-tasks==(\S+)$", lanes.read_text(encoding="utf-8"), re.M)
     assert pinned, lanes
-    assert importlib.metadata.version("poisson-tasks") == pinned.group(1), "this environment holds the lanes' Tasks"
+    installed = importlib.metadata.version("poisson-tasks")
+    # the newest-Tasks job puts a later Tasks over the lanes' one; none runs with an older one
+    assert _key(installed) >= _key(pinned.group(1)), f"Tasks {installed} is older than the lanes' {pinned.group(1)}"
     command = shutil.which("poisson-tasks", path=str(Path(sys.executable).parent))
     assert command, "poisson-tasks is installed in this environment"
     work, home = tmp_path / "work", tmp_path / "home"
@@ -203,7 +206,7 @@ def test_dh_37_the_page_the_provenance_and_the_clean_install_name_tasks_0_4_6() 
 
 def test_dh_37_each_lanes_file_holds_tasks_0_4_6() -> None:
     files = sorted(LANES.glob("lanes-*.txt"))
-    assert len(files) == 3, files
+    assert [path.name for path in files] == [f"lanes-{python}.txt" for python in _classified()], files
     for path in files:
         held = re.findall(r"^poisson-tasks\S*", path.read_text(encoding="utf-8"), re.M)
         assert held == [f"poisson-tasks=={TASKS}"], (path.name, held)

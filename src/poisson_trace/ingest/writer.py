@@ -386,6 +386,36 @@ def _held(store: Store, run: str) -> int:
         return 0
 
 
+def _create(
+    store: Store, root: Path, manifest: RunManifest, produced_by: Mapping[str, Any]
+) -> None:
+    """The run's folder and its manifest, made by Prove; a run Prove refuses is refused here with
+    whatever is there left as it is."""
+    try:
+        store.create_run(manifest, produced_by=produced_by)
+    except Exception as e:
+        raise Refusal(
+            f"Prove could not create the run {manifest.run_id} in {root} ({why(e)}); "
+            "nothing was written"
+        ) from e
+
+
+def _describe(root: Path, run: str) -> None:
+    """The store's descriptor, once the run's folder is there, as Prove writes its own. Where it
+    cannot be written the run's folder is removed and the import refused."""
+    try:
+        saved.write_store_descriptor(root)
+    except saved.Unwritable as e:
+        # the descriptor changed under the import, after the check before the run read it
+        shutil.rmtree(root / run, ignore_errors=True)
+        raise Refusal(f"{e}; nothing was written") from e
+    except OSError as e:
+        shutil.rmtree(root / run, ignore_errors=True)
+        raise Refusal(
+            f"the store at {root} cannot be written to ({why(e)}); nothing was written"
+        ) from e
+
+
 def stored(root: Path, name: str) -> Any:
     """Every row of the run ``name`` of the store at ``root``, with its meta and its whole trace,
     as Prove reads them: the frame the Prove reader (``ingest/prove.py``) reads rows from, here
@@ -485,40 +515,29 @@ def write(
         environment={"import": recorded},
         created_at=run.started,
     )
-    try:
-        store.create_run(manifest, produced_by=_produced_by(run, verdicts))
-    except Exception as e:
-        raise Refusal(
-            f"Prove could not create the run {run.name} in {root} ({why(e)}); nothing was written"
-        ) from e
-    # the descriptor once the run's folder is there, as Prove writes its own
-    try:
-        saved.write_store_descriptor(Path(root))
-    except saved.Unwritable as e:
-        # the descriptor changed under the import, after the check above read it
-        shutil.rmtree(Path(root) / run.name, ignore_errors=True)
-        raise Refusal(f"{e}; nothing was written") from e
-    except OSError as e:
-        shutil.rmtree(Path(root) / run.name, ignore_errors=True)
-        raise Refusal(
-            f"the store at {root} cannot be written to ({why(e)}); nothing was written"
-        ) from e
+    produced_by = _produced_by(run, verdicts)
     ended = False
     try:
+        _create(store, Path(root), manifest, produced_by)
+        # the log before anything else, so that an import killed outright from here leaves it too
         log.flush()
+        _describe(Path(root), run.name)
         store.append(run.name, records)
         store.mark_complete(run.name)
         log.emit("progress", {"done": total, "kept": kept, "errored": errored, "total": total})
         ended = True
         log.emit("finished", {"status": "complete", "kept": kept})
     except KeyboardInterrupt:
-        # the run stays, partial; the closing count is what Prove holds
+        # the run stays, partial; the closing count is what Prove holds. Stopped before the run
+        # has a folder, the log has nowhere to be written, and nothing is.
         if not ended:
             held_rows = _held(store, run.name)
             log.emit(
                 "progress", {"done": held_rows, "kept": held_rows, "errored": 0, "total": total}
             )
             log.emit("interrupted", {"kept": held_rows, "status": "partial"})
+        raise
+    except Refusal:
         raise
     except Exception as e:
         # the run directory is this call's own: it did not exist when the call began
