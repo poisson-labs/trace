@@ -420,7 +420,11 @@ ok  wrote run mlflow to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 
 
 In the GenAI form these spans carry no cost and no count of cached tokens. In MLflow's own
 form a model call's token counts are read from `mlflow.chat.tokenUsage` and its model from
-`mlflow.llm.model`, and the stored step carries both.
+`mlflow.llm.model`, and the stored step carries both. Its inputs and outputs,
+`mlflow.spanInputs` and `mlflow.spanOutputs`, are JSON text: their length, and the key
+`--case-from input` makes, are those of the text the JSON holds, or of the JSON of any other
+value it holds. A value that is not JSON, such as plain text, an empty text or text cut short,
+is measured as it was written.
 
 ### CrewAI
 
