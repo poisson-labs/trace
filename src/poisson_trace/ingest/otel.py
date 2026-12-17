@@ -30,11 +30,13 @@ not its own. The case, an outcome read from an attribute, the evaluation results
 and the measured text are still read from every span. The outcome read from a status, and
 whether the conversation ended, are read from the root of the agent's last trace: the last
 trace that holds a span that is not a simulated user's, or the last trace where every one is a
-simulated user's. A handoff between agents (an OpenInference ``TOOL`` span that
-names no tool and is named ``handoff`` or ``handoff to ...``) is stored under the one word
-``handoff``; it is a step and not a tool call, and where it is the step that failed, the kind
-of that step is ``agent``. An error's type and the kind of the step that failed are set only on
-a failed conversation, from the spans that are not a simulated user's.
+simulated user's. A handoff between agents (a tool span that names no tool and is named
+``handoff`` or ``handoff to ...``, by the one rule ``rows.is_handoff`` keeps for both readers)
+is stored under the one word ``handoff``; it is a step and not a tool call, and where it is the
+step that failed, the kind of that step is ``agent``. An error's type and the kind of the step
+that failed are set only on a failed conversation, from the spans that are not a simulated
+user's. The step that failed is the last step (leaf span) that ended in error, else the span
+read for the turn limit below.
 
 A conversation's ending is its last leaf span that is not a simulated user's, in start order
 then span id, and that span's ancestors. Of the spans that ended in error, the last on the
@@ -2412,12 +2414,15 @@ def _row(
             typed_by = None if error_type is None else leaf
         if error_type is None and model_calls:
             error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
+        # the step it failed at: the last step that ended in error, else the span read for the
+        # turn limit, whose error is the one read where no step failed
+        step = leaf if leaf is not None else chosen
         if lifecycle:
             span_kind = "lifecycle"
-        elif leaf is not None and leaf.id in read.handoffs:
+        elif step is not None and step.id in read.handoffs:
             span_kind = "agent"
-        elif leaf is not None:
-            span_kind = leaf.step_kind or read.kind.get(leaf.id)
+        elif step is not None:
+            span_kind = step.step_kind or read.kind.get(step.id)
     # the wall time runs from the first root's start to the last root's end, a simulated
     # user's among them; a conversation that never ended has none, and where its last trace is
     # a simulated user's that never ended, it runs to the latest end of its traces that did
