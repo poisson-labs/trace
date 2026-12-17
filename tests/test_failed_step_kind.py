@@ -30,13 +30,13 @@ T0 = 1_780_000_000_000 * MS
 
 #: A span: its number, its parent's number (0 for none), its OpenInference kind, and the error
 #: type it ended with, or None for a span that ended well. Spans start in the order written.
-Spec = tuple[int, int, str, str | None]
+Shape = tuple[int, int, str, str | None]
 
 #: Each conversation, and the step kind and failure kind both readers give it. Where the failure
 #: kinds differ, by the readers' own rules for the error type, they are given as (``import otel``,
 #: a run Prove swept): ``import otel`` reads an error type from the root, else from the last step
 #: that failed, and a run Prove swept from the span whose error is read.
-CASES: dict[str, tuple[list[Spec], str, str | tuple[str, str]]] = {
+CASES: dict[str, tuple[list[Shape], str, str | tuple[str, str]]] = {
     "a retrieval error gone past, then the last model call failed": (
         [(1, 0, "AGENT", None), (2, 1, "RETRIEVER", "RetrievalError"), (3, 1, "LLM", None),
          (4, 1, "LLM", "ModelError")],
@@ -60,10 +60,10 @@ CASES: dict[str, tuple[list[Spec], str, str | tuple[str, str]]] = {
 }
 
 
-def _payload(specs: list[Spec]) -> dict[str, Any]:
+def _payload(shapes: list[Shape]) -> dict[str, Any]:
     t = tid(1)
     spans = []
-    for i, (n, parent, kind, error) in enumerate(specs):
+    for i, (n, parent, kind, error) in enumerate(shapes):
         start = T0 + i * 10 * MS
         attrs: dict[str, Any] = {OI: kind}
         if parent == 0:
@@ -110,8 +110,8 @@ def _swept(tmp_path: Path, payload: dict[str, Any]) -> Any:
 @pytest.mark.parametrize("label", list(CASES))
 @pytest.mark.parametrize("way", ["import otel", "a run Prove swept"])
 def test_fk_1_the_step_kind_is_the_last_failed_step_s(tmp_path: Path, label: str, way: str) -> None:
-    specs, kind, failures = CASES[label]
-    payload = _payload(specs)
+    shapes, kind, failures = CASES[label]
+    payload = _payload(shapes)
     row = _imported(tmp_path, payload) if way == "import otel" else _swept(tmp_path, payload)
     failure = failures if isinstance(failures, str) else failures[way != "import otel"]
     assert row.result == "fail", (label, way)
