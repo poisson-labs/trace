@@ -466,6 +466,9 @@ CUSTOMER_MARKERS: tuple[str, ...] = ("poisson.simulated_user", "demo.simulated_u
 #: The label of a handoff between agents, and the name ``import otel`` stores one under.
 HANDOFF = "handoff"
 _HANDOFF_TO = "handoff to "
+#: The operations of a tool span as Prove stores them: OpenInference's span kind, and the GenAI
+#: conventions' operation name, which Prove reads first where a span carries both.
+_TOOL_OPERATIONS = frozenset({"tool", "execute_tool"})
 #: What an error field holds in place of a span's own error text.
 SPAN_ERROR = "span_error"
 #: The attributes that name a graph node or an agent, in the order they are tried.
@@ -507,18 +510,24 @@ def agent_spans(spans: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any
     return [span for span in spans if span.get("span_id") not in theirs]
 
 
-def is_handoff(span: Mapping[str, Any]) -> bool:
-    """Whether a stored span is a handoff between agents: a ``tool`` span of operation ``tool``
-    that names no tool (no ``tool.name`` that is text) and is named ``handoff`` or
-    ``handoff to ...``, as OpenInference's OpenAI Agents instrumentation writes one. Nothing of
-    its content is read."""
-    name = span.get("name")
+def handoff_named(name: Any) -> bool:
+    """Whether a name is a handoff's: ``handoff``, or ``handoff to`` and the agent handed to."""
+    return isinstance(name, str) and (name == HANDOFF or name.startswith(_HANDOFF_TO))
+
+
+def is_handoff(span: Mapping[str, Any], *, named: bool | None = None) -> bool:
+    """Whether a stored span is a handoff between agents, the one rule both readers keep: a
+    ``tool`` span whose operation is OpenInference's ``tool`` or the GenAI conventions'
+    ``execute_tool``, that names no tool (no ``tool.name`` that is text), and whose name is a
+    handoff's (``handoff_named``), as OpenInference's OpenAI Agents instrumentation writes one.
+    Prove stores a tool span under its ``gen_ai.tool.name`` where it has one, so that is the name
+    read. ``named`` stands for the name, for a reader that does not store it as written. Nothing
+    of its content is read."""
     return (
         span.get("kind") == "tool"
-        and span.get("operation") == "tool"
+        and span.get("operation") in _TOOL_OPERATIONS
         and not isinstance(_attrs(span).get("tool.name"), str)
-        and isinstance(name, str)
-        and (name == HANDOFF or name.startswith(_HANDOFF_TO))
+        and (handoff_named(span.get("name")) if named is None else named)
     )
 
 

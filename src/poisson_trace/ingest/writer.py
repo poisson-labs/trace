@@ -400,20 +400,67 @@ def _create(
         ) from e
 
 
-def _describe(root: Path, run: str) -> None:
+def _describe(root: Path) -> None:
     """The store's descriptor, once the run's folder is there, as Prove writes its own. Where it
-    cannot be written the run's folder is removed and the import refused."""
+    cannot be written the import is refused."""
     try:
         saved.write_store_descriptor(root)
     except saved.Unwritable as e:
         # the descriptor changed under the import, after the check before the run read it
-        shutil.rmtree(root / run, ignore_errors=True)
         raise Refusal(f"{e}; nothing was written") from e
     except OSError as e:
-        shutil.rmtree(root / run, ignore_errors=True)
         raise Refusal(
             f"the store at {root} cannot be written to ({why(e)}); nothing was written"
         ) from e
+
+
+@dataclass(frozen=True)
+class _Before:
+    """What of the store an import writes into was there before it wrote, so that an import
+    refused once it has begun to write takes back what it made, and nothing else: the run's
+    folder; the store's descriptor as it was, or none; the store's ``.poisson`` folder, the
+    store's folder and the folders above it, where the import made them."""
+
+    root: Path
+    run: str
+    run_there: bool
+    poisson_there: bool
+    descriptor: bytes | None
+    #: the folders the import would make, from the store's folder up
+    made: tuple[Path, ...]
+
+    @classmethod
+    def of(cls, root: Path, run: str) -> _Before:
+        made: list[Path] = []
+        at = root.absolute()
+        while not at.exists() and at != at.parent:
+            made.append(at)
+            at = at.parent
+        path = saved.descriptor_path(root)
+        try:
+            held: bytes | None = path.read_bytes()
+        except OSError:
+            held = None
+        return cls(root, run, (root / run).exists(), path.parent.exists(), held, tuple(made))
+
+    def restore(self) -> None:
+        """Take back what the import made; a folder is removed only once it is empty."""
+        if not self.run_there:
+            shutil.rmtree(self.root / self.run, ignore_errors=True)
+        path = saved.descriptor_path(self.root)
+        try:
+            if self.descriptor is None:
+                path.unlink(missing_ok=True)
+            elif path.read_bytes() != self.descriptor:
+                path.write_bytes(self.descriptor)
+        except OSError:
+            pass
+        folders = [] if self.poisson_there else [path.parent]
+        for folder in [*folders, *self.made]:
+            try:
+                folder.rmdir()
+            except OSError:
+                pass
 
 
 def stored(root: Path, name: str) -> Any:
@@ -516,12 +563,13 @@ def write(
         created_at=run.started,
     )
     produced_by = _produced_by(run, verdicts)
+    before = _Before.of(Path(root), run.name)
     ended = False
     try:
         _create(store, Path(root), manifest, produced_by)
         # the log before anything else, so that an import killed outright from here leaves it too
         log.flush()
-        _describe(Path(root), run.name)
+        _describe(Path(root))
         store.append(run.name, records)
         store.mark_complete(run.name)
         log.emit("progress", {"done": total, "kept": kept, "errored": errored, "total": total})
@@ -538,10 +586,10 @@ def write(
             log.emit("interrupted", {"kept": held_rows, "status": "partial"})
         raise
     except Refusal:
+        before.restore()
         raise
     except Exception as e:
-        # the run directory is this call's own: it did not exist when the call began
-        shutil.rmtree(Path(root) / run.name, ignore_errors=True)
+        before.restore()
         raise Refusal(
             f"Prove could not write the run {run.name} into {root} ({why(e)}); nothing was kept"
         ) from e

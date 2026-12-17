@@ -28,6 +28,28 @@
   file, or as a cost or count in a run Prove swept stopped `import otel`, the verdicts join and
   `compare` with an unexpected failure; it is now read as no number, and the verdicts file is
   refused at its line.
+- **MLflow's own input and output that is not JSON are measured as written.** `import otel`
+  measured a `mlflow.spanInputs` or `mlflow.spanOutputs` holding plain text, an empty text, text
+  cut short or JSON nested too deeply as the four characters `null`, so different inputs were
+  one case under `--case-from input` and an empty answer was not read as `abstained`. Each is
+  now measured as it was written: different inputs are different cases, and an empty answer is
+  no characters.
+- **A handoff between agents is read by one rule.** A handoff that also carried
+  `gen_ai.operation.name = execute_tool` was read as a tool call by `import otel` and by a run
+  Prove captured, and one whose `openinference.span.kind` had spaces at either end, or whose
+  `tool.name` had no value, was a handoff to one and a tool call to the other. Each is now a
+  handoff on both: a step, not a tool call, labelled `handoff`.
+- **The step a failed conversation failed at is named the same by both readers.** A run Prove
+  swept took the step's kind from the first span that ended in error, so an early error the try
+  went on past could give a later failure its kind (`retrieval_error` for a try that failed at
+  its last model call); `import otel` gave no kind where only the root agent span ended in
+  error. Both now take the kind of the last step that failed, else of the span whose error is
+  read. The kind a `when_span_kind` rule reads can change on runs Prove swept.
+- **A refused import leaves the store as it found it.** An import refused once Prove had made
+  the run's folder, such as on a full disk while the run's record was written, left that folder,
+  and the next import of the same name was refused; a refusal later left the store's `.poisson`
+  folder, its descriptor, or a store folder the import made. All of it is now taken back, and
+  the same import can be run again.
 
 ## 0.5.2 — 2026-12-16
 

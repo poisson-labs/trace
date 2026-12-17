@@ -30,11 +30,13 @@ not its own. The case, an outcome read from an attribute, the evaluation results
 and the measured text are still read from every span. The outcome read from a status, and
 whether the conversation ended, are read from the root of the agent's last trace: the last
 trace that holds a span that is not a simulated user's, or the last trace where every one is a
-simulated user's. A handoff between agents (an OpenInference ``TOOL`` span that
-names no tool and is named ``handoff`` or ``handoff to ...``) is stored under the one word
-``handoff``; it is a step and not a tool call, and where it is the step that failed, the kind
-of that step is ``agent``. An error's type and the kind of the step that failed are set only on
-a failed conversation, from the spans that are not a simulated user's.
+simulated user's. A handoff between agents (a tool span that names no tool and is named
+``handoff`` or ``handoff to ...``, by the one rule ``rows.is_handoff`` keeps for both readers)
+is stored under the one word ``handoff``; it is a step and not a tool call, and where it is the
+step that failed, the kind of that step is ``agent``. An error's type and the kind of the step
+that failed are set only on a failed conversation, from the spans that are not a simulated
+user's. The step that failed is the last step (leaf span) that ended in error, else the span
+read for the turn limit below.
 
 A conversation's ending is its last leaf span that is not a simulated user's, in start order
 then span id, and that span's ancestors. Of the spans that ended in error, the last on the
@@ -88,6 +90,7 @@ from poisson_trace.ingest.rows import (
     ToolCallRecord,
     agent_spans,
     finite,
+    handoff_named,
     is_handoff,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
@@ -170,6 +173,13 @@ _ONE_INPUT = (
 
 # ---------- what is kept of a span ----------
 
+#: The keys that say what a span is, in the order Prove reads them, each kept with any spaces at
+#: either end dropped, as Prove reads them.
+_KIND_KEYS: tuple[str, ...] = (
+    "gen_ai.operation.name",
+    "openinference.span.kind",
+    "traceloop.span.kind",
+)
 #: Kept as a word: what the span is, the model, the provider and the names an instrumentation
 #: gives a tool, an agent or a graph node, each under the name rule.
 _WORDS = frozenset(
@@ -1028,18 +1038,23 @@ def _text_of(value: Any) -> tuple[int, str] | None:
 
 def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
-    the JSON of any other value."""
+    the JSON of any other value. Text that is not JSON (plain text, an empty text, text cut
+    short) is measured as it was written, and so is JSON nested too deeply to decode, which is
+    also noted for the count of values not read."""
     if key not in attrs:
         return None
-    decoded = _decoded(attrs[key])
-    if isinstance(decoded, str):
-        return _measured(decoded)
-    try:
-        return _measured(json.dumps(decoded))
-    except RecursionError:
-        # a value the decoder held and the encoder cannot: measured as the text it was written as
-        _deep_texts.add(id(attrs[key]))
-        return _text_of(attrs[key])
+    value = attrs[key]
+    if isinstance(value, str):
+        try:
+            value = otel_files.loads(value)
+        except ValueError:
+            return _measured(value)
+        except RecursionError:
+            _deep_texts.add(id(value))
+            return _measured(value)
+    if isinstance(value, str):
+        return _measured(value)
+    return _measured(json.dumps(value))
 
 
 _Measure = tuple[int, str] | None
@@ -1153,6 +1168,8 @@ class _Span:
     not_read: int
     #: whether the span ended in error with a status message that says the turn limit
     limit: bool = False
+    #: whether the span is named as a handoff between agents is, read before its name is cut
+    handoff_name: bool = False
 
     @property
     def key(self) -> tuple[str, str]:
@@ -1389,7 +1406,9 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
             # the mark of a simulated user's turn: kept only as the boolean true
             found = True if value is True else None
         elif key in _WORDS:
-            if isinstance(value, str):
+            if isinstance(value, str) and key in _KIND_KEYS:
+                found = stored_name(value.strip())
+            elif isinstance(value, str):
                 found = stored_name(value)
             elif _is_number(value):
                 found = value
@@ -1647,7 +1666,7 @@ def _read_span(
             conventions |= _TRACELOOP
     kind_words = tuple(
         (name, str(kept[name]))
-        for name in ("gen_ai.operation.name", "openinference.span.kind", "traceloop.span.kind")
+        for name in _KIND_KEYS
         if isinstance(kept.get(name), str)
     )
     tool = attrs.get("gen_ai.tool.name")
@@ -1658,16 +1677,11 @@ def _read_span(
     name = str(raw.get("name") or "")
     flags = raw.get("flags")
     step = attrs.get("openinference.span.kind")
-    if (
-        isinstance(step, str)
-        and step.upper() == "TOOL"
-        and "tool.name" not in attrs
-        and "gen_ai.tool.name" not in attrs
-        and (name == HANDOFF or name.startswith(HANDOFF + " to "))
-    ):
-        # a handoff between agents: stored under the one word, the agent handed to left out
-        name = HANDOFF
-    step_kind = _STEP_KIND.get(step.upper()) if isinstance(step, str) else None
+    # whether the name Prove would store the span under is a handoff's: its tool's name where it
+    # has one, else its own. Whether it is a handoff is decided once Prove has read the span.
+    own_tool = attrs.get("gen_ai.tool.name")
+    handoff_name = handoff_named(own_tool if isinstance(own_tool, str) else name)
+    step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
     attempt = attrs.get("poisson_prove.attempt")
@@ -1708,6 +1722,7 @@ def _read_span(
         backwards=backwards,
         not_read=0,
         limit=_says_the_limit(raw),
+        handoff_name=handoff_name,
     )
     deep[0] += len(_deep_texts)
     _deep_texts.clear()
@@ -2118,13 +2133,22 @@ def _read_back(spans: Sequence[_Span]) -> _Read:
     held = [span for span in spans if span.id in kind]
     index = {span.id: span for span in held}
     agent = [span for span in held if span.id in own]
+    every = {
+        str(made["span_id"])
+        for made in kept
+        if is_handoff(made, named=index[str(made["span_id"])].handoff_name)
+    }
+    for span_id in every:
+        # a handoff between agents: stored under the one word, the agent handed to left out
+        index[span_id].name = HANDOFF
+    handoffs = frozenset(every & own)
     return _Read(
         held,
         kind,
         index,
         agent,
         [span for span in agent if span.id not in parents],
-        frozenset(str(made["span_id"]) for made in ours if is_handoff(made)),
+        handoffs,
         dropped,
     )
 
@@ -2390,12 +2414,15 @@ def _row(
             typed_by = None if error_type is None else leaf
         if error_type is None and model_calls:
             error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
+        # the step it failed at: the last step that ended in error, else the span read for the
+        # turn limit, whose error is the one read where no step failed
+        step = leaf if leaf is not None else chosen
         if lifecycle:
             span_kind = "lifecycle"
-        elif leaf is not None and leaf.id in read.handoffs:
+        elif step is not None and step.id in read.handoffs:
             span_kind = "agent"
-        elif leaf is not None:
-            span_kind = leaf.step_kind or read.kind.get(leaf.id)
+        elif step is not None:
+            span_kind = step.step_kind or read.kind.get(step.id)
     # the wall time runs from the first root's start to the last root's end, a simulated
     # user's among them; a conversation that never ended has none, and where its last trace is
     # a simulated user's that never ended, it runs to the latest end of its traces that did

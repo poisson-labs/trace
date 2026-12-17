@@ -32,10 +32,10 @@ from typing import Any
 import pytest
 
 from otel_support import (
-    CASE_KEY, EPOCH, MS, OTEL, OUTCOME_KEY, PLANTED, RUN, STARTED, TOOLS, VERSIONS, batch, conversation, cost, detail,
-    error_type, imported, input_text, kind_word, last_failed_leaf, model_calls, otel_argv, otlp, output_text, primary,
-    records, request, root_of, rows, sid, span, stored_name, summary, tokens, tool_calls, traces_of, world, write,
-    write_jsonl,
+    CASE_KEY, EPOCH, MS, OTEL, OUTCOME_KEY, PLANTED, RUN, STARTED, TOOLS, VERSIONS, Flat, ancestors, batch, by_start,
+    conversation, cost, detail, error_type, imported, input_text, kind_word, last_failed_leaf, leaves, model_calls,
+    otel_argv, otlp, output_text, primary, records, request, root_of, rows, sid, span, stored_name, summary, tokens,
+    tool_calls, traces_of, world, write, write_jsonl,
 )
 
 PAIRS = [(tool, version) for tool in TOOLS for version in VERSIONS]
@@ -239,13 +239,24 @@ def test_or_33_model_calls_are_never_retries(tmp_path: Path) -> None:
 # ---------- OR-34 ----------
 
 
+def _read_for_the_limit(spans: list[Flat]) -> Flat | None:
+    """Where no step failed: the last span on the ending (the last leaf and its ancestors) that
+    ended in error, else the first that did."""
+    ordered = by_start(spans)
+    last = by_start(leaves(spans))[-1]
+    ending = {last.span_id, *(a.span_id for a in ancestors(last, spans))}
+    errored = [s for s in ordered if s.status == 2]
+    on_ending = [s for s in errored if s.span_id in ending]
+    return on_ending[-1] if on_ending else errored[0] if errored else None
+
+
 @pytest.mark.parametrize(("tool", "version"), PAIRS)
 def test_or_34_the_error_type_and_the_kind_of_the_step_that_failed(tmp_path_factory: Any, tool: str, version: str) -> None:
     for spans, rec, _ in _world_rows(tmp_path_factory, tool, version):
         failed = rec["outcome"] == "fail"
         assert rec["error_type"] == error_type(spans, failed), (tool, rec["case"], rec["error_type"])
-        leaf = last_failed_leaf(spans)
-        assert rec["error_span_kind"] == (kind_word(leaf) if leaf is not None and failed else None), (tool, rec["case"])
+        step = last_failed_leaf(spans) or _read_for_the_limit(spans)
+        assert rec["error_span_kind"] == (kind_word(step) if step is not None and failed else None), (tool, rec["case"])
         assert rec["error_type"] is None or not PLANTED.search(rec["error_type"].encode()), rec
     by_case = {}
     for _spans, rec, _ in _world_rows(tmp_path_factory, tool, version):

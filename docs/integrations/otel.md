@@ -214,10 +214,13 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
 - **Tool calls.** The tool spans in the order they started, each with its name, whether it
   failed, how long it took and its error's type. A call that follows a failed call of the same
   tool by the same agent is counted as a retry. A handoff between agents is a step and not a
-  tool call: a span whose `openinference.span.kind` is `TOOL`, with no `tool.name` and no
-  `gen_ai.tool.name`, named `handoff` or `handoff to <Agent>`. That is what
+  tool call: a tool span, whose `openinference.span.kind` is `TOOL` or whose
+  `gen_ai.operation.name` is `execute_tool` (either or both, in any case, with spaces at either
+  end dropped), with no `tool.name`, named `handoff` or `handoff to <Agent>`; where it has a
+  `gen_ai.tool.name`, that is its name. That is what
   `openinference-instrumentation-openai-agents` 2.5.0 writes, the version tested; a later
-  version that names the span another way is read as a tool call again. It is stored under
+  version that names the span another way is read as a tool call again. A run Prove captured
+  reads the same span by the same rule. It is stored under
   the one word `handoff`, `where` and `compare` label it `handoff`, and where it is the step
   that failed, the failure is one in an agent step. A handoff here is one agent passing the
   conversation to another; it has nothing to do with the `poisson-trace handover` command.
@@ -232,9 +235,13 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   not a simulated user's: the `error.type` of the last root span among them, else the type of
   its `exception` event, else the same of the last step that failed. Never a message or a
   stack trace. A conversation that failed with no error type takes one from its last model
-  call's finish reason: `content_filter`, or `length`. The status message of a span that
-  ended in error is read for one thing, whether it says the agent reached its own turn limit,
-  and is never kept.
+  call's finish reason: `content_filter`, or `length`. The kind of the step that failed, which
+  a `when_span_kind` rule reads, is that of the last step that failed; where no step failed, it
+  is that of the last span that ended in error on the conversation's ending (its last step and
+  the spans above it), else of the first that did, such as `agent` where only the root agent
+  span ended in error. A run Prove swept is read by the same rule. The status message of a
+  span that ended in error is read for one thing, whether it says the agent reached its own
+  turn limit, and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
   In a conversation of several traces it runs from its first root span's start to its last
   root span's end, a simulated user's among them. A conversation that never ended has no wall
@@ -420,7 +427,11 @@ ok  wrote run mlflow to ./tools: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 
 
 In the GenAI form these spans carry no cost and no count of cached tokens. In MLflow's own
 form a model call's token counts are read from `mlflow.chat.tokenUsage` and its model from
-`mlflow.llm.model`, and the stored step carries both.
+`mlflow.llm.model`, and the stored step carries both. Its inputs and outputs,
+`mlflow.spanInputs` and `mlflow.spanOutputs`, are JSON text: their length, and the key
+`--case-from input` makes, are those of the text the JSON holds, or of the JSON of any other
+value it holds. A value that is not JSON, such as plain text, an empty text or text cut short,
+is measured as it was written.
 
 ### CrewAI
 

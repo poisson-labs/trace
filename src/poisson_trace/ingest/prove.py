@@ -15,8 +15,9 @@ side on an ``llm`` span, from the OpenInference count its attributes carry
 are read; the LLM calls are the ``llm`` spans; the tool calls are the ``tool`` spans that are
 not a handoff between agents, each named by its ``tool.name``, else by its span's name. Error
 fields are set only on a failed or errored try: the type is the last line's class of a
-traceback, else the fixed word ``span_error`` when a span failed, and the span kind is the
-first failing span's, ``agent`` for a handoff. No field of a row holds a span's error text: a
+traceback, else the fixed word ``span_error`` when a span failed, and the span kind is the kind
+of the step it failed at, ``agent`` for a handoff: the last leaf span that ended in error, else
+the failing span whose error text is read. No field of a row holds a span's error text: a
 tool call's and a span record's error is ``span_error`` too.
 
 The try's ending is its last leaf span in start order, then span id, and that span's ancestors.
@@ -359,6 +360,10 @@ def _swept(
     ending = _ending(spans)
     on_ending = [s for s in failing if str(s.get("span_id")) in ending]
     chosen = on_ending[-1] if on_ending else failing[0] if failing else None
+    # the step it failed at: the last leaf that ended in error, else the span whose error is read
+    parents = {_str(s.get("parent_id")) for s in spans}
+    failed_leaves = [s for s in failing if str(s.get("span_id")) not in parents]
+    step = failed_leaves[-1] if failed_leaves else chosen
     tokens_in, tokens_out, tokens, model_calls = _usage(spans)
     attempts = [a for a in (_count(s.get("attempt")) for s in spans) if a is not None]
     steps, horizon = _count(record.get("t")), _count(record.get("horizon"))
@@ -390,7 +395,7 @@ def _swept(
         result=result,
         failure_kind=kind,
         error_type=error_type,
-        error_span_kind=_span_kind(failing[0]) if failing else None,
+        error_span_kind=None if step is None else _span_kind(step),
         wall_time_s=_num(record.get("wall_time")),
         input_tokens=tokens_in,
         output_tokens=tokens_out,
