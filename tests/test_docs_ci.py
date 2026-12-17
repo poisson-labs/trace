@@ -414,7 +414,7 @@ def test_the_floors_cell_checks_what_it_installed_before_any_lane() -> None:
 def test_the_floors_cell_runs_the_four_lanes() -> None:
     lines = PYTEST.findall(_floors())
     for mark in (PR_LANE, "-m slow", "-m math", "-m lane_j"):
-        assert [line for line in lines if line.endswith(f"{mark} tests")], f"the floors cell does not run {mark}"
+        assert [line for line in lines if re.search(rf"{re.escape(mark)} tests(?: |$)", line)], f"the floors cell does not run {mark}"
     assert len(lines) == 4, lines
 
 
