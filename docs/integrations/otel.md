@@ -214,10 +214,13 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
 - **Tool calls.** The tool spans in the order they started, each with its name, whether it
   failed, how long it took and its error's type. A call that follows a failed call of the same
   tool by the same agent is counted as a retry. A handoff between agents is a step and not a
-  tool call: a span whose `openinference.span.kind` is `TOOL`, with no `tool.name` and no
-  `gen_ai.tool.name`, named `handoff` or `handoff to <Agent>`. That is what
+  tool call: a tool span, whose `openinference.span.kind` is `TOOL` or whose
+  `gen_ai.operation.name` is `execute_tool` (either or both, in any case, with spaces at either
+  end dropped), with no `tool.name`, named `handoff` or `handoff to <Agent>`; where it has a
+  `gen_ai.tool.name`, that is its name. That is what
   `openinference-instrumentation-openai-agents` 2.5.0 writes, the version tested; a later
-  version that names the span another way is read as a tool call again. It is stored under
+  version that names the span another way is read as a tool call again. A run Prove captured
+  reads the same span by the same rule. It is stored under
   the one word `handoff`, `where` and `compare` label it `handoff`, and where it is the step
   that failed, the failure is one in an agent step. A handoff here is one agent passing the
   conversation to another; it has nothing to do with the `poisson-trace handover` command.
