@@ -77,8 +77,9 @@
 # jobs run on Linux (ubuntu-latest), and the pull-request job and portable on macOS as well. A
 # push to main, the night and a run started by hand run the full job on macOS (macos-latest),
 # where a release runs its lanes too, and on Linux, so both systems the package declares are
-# run before a release, and the floors, newest-prove, newest-tasks, lane-j and clean-install
-# jobs on macOS. No job is cut into shards: a lane is one pytest
+# run before a release; floors and newest-prove on macOS; and newest-tasks, lane-j and
+# clean-install on Linux, where they start without waiting for a macOS runner. Lane J runs on
+# macOS too, inside the floors job, and the docs' blocks inside every full cell's lanes. No job is cut into shards: a lane is one pytest
 # run over every core of its runner. The socket guard is .github/lanes/socket_guard.py, put
 # on PYTHONPATH as sitecustomize.py.
 #
@@ -349,7 +350,7 @@ jobs:
 
   newest-tasks:
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -379,7 +380,7 @@ jobs:
 
   lane-j:
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -415,7 +416,7 @@ jobs:
           # the otel extra alone, as a user installs it to read protobuf and Zstandard files
           - install: wheel
             extra: otel
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
