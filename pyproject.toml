@@ -40,11 +40,13 @@ classifiers = [
 # NumPy and SciPy are declared at the oldest versions the lanes pass at. NumPy 2.1.0 is the
 # oldest the lanes can be installed with: Poisson Tasks, in the dev extra, needs it. SciPy 1.13.0
 # is the oldest SciPy that runs with NumPy 2; on Python 3.13 the oldest with a wheel is 1.14.1.
+# pandas 2.2.2 is the oldest pandas that installs beside NumPy 2.1.0 and imports: 2.0.0 to 2.1.1
+# install beside it and then fail on import, and 2.1.2 to 2.2.1 need a NumPy below 2.
 # The tools of the dev extra are declared at the versions the lanes run with. Poisson Tasks,
 # which the three-tools recipe's tests run, is declared from 0.4.5, the first release that keeps
 # the model calls a Tasks run allows with its task lines, so no test needs its verifiers extra.
 # The lanes run the Tasks .github/release/lanes-*.txt holds, the one the recipe's page installs.
-dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2", "pyarrow>=17.0.0", "poisson-prove>=0.7.1", "rich>=14.2.0", "textual>=6.4.0"]
+dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2.2.2", "pyarrow>=17.0.0", "poisson-prove>=0.7.1", "rich>=14.2.0", "textual>=6.4.0"]
 
 [project.optional-dependencies]
 # pyte reads a pseudo-terminal's screen back for the clean-look tests

@@ -2,6 +2,12 @@
 
 ## 0.5.3 — unreleased
 
+### Changed
+
+- **Trace needs pandas 2.2.2 or later**, where it allowed 2.0.0: pandas 2.0.0 to 2.1.1 install
+  beside NumPy 2.1.0, the oldest NumPy Trace declares, with `pip check` clean, and then fail on
+  import. pandas 2.2.2 is the oldest that installs beside it and imports.
+
 ### Fixed
 
 - **Tokens are counted once on a Prove run captured from OpenTelemetry.** A run Prove swept
