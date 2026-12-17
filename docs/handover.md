@@ -407,6 +407,11 @@ from the saved results and can be made again at any time.
   detail: `done`, `kept`, `errored` and `total`, in rows) and `finished` (its detail: `status`
   and `kept`). An import stopped with Ctrl-C ends with `interrupted` in place of `finished`.
 
+An import stopped with Ctrl-C keeps the run it began, with its log. An import that is refused
+once it has begun to write, such as on a full disk, takes back what it wrote: the run's folder,
+the descriptor as it was before, and the store's `.poisson` folder, the store's folder and any
+folder above it where the import made them. The same import can then be run again.
+
 ## Into MLflow or W&B
 
 Trace builds no exporter. If you keep runs in MLflow or in W&B, each thing Trace writes maps
