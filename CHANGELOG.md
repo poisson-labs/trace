@@ -7,6 +7,8 @@
 - **Trace needs pandas 2.2.2 or later**, where it allowed 2.0.0: pandas 2.0.0 to 2.1.1 install
   beside NumPy 2.1.0, the oldest NumPy Trace declares, with `pip check` clean, and then fail on
   import. pandas 2.2.2 is the oldest that installs beside it and imports.
+- **The `dev` extra needs Poisson Tasks 0.4.6 or later**, where it allowed 0.4.5: the
+  three-tools recipe's tests run on the Tasks the lanes install, 0.4.6, or a newer one.
 
 ### Fixed
 

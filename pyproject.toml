@@ -43,9 +43,10 @@ classifiers = [
 # pandas 2.2.2 is the oldest pandas that installs beside NumPy 2.1.0 and imports: 2.0.0 to 2.1.1
 # install beside it and then fail on import, and 2.1.2 to 2.2.1 need a NumPy below 2.
 # The tools of the dev extra are declared at the versions the lanes run with. Poisson Tasks,
-# which the three-tools recipe's tests run, is declared from 0.4.5, the first release that keeps
-# the model calls a Tasks run allows with its task lines, so no test needs its verifiers extra.
-# The lanes run the Tasks .github/release/lanes-*.txt holds, the one the recipe's page installs.
+# which the three-tools recipe's tests run, is declared from 0.4.6, the Tasks
+# .github/release/lanes-*.txt hold and the recipe's page installs: the recipe's tests hold every
+# lane to that Tasks or a newer one. It keeps the model calls a Tasks run allows with its task
+# lines (from 0.4.5), so no test needs its verifiers extra.
 dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2.2.2", "pyarrow>=17.0.0", "poisson-prove>=0.7.1", "rich>=14.2.0", "textual>=6.4.0"]
 
 [project.optional-dependencies]
@@ -56,7 +57,7 @@ inspect = ["zstandard>=0.22"]
 # Collector's file exporter compressed; the OpenTelemetry reader imports each only where such a
 # file is read, and reads OTLP JSON without either
 otel = ["opentelemetry-proto>=1.45", "zstandard>=0.22"]
-dev = ["pytest>=9.2.0", "pytest-xdist>=3.8.0", "hypothesis>=6.170.15", "mypy>=2.4.1", "ruff>=0.17.4", "lifelines>=0.30.0", "pyte>=0.8.2", "zstandard>=0.22", "opentelemetry-proto>=1.45", "poisson-tasks>=0.4.5"]
+dev = ["pytest>=9.2.0", "pytest-xdist>=3.8.0", "hypothesis>=6.170.15", "mypy>=2.4.1", "ruff>=0.17.4", "lifelines>=0.30.0", "pyte>=0.8.2", "zstandard>=0.22", "opentelemetry-proto>=1.45", "poisson-tasks>=0.4.6"]
 
 [project.scripts]
 poisson-trace = "poisson_trace.cli:main"
