@@ -94,8 +94,7 @@
 # reads CI as a reason to print plain text, and the tests pin what it prints without it.
 #
 # Each lane's pytest line lists its 50 slowest tests that took a second or more, so a log says
-# where a lane's time goes. The numerical libraries run one thread each (OpenBLAS, Accelerate's
-# vecLib on macOS, and OpenMP): pytest already runs one worker per core.
+# where a lane's time goes.
 
 name: CI
 
@@ -118,8 +117,6 @@ env:
   BUILD_VERSION: "1.6.1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   OPENBLAS_NUM_THREADS: "1"
-  VECLIB_MAXIMUM_THREADS: "1"
-  OMP_NUM_THREADS: "1"
 
 jobs:
   pull-request:
