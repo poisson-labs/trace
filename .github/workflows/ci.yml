@@ -29,15 +29,15 @@
 #   with the extras a user installs, every requirement at its floor and no constraints, as a
 #   user's pip resolves it, and checks that each package there and in the lanes' environment is
 #   at its floor and imports.
-# - newest-prove: on main and every night, never on a pull request: the pull-request lane on
-#   Python 3.12 with the newest poisson-prove the package index serves installed over the one
+# - newest-prove: on main and every night, never on a pull request: the pull-request lane and
+#   the slow lane on Python 3.12 with the newest poisson-prove the package index serves installed over the one
 #   the lanes were last green with. Trace declares the oldest Prove it reads and no cap, so a
 #   later Prove installs beside it, and this is the lane that says so when one stops reading
 #   as Trace expects. Every other lane installs through .github/release/lanes-*.txt, which
 #   hold the floor. It stays off pull requests, where a new Prove would fail every one open
 #   for something none of them changed.
-# - newest-tasks: on main and every night, never on a pull request: the pull-request lane on
-#   Python 3.12 with the newest poisson-tasks the package index serves, as the dev extra asks
+# - newest-tasks: on main and every night, never on a pull request: the pull-request lane and
+#   the slow lane on Python 3.12 with the newest poisson-tasks the package index serves, as the dev extra asks
 #   for it, installed over the one the lanes were last green with. The
 #   three-tools recipe and its tests run Poisson Tasks, and the dev extra declares the oldest
 #   Tasks they read and no cap, so a later Tasks installs beside Trace, and this is the lane
@@ -308,7 +308,7 @@ jobs:
   newest-prove:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -331,11 +331,13 @@ jobs:
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
+      - name: Slow lane
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
 
   newest-tasks:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -359,6 +361,8 @@ jobs:
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
+      - name: Slow lane
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
 
   lane-j:
     if: github.event_name != 'pull_request'
