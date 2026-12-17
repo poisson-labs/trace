@@ -84,6 +84,10 @@
 # The workflow reads the repository and nothing else. It holds no secret and asks for no
 # token. Every action is pinned to a full commit SHA. CI is unset for every pytest line: Trace
 # reads CI as a reason to print plain text, and the tests pin what it prints without it.
+#
+# Each lane's pytest line lists its 50 slowest tests that took a second or more, so a log says
+# where a lane's time goes. The numerical libraries run one thread each (OpenBLAS, Accelerate's
+# vecLib on macOS, and OpenMP): pytest already runs one worker per core.
 
 name: CI
 
@@ -106,6 +110,8 @@ env:
   BUILD_VERSION: "1.6.1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   OPENBLAS_NUM_THREADS: "1"
+  VECLIB_MAXIMUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
 
 jobs:
   pull-request:
@@ -131,7 +137,7 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: ruff
         run: .venv/bin/ruff check src tests
       - name: mypy --strict
@@ -199,7 +205,7 @@ jobs:
         run: .venv/bin/python .github/lanes/math_lane.py $BASE
       - name: Math lane
         if: steps.rule.outputs.run == 'true'
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
 
   full:
     if: github.event_name != 'pull_request'
@@ -236,11 +242,11 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
       - name: Math lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
       - name: ruff
         run: .venv/bin/ruff check src tests
       - name: mypy --strict
@@ -284,11 +290,11 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
       - name: Math lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
       # As in the lane-j job: the tests install the two tools themselves, and this step fails
       # early and plainly when the package index cannot serve them.
       - name: The real DeepEval and Ragas, from the package index
@@ -324,7 +330,7 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
 
   newest-tasks:
     if: github.event_name != 'pull_request'
@@ -352,7 +358,7 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
 
   lane-j:
     if: github.event_name != 'pull_request'

@@ -151,11 +151,11 @@ jobs:
       # CI is unset for the tests, as on the machines the lanes were made green on: Trace reads CI
       # as a reason to print plain, and the tests of the terminal look set it themselves.
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
       - name: Math lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
       - name: ruff
         run: .venv/bin/ruff check src tests
       - name: mypy --strict
