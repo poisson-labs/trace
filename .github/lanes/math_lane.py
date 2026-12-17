@@ -4,7 +4,8 @@ The math lane is the statistics' slow checks against their references (`-m math`
 runs on a push and on the nightly schedule. On a pull request it runs when the pull request
 could have moved a statistic:
 
-- it changes the statistics code, or a test of the math suite;
+- it changes the statistics code (every module of the package the math tests import), or a test
+  of the math suite;
 - it changes what the package depends on, or the versions the lanes were last green with;
 - or the numerical packages this environment resolved are not the versions the lanes were last
   green with.
@@ -24,11 +25,14 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The statistics code: a change under any of these runs the lane.
+#: The statistics code: every module of the package the math tests import, directly or through
+#: another module. A change under any of these runs the lane.
 STATISTICS = (
     "src/poisson_trace/paired.py",
     "src/poisson_trace/survival.py",
     "src/poisson_trace/stats",
+    "src/poisson_trace/clock.py",
+    "src/poisson_trace/ingest/rows.py",
 )
 #: Where a dependency is declared, and where the versions the lanes were green with are kept.
 DECLARED = ("pyproject.toml", ".github/release/")
@@ -86,6 +90,9 @@ def main(argv: list[str]) -> int:
     print(f"math lane: run={run}")
     for line in why:
         print(f"  {line}")
+    if not why:
+        print("  no statistic, test of the math suite or declared dependency changed, and numpy,"
+              " scipy, pandas and lifelines are the versions the lanes were last green with")
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as out:

@@ -73,9 +73,9 @@ RUNS = {"before": "agent before", "after": "agent after"}
 TASKS_VERSION = "0.4.6"
 PROVE_VERSION = "0.7.1"
 TASKS_PIN = f"poisson-tasks=={TASKS_VERSION}"
-#: The oldest Tasks the dev extra declares: the first release that keeps the model calls a Tasks
-#: run allows beside its task lines, so no test needs its verifiers extra.
-TASKS_FLOOR = "0.4.5"
+#: The oldest Tasks the dev extra declares: the one the lanes hold, which keeps the model calls a
+#: Tasks run allows beside its task lines (from 0.4.5), so no test needs its verifiers extra.
+TASKS_FLOOR = "0.4.6"
 TASKS_DEV = f"poisson-tasks>={TASKS_FLOOR}"
 HORIZON = 32  # the model calls a Tasks run allows: poisson_tasks.task_lines.MAX_MODEL_CALLS at the pin
 #: The page's ``generate`` command, word for word.

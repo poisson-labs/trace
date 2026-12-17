@@ -14,7 +14,7 @@ the recipe, its lanes and the clean install pin one Tasks.
 - **DH.20** The README says Trace installs on Python 3.11 or later, and names as tested exactly
   the classifiers' Pythons. It does not say Trace needs 3.11, 3.12 or 3.13, nor "3.11 to
   3.13" as what Trace needs. Lane: NP.
-- **DH.21** ``[dev]``'s Tasks entry is exactly ``poisson-tasks>=0.4.5``. TF20-36 imports
+- **DH.21** ``[dev]``'s Tasks entry is exactly ``poisson-tasks>=0.4.6``. TF20-36 imports
   ``MAX_MODEL_CALLS`` from ``poisson_tasks.task_lines``. No ``.py`` file under ``tests/`` or
   ``examples/`` imports ``poisson_tasks.taskset`` or ``poisson_tasks.export_verifiers``, read as
   imports and not as strings. Lane: PR.
@@ -50,7 +50,7 @@ LANES = GITHUB / "release"
 PAGE = REPO / "docs" / "recipes" / "with-tasks-and-prove.md"
 EXAMPLE = REPO / "examples" / "three-tools"
 TASKS = "0.4.6"
-TASKS_DEV = "poisson-tasks>=0.4.5"
+TASKS_DEV = "poisson-tasks>=0.4.6"
 OLD_MODULES = ("poisson_tasks.taskset", "poisson_tasks.export_verifiers")
 
 
@@ -125,7 +125,7 @@ def test_dh_20_the_readme_does_not_say_trace_needs_one_of_the_tested_pythons() -
 # ---------- DH.21 ----------
 
 
-def test_dh_21_the_dev_extra_takes_tasks_from_0_4_5_with_no_extra() -> None:
+def test_dh_21_the_dev_extra_takes_tasks_from_0_4_6_with_no_extra() -> None:
     tasks = [d for d in PROJECT["optional-dependencies"]["dev"] if re.match(r"poisson-tasks\b", d.replace(" ", ""))]
     assert [d.replace(" ", "") for d in tasks] == [TASKS_DEV], tasks
 

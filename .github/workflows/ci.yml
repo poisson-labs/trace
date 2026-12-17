@@ -4,37 +4,45 @@
 # The lanes are the four pyproject.toml names, mark for mark, and release.yml runs the same
 # ones on a tag, so CI and a release cannot drift apart.
 #
-# - pull-request: on every pull request, push and night, on Python 3.11, the oldest the package
-#   declares: the pull-request lane, ruff check src tests and mypy --strict. Nothing skips it.
-# - portable: on every event, a pull request included, on macOS and Python 3.11: the tests that
-#   hold every number Trace computes to the same bits on every platform (the arithmetic rule,
-#   the portable functions' accuracy, the golden table of exact bits, the range's ends, the ties
-#   at a threshold, and the fixtures' SHA256SUMS), each named by its file. A pull request's other
-#   lanes run on Linux, so this is the job that shows a number that differs between the two
-#   systems before a merge.
-# - math: the statistics' slow checks against their references. Every night and on every push
-#   to main; on a pull request only when .github/lanes/math_lane.py says the pull request could
-#   have moved a statistic (the statistics code, a test of the math suite, the declared
-#   dependencies, or a numpy, scipy, pandas or lifelines other than the lanes were green with).
+# - pull-request: on every pull request, on Linux and on macOS, on Python 3.11, the oldest the
+#   package declares: the pull-request lane, ruff check src tests and mypy --strict. No pull
+#   request skips it. A push, the night and a hand start do not start it: there the full job's
+#   3.11 cells run the same lane, ruff and mypy on both systems, through the same constraints.
+# - portable: on every pull request, on macOS and Python 3.11: the tests that hold every number
+#   Trace computes to the same bits on every platform (the arithmetic rule, the portable
+#   functions' accuracy, the golden table of exact bits, the range's ends, the ties at a
+#   threshold, and the fixtures' SHA256SUMS), each named by its file. It shows a number that
+#   differs between the two systems on its own line before a merge. A push, the night and a
+#   hand start do not start it: its files are all in the pull-request lane, which the full job
+#   runs on macOS and on Linux on every Python.
+# - math: the statistics' slow checks against their references, on a pull request only when
+#   .github/lanes/math_lane.py says the pull request could have moved a statistic (the
+#   statistics code, a test of the math suite, the declared dependencies, or a numpy, scipy,
+#   pandas or lifelines other than the lanes were green with). A push, the night and a hand
+#   start do not start it: there the full job runs the math lane on every Python and both
+#   systems, and the floors job at the floors.
 # - full: on main and every night, never on a pull request: the pull-request lane, the slow
 #   lane and the math lane on Python 3.11 to 3.14, with ruff and mypy --strict on each,
 #   which is what a release runs on each of them. Each Python runs on macOS and on Linux, so
 #   the whole suite meets both systems the package declares on every Python it declares.
 # - floors: on main and every night, never on a pull request: the pull-request lane, the slow
-#   lane, the math lane and lane J on Python 3.11 with numpy and scipy installed at exactly
-#   the oldest versions pyproject.toml declares, each read from the one line that declares
-#   it, and every other package as lanes-3.11.txt holds it. Every other lane runs with a
-#   newer numpy and scipy, so this is the job that says so when Trace stops working at the
-#   floors. It checks that the two installed are the floors before any lane runs.
-# - newest-prove: on main and every night, never on a pull request: the pull-request lane on
-#   Python 3.12 with the newest poisson-prove the package index serves installed over the one
+#   lane, the math lane and lane J on Python 3.11 with every requirement pyproject.toml
+#   declares, the package's own and each extra's, installed at exactly its floor, and every
+#   other package as lanes-3.11.txt holds it (.github/lanes/floors.py reads the floors and
+#   writes both lists). Every other lane runs with newer versions, so this is the job that says
+#   so when Trace stops working at a floor it declares. Before any lane it installs the package
+#   with the extras a user installs, every requirement at its floor and no constraints, as a
+#   user's pip resolves it, and checks that each package there and in the lanes' environment is
+#   at its floor and imports.
+# - newest-prove: on main and every night, never on a pull request: the pull-request lane and
+#   the slow lane on Python 3.12 with the newest poisson-prove the package index serves installed over the one
 #   the lanes were last green with. Trace declares the oldest Prove it reads and no cap, so a
 #   later Prove installs beside it, and this is the lane that says so when one stops reading
 #   as Trace expects. Every other lane installs through .github/release/lanes-*.txt, which
 #   hold the floor. It stays off pull requests, where a new Prove would fail every one open
 #   for something none of them changed.
-# - newest-tasks: on main and every night, never on a pull request: the pull-request lane on
-#   Python 3.12 with the newest poisson-tasks the package index serves, as the dev extra asks
+# - newest-tasks: on main and every night, never on a pull request: the pull-request lane and
+#   the slow lane on Python 3.12 with the newest poisson-tasks the package index serves, as the dev extra asks
 #   for it, installed over the one the lanes were last green with. The
 #   three-tools recipe and its tests run Poisson Tasks, and the dev extra declares the oldest
 #   Tasks they read and no cap, so a later Tasks installs beside Trace, and this is the lane
@@ -66,9 +74,12 @@
 #   it reaches main.
 #
 # Where the jobs run. Every runner is one GitHub hosts; none is self-hosted. A pull request's
-# jobs run on Linux (ubuntu-latest). A push to main, the night and a run started by hand run
-# every job on macOS (macos-latest), where a release runs its lanes too, and the full job on
-# Linux as well, so both systems the package declares are run before a release. No job is cut into shards: a lane is one pytest
+# jobs run on Linux (ubuntu-latest), and the pull-request job and portable on macOS as well. A
+# push to main, the night and a run started by hand run the full job on macOS (macos-latest),
+# where a release runs its lanes too, and on Linux, so both systems the package declares are
+# run before a release; floors and newest-prove on macOS; and newest-tasks, lane-j and
+# clean-install on Linux, where they start without waiting for a macOS runner. Lane J runs on
+# macOS too, inside the floors job, and the docs' blocks inside every full cell's lanes. No job is cut into shards: a lane is one pytest
 # run over every core of its runner. The socket guard is .github/lanes/socket_guard.py, put
 # on PYTHONPATH as sitecustomize.py.
 #
@@ -81,6 +92,9 @@
 # The workflow reads the repository and nothing else. It holds no secret and asks for no
 # token. Every action is pinned to a full commit SHA. CI is unset for every pytest line: Trace
 # reads CI as a reason to print plain text, and the tests pin what it prints without it.
+#
+# Each lane's pytest line lists its 50 slowest tests that took a second or more, so a log says
+# where a lane's time goes.
 
 name: CI
 
@@ -106,10 +120,11 @@ env:
 
 jobs:
   pull-request:
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "macos-latest"]' || '["macos-latest"]') }}
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -128,13 +143,14 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: ruff
         run: .venv/bin/ruff check src tests
       - name: mypy --strict
         run: .venv/bin/mypy --strict
 
   portable:
+    if: github.event_name == 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -171,7 +187,8 @@ jobs:
         run: python .github/release/history.py
 
   math:
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -184,11 +201,14 @@ jobs:
       - name: Environment
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install --quiet -e ".[dev]"
+          .venv/bin/python -m pip install --quiet -c .github/release/lanes-3.11.txt -e ".[dev]"
           .venv/bin/python -m pip freeze | grep -i -E "^(numpy|scipy|pandas|lifelines)=="
       # The rule is .github/lanes/math_lane.py's: the statistics code (src/poisson_trace/paired.py,
-      # src/poisson_trace/survival.py, src/poisson_trace/stats), a test of the math suite, the
-      # declared dependencies, or a resolved numpy, scipy, pandas or lifelines that moved.
+      # src/poisson_trace/survival.py, src/poisson_trace/stats, and src/poisson_trace/clock.py and
+      # src/poisson_trace/ingest/rows.py, which the math tests import too), a test of the math
+      # suite, the declared dependencies, or a resolved numpy, scipy, pandas or lifelines that
+      # moved. The install goes through the lanes' constraints, so the four resolve to the
+      # versions the lanes were last green with unless a pull request moves them.
       - name: Whether this event runs the math lane
         id: rule
         env:
@@ -196,7 +216,7 @@ jobs:
         run: .venv/bin/python .github/lanes/math_lane.py $BASE
       - name: Math lane
         if: steps.rule.outputs.run == 'true'
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
 
   full:
     if: github.event_name != 'pull_request'
@@ -233,11 +253,11 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
       - name: Math lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
       - name: ruff
         run: .venv/bin/ruff check src tests
       - name: mypy --strict
@@ -254,36 +274,38 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.11"
-      # Each floor is read from the one line of pyproject.toml that declares it and named
-      # beside the install at exactly that version. The constraints are those of the lanes
-      # for this Python with their own numpy and scipy lines left out, so those two are all
-      # that differs from the full job's environment.
-      - name: Environment, with numpy and scipy at exactly the floors pyproject.toml declares
+      # What a user gets who installs the package and its extras with every requirement held at
+      # its floor: no dev extra and no constraints, so pip resolves the rest as it would for them.
+      - name: The package with every requirement at its floor, as a user installs it
         run: |
-          numpy=$(sed -n 's/^dependencies = .*"numpy>=\([0-9][0-9.]*\)".*$/\1/p' pyproject.toml)
-          scipy=$(sed -n 's/^dependencies = .*"scipy>=\([0-9][0-9.]*\)".*$/\1/p' pyproject.toml)
-          test -n "$numpy"
-          test -n "$scipy"
-          echo "NUMPY_FLOOR=$numpy" >> "$GITHUB_ENV"
-          echo "SCIPY_FLOOR=$scipy" >> "$GITHUB_ENV"
+          python .github/lanes/floors.py write "$RUNNER_TEMP/user" --runtime
+          python -m venv "$RUNNER_TEMP/user/env"
+          "$RUNNER_TEMP/user/env/bin/python" -m pip install --quiet ".[inspect,otel]" -r "$RUNNER_TEMP/user/floors.txt"
+          "$RUNNER_TEMP/user/env/bin/python" -m pip check
+          "$RUNNER_TEMP/user/env/bin/python" .github/lanes/floors.py check --runtime --summary "$GITHUB_STEP_SUMMARY"
+          "$RUNNER_TEMP/user/env/bin/poisson-trace" --version
+      # Each floor is read from pyproject.toml and named beside the install at exactly that
+      # version. The constraints are those of the lanes for this Python with the line of each of
+      # those packages left out, so the floors are all that differs from the full job's.
+      - name: Environment, with every requirement at exactly the floor pyproject.toml declares
+        run: |
+          python .github/lanes/floors.py write "$RUNNER_TEMP/lanes"
           python -m venv .venv
-          grep -v -i -E "^(numpy|scipy)==" .github/release/lanes-3.11.txt > "$RUNNER_TEMP/others.txt"
-          .venv/bin/python -m pip install --quiet -c "$RUNNER_TEMP/others.txt" -e ".[dev]" "numpy==$numpy" "scipy==$scipy"
+          .venv/bin/python -m pip install --quiet -c "$RUNNER_TEMP/lanes/others.txt" -e ".[dev]" -r "$RUNNER_TEMP/lanes/floors.txt"
           .venv/bin/python -m pip check
           .venv/bin/python --version
-      - name: The numpy and scipy installed are the floors
+      - name: Every package with a floor is installed at it, and imports
         run: |
-          .venv/bin/python -c "import importlib.metadata, os; found = {name: importlib.metadata.version(name) for name in ('numpy', 'scipy')}; assert found == {'numpy': os.environ['NUMPY_FLOOR'], 'scipy': os.environ['SCIPY_FLOOR']}, found; print('numpy', found['numpy'], 'and scipy', found['scipy'], 'are the oldest Trace declares')"
-          echo "numpy $NUMPY_FLOOR and scipy $SCIPY_FLOOR, the oldest Trace declares" >> "$GITHUB_STEP_SUMMARY"
+          .venv/bin/python .github/lanes/floors.py check --summary "$GITHUB_STEP_SUMMARY"
           .venv/bin/poisson-trace --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
       - name: Math lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m math tests --durations=50 --durations-min=1.0
       # As in the lane-j job: the tests install the two tools themselves, and this step fails
       # early and plainly when the package index cannot serve them.
       - name: The real DeepEval and Ragas, from the package index
@@ -297,7 +319,7 @@ jobs:
   newest-prove:
     if: github.event_name != 'pull_request'
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -319,12 +341,14 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
+      - name: Slow lane
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
 
   newest-tasks:
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -347,11 +371,13 @@ jobs:
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
       - name: Pull-request lane
-        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
+      - name: Slow lane
+        run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m slow tests --durations=50 --durations-min=1.0
 
   lane-j:
     if: github.event_name != 'pull_request'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -387,7 +413,7 @@ jobs:
           # the otel extra alone, as a user installs it to read protobuf and Zstandard files
           - install: wheel
             extra: otel
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

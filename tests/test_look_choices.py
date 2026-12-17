@@ -93,10 +93,25 @@ def _latin_1_locale() -> dict[str, str] | None:
     return None
 
 
+def _ascii_locale() -> dict[str, str] | None:
+    """An environment under the C locale with Python's UTF-8 mode off, whose locale encoding is
+    then ASCII, or None where it is not. Every system has the C locale, so this is the narrow
+    encoding where no ISO-8859-1 locale is installed (GitHub's Linux runners have none)."""
+    env = dict(os.environ, LC_ALL="C", LANG="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+    env.pop("PYTHONIOENCODING", None)
+    probe = subprocess.run(
+        [sys.executable, "-c", "import codecs, locale; print(codecs.lookup(locale.getpreferredencoding(False)).name)"],
+        capture_output=True, text=True, env=env,
+    )
+    return env if probe.stdout.strip() == "ascii" else None
+
+
 def test_the_svg_is_written_as_utf_8_whatever_the_locale(tmp_path: Path) -> None:
-    env = _latin_1_locale()
+    """Under a locale whose encoding cannot hold the curve's en dash (ISO-8859-1 where one is
+    installed, else ASCII under the C locale), the SVG is still written, and as UTF-8."""
+    env = _latin_1_locale() or _ascii_locale()
     if env is None:
-        pytest.skip("no ISO-8859-1 locale is installed here")
+        pytest.skip("neither an ISO-8859-1 locale nor an ASCII C locale is available here")
     target = tmp_path / "curve.svg"
     result = run_sub("trace", where_cs("--svg", str(target), "--json"), env=env)
     assert result.code == 0, result.text

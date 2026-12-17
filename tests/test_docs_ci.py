@@ -37,11 +37,13 @@ system: ``portable``, and the full matrix, which runs on Linux and on macOS.
   the one that says Trace reads Prove's stored runs alone.
 - TF5-97: the release workflow still runs the same lanes by the same marks, so CI and the
   release cannot drift.
-- The floors of numpy and scipy: one job installs the two at exactly the versions
-  ``pyproject.toml`` declares, read from it by the job's own lines, and every other package
-  as ``lanes-3.11.txt`` holds it; checks that the two installed are those before any lane;
-  and runs the four lanes on Python 3.11, on a push to ``main``, on the schedule and on a
-  hand start, never on a pull request.
+- The floors: one job installs every requirement ``pyproject.toml`` declares, the package's
+  own and each extra's, at exactly its floor, read from it by ``.github/lanes/floors.py``,
+  and every other package as ``lanes-3.11.txt`` holds it; before that, the package with the
+  extras a user installs and every requirement at its floor, with no constraints; checks that
+  every package with a floor is at it and imports, in both, before any lane; and runs the four
+  lanes on Python 3.11, on a push to ``main``, on the schedule and on a hand start, never on a
+  pull request.
 - The portable job: on every pull request, on macOS (``macos-latest``) and Python 3.11,
   installed as the pull-request job installs, it runs the tests that hold the numbers to the
   same bits on every platform, each named by its file. A pull request's other lanes run on
@@ -57,8 +59,8 @@ system: ``portable``, and the full matrix, which runs on Linux and on macOS.
 from __future__ import annotations
 
 import re
-import shlex
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -160,7 +162,8 @@ def test_tf5_92_the_math_lane() -> None:
     said = "\n".join(_all().values()) + "\n" + "\n".join(_strings(path) for path in sorted((REPO / ".github" / "lanes").glob("*.py")))
     for word in ("src/poisson_trace/paired.py", "src/poisson_trace/survival.py", "src/poisson_trace/stats", "numpy", "scipy", "pandas", "lifelines"):
         assert word in said, f"the math lane's rule never names {word}"
-    assert any(re.search(r"schedule", text) or not re.search(r"^    if:", text, re.M) for text in lanes.values()), "and on the schedule"
+    assert any(re.search(r"schedule", text) or not re.search(r"^    if:", text, re.M) or _never_on_a_pull_request(text) for text in lanes.values()), "and on the schedule"
+    assert re.search(r"(?m)^  schedule:", triggers())
 
 
 # ---------- TF5-93 ----------
@@ -337,16 +340,17 @@ def test_the_release_runs_its_lanes_on_every_python_declared() -> None:
         assert named <= recorded, f"{path.name} does not hold {sorted(named - recorded)}"
 
 
-# ---------- the floors of numpy and scipy ----------
+# ---------- the floors ----------
 
-FLOORS = {name: d.replace(" ", "").removeprefix(f"{name}>=") for name in ("numpy", "scipy") for d in PROJECT["dependencies"]
-          if re.fullmatch(rf"{name}>=\d+(\.\d+)*", d.replace(" ", ""))}
+FLOORS_SCRIPT = ".github/lanes/floors.py"
+FLOORS = {re.split(r"[<>=!~;\[ ]", d, maxsplit=1)[0].lower(): d.replace(" ", "").split(">=", 1)[1]
+          for d in [*PROJECT["dependencies"], *(r for rs in PROJECT["optional-dependencies"].values() for r in rs)]}
 
 
 def _floors() -> str:
-    """The one job that installs numpy at an exact version, and scipy beside it."""
-    found = {name: text for name, text in _all().items() if re.search(r"pip install\b[^\n]*\bnumpy==", text)}
-    assert len(found) == 1, f"one job installs numpy at an exact version: {sorted(found)}"
+    """The one job that writes every floor with the floors script."""
+    found = {name: text for name, text in _all().items() if re.search(rf"python {re.escape(FLOORS_SCRIPT)} write\b", text)}
+    assert len(found) == 1, f"one job writes the floors: {sorted(found)}"
     (job,) = found.values()
     return job
 
@@ -355,56 +359,63 @@ def test_the_floors_cell_runs_on_main_and_every_night_and_never_on_a_pull_reques
     job = _floors()
     assert _never_on_a_pull_request(job), "a push to main, the night and a hand start"
     assert re.search(r"(?m)^  schedule:", triggers()) and re.search(r"(?m)^  workflow_dispatch:", triggers())
-    assert _pythons(job) == {"3.11"}, "the oldest Python the package declares, where both floors install"
+    assert _pythons(job) == {"3.11"}, "the oldest Python the package declares, where every floor installs"
 
 
-def test_the_floors_cell_reads_each_floor_from_pyproject() -> None:
-    """The versions are the ones ``pyproject.toml`` declares, read from it by the job's own
-    lines, so a floor that moves there moves the cell. Each line is run here as the job runs
-    it, so a ``pyproject.toml`` the lines no longer read fails here and not on main alone."""
-    assert sorted(FLOORS) == ["numpy", "scipy"], PROJECT["dependencies"]
-    job = _floors()
-    reads = dict(re.findall(r"(?m)^ +(numpy|scipy)=\$\((sed -n '[^'\n]+' pyproject\.toml)\)$", job))
-    assert sorted(reads) == ["numpy", "scipy"], "each floor is read from pyproject.toml"
-    for name, command in reads.items():
-        ran = subprocess.run(shlex.split(command), cwd=REPO, capture_output=True, text=True, timeout=60)
-        assert (ran.returncode, ran.stdout) == (0, FLOORS[name] + "\n"), (command, ran.stdout, ran.stderr)
-    assert not re.search(r"\b(?:numpy|scipy)==\d", job), "no version of either is written in the job"
-    for name in reads:
-        assert re.search(rf'(?m)^ +test -n "\${name}"$', job), f"an empty reading of {name} stops the job, on a line of its own"
+def test_the_floors_cell_reads_each_floor_from_pyproject(tmp_path: Path) -> None:
+    """The versions are the ones ``pyproject.toml`` declares, read from it by the script the job
+    runs, so a floor that moves there moves the cell. The script is run here as the job runs
+    it, so a ``pyproject.toml`` it no longer reads fails here and not on main alone."""
+    assert {"numpy", "scipy", "pandas", "pyarrow", "poisson-prove", "rich", "textual", "zstandard", "opentelemetry-proto"} <= set(FLOORS)
+    ran = subprocess.run([sys.executable, FLOORS_SCRIPT, "write", str(tmp_path)], cwd=REPO, capture_output=True, text=True, timeout=60)
+    assert ran.returncode == 0, ran.stderr
+    written = dict(line.split("==") for line in (tmp_path / "floors.txt").read_text(encoding="utf-8").splitlines())
+    assert written == FLOORS, "every requirement declared, each at its floor"
+    assert not re.search(r"\b(?:numpy|scipy|pandas|pyarrow)==\d", _floors()), "no version is written in the job"
 
 
 def test_the_floors_cell_installs_them_exactly_and_the_rest_as_the_lanes_do() -> None:
     job = _floors()
-    made = re.search(r'(?m)^ +grep -v -i -E "\^\(numpy\|scipy\)==" \.github/release/lanes-3\.11\.txt > (\S+)$', job)
-    assert made, "the constraints are those of lanes-3.11.txt with its numpy and scipy lines left out"
-    install = re.search(r'(?m)^ +\.venv/bin/python -m pip install [^\n]*-c (\S+) -e "\.\[dev\]" "numpy==\$numpy" "scipy==\$scipy"$', job)
-    assert install and install.group(1) == made.group(1), "the dev extra through them, numpy and scipy named exactly"
-    assert not re.search(r"-c \.github/release/lanes-", job), "never through the whole file, which holds another numpy"
+    made = re.search(rf'(?m)^ +python {re.escape(FLOORS_SCRIPT)} write "(\S+)"$', job)
+    assert made, "the floors and the constraints are written for the lanes' environment"
+    folder = re.escape(made.group(1))
+    install = re.search(rf'(?m)^ +\.venv/bin/python -m pip install [^\n]*-c "{folder}/others\.txt" -e "\.\[dev\]" -r "{folder}/floors\.txt"$', job)
+    assert install, "the dev extra through the lanes' other constraints, every floor named exactly"
+    assert not re.search(r"-c \.github/release/lanes-", job), "never through the whole file, which holds newer versions"
     assert re.search(r"(?m)^ +\.venv/bin/python -m pip check$", job)
-    # the file holds one line for each of the two, written as the job's pattern reads them
-    lines = (REPO / ".github" / "release" / "lanes-3.11.txt").read_text(encoding="utf-8").splitlines()
-    assert sorted(line.split("==")[0] for line in lines if re.match(r"(?i)(numpy|scipy)==", line)) == ["numpy", "scipy"]
+
+
+def test_the_floors_cell_installs_the_package_as_a_user_does_at_every_floor() -> None:
+    """The package with the extras a user installs, every requirement at its floor and no
+    constraints, so pip resolves the rest as it would for a user, and every one imports: an
+    environment where a floor installs and then fails to import is found here."""
+    job = _floors()
+    steps = re.split(r"(?m)^      - ", job)[1:]
+    (user,) = [step for step in steps if re.search(rf'python {re.escape(FLOORS_SCRIPT)} write "\S+" --runtime$', step, re.M)]
+    folder = re.escape(re.search(r'write "(\S+)" --runtime', user).group(1))  # type: ignore[union-attr]
+    extras = sorted(extra for extra in PROJECT["optional-dependencies"] if extra != "dev")
+    assert re.search(rf'(?m)^ +"\S+/bin/python" -m pip install --quiet "\.\[{",".join(extras)}\]" -r "{folder}/floors\.txt"$', user), user
+    assert " -c " not in user and "-e " not in user, "no constraints, and the package as built, not the checkout"
+    assert re.search(r'(?m)^ +"\S+/bin/python" -m pip check$', user)
+    assert re.search(rf'(?m)^ +"\S+/bin/python" {re.escape(FLOORS_SCRIPT)} check --runtime\b', user)
 
 
 def test_the_floors_cell_checks_what_it_installed_before_any_lane() -> None:
     job = _floors()
     steps = re.split(r"(?m)^      - ", job)[1:]
-    checks = [n for n, step in enumerate(steps) if "importlib.metadata.version" in step and re.search(r"\bassert\b", step)]
-    assert checks, "a step compares the installed numpy and scipy with the floors"
-    (compared,) = [line for line in steps[checks[0]].split("\n") if "importlib.metadata.version" in line]
-    assert "|" not in compared, "the comparison is not piped: a pipe would hide its failure from the step"
-    for name in ("numpy", "scipy"):
-        assert re.search(rf"os\.environ\['{name.upper()}_FLOOR'\]", steps[checks[0]]), name
-        assert re.search(rf'(?m)^ +echo "{name.upper()}_FLOOR=\${name}" >> "\$GITHUB_ENV"$', job), name
+    checks = [n for n, step in enumerate(steps) if re.search(rf"(?m)^ +\.venv/bin/python {re.escape(FLOORS_SCRIPT)} check\b", step)]
+    assert checks, "a step checks every package with a floor in the lanes' environment"
+    (line,) = [line for line in steps[checks[0]].split("\n") if f"{FLOORS_SCRIPT} check" in line]
+    assert "|" not in line, "the check is not piped: a pipe would hide its failure from the step"
     lanes = [n for n, step in enumerate(steps) if PYTEST.search(step)]
-    assert lanes and checks[0] < min(lanes), "before any lane runs"
+    users = [n for n, step in enumerate(steps) if f"{FLOORS_SCRIPT} check --runtime" in step]
+    assert lanes and users and max(checks[0], users[0]) < min(lanes), "both before any lane runs"
 
 
 def test_the_floors_cell_runs_the_four_lanes() -> None:
     lines = PYTEST.findall(_floors())
     for mark in (PR_LANE, "-m slow", "-m math", "-m lane_j"):
-        assert [line for line in lines if line.endswith(f"{mark} tests")], f"the floors cell does not run {mark}"
+        assert [line for line in lines if re.search(rf"{re.escape(mark)} tests(?: |$)", line)], f"the floors cell does not run {mark}"
     assert len(lines) == 4, lines
 
 
