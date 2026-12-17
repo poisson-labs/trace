@@ -281,16 +281,71 @@ def chain(error: BaseException) -> Iterator[BaseException]:
 
 
 def group_gone(pgid: int) -> bool:
-    """Whether no process of the group is left, waiting for a killed one to be reaped."""
+    """Whether no process of the group is left, waiting for a killed one to be reaped.
+
+    macOS can refuse the probe with ``PermissionError`` while the group's last process is being
+    reaped by a parent other than this one. That says neither that the group is gone nor that it
+    lives, so the probe is asked again until the group is gone or the time is up."""
     stop = time.monotonic() + 10
     while True:
         try:
             os.killpg(pgid, 0)
         except ProcessLookupError:
             return True
+        except PermissionError:
+            pass
         if time.monotonic() > stop:
             return False
         time.sleep(0.01)
+
+
+class _Probe:
+    """``os.killpg`` and the clock as ``group_gone`` sees them: each probe gives the next answer
+    (an exception to raise, or ``None`` for a group that is there), and each sleep moves the
+    clock on by what was asked."""
+
+    def __init__(self, answers: list[BaseException | None]) -> None:
+        self.answers, self.asked, self.now = list(answers), 0, 0.0
+
+    def killpg(self, pgid: int, sig: int) -> None:
+        assert (pgid, sig) == (4242, 0), (pgid, sig)
+        answer = self.answers[min(self.asked, len(self.answers) - 1)]
+        self.asked += 1
+        if answer is not None:
+            raise answer
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+
+
+def _probed(monkeypatch: pytest.MonkeyPatch, answers: list[BaseException | None]) -> tuple[bool, _Probe]:
+    probe = _Probe(answers)
+    monkeypatch.setattr(os, "killpg", probe.killpg)
+    monkeypatch.setattr(time, "monotonic", probe.monotonic)
+    monkeypatch.setattr(time, "sleep", probe.sleep)
+    gone = group_gone(4242)
+    monkeypatch.undo()
+    return gone, probe
+
+
+def test_group_gone_asks_again_when_the_probe_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A group whose probe is refused (``EPERM``, as macOS answers while the last process is
+    reaped) and then is gone counts as gone, and the refusal is not raised."""
+    refused = PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+    gone, probe = _probed(monkeypatch, [refused, refused, refused, ProcessLookupError(errno.ESRCH, os.strerror(errno.ESRCH))])
+    assert gone and probe.asked == 4, probe.asked
+
+
+@pytest.mark.parametrize("answer", ["there", "refused"])
+def test_group_gone_never_counts_a_group_it_cannot_see_gone(monkeypatch: pytest.MonkeyPatch, answer: str) -> None:
+    """A group that answers the probe for ten seconds, or whose probe is refused for ten
+    seconds, is not gone: the helper says so when the time is up."""
+    held: BaseException | None = None if answer == "there" else PermissionError(errno.EPERM, os.strerror(errno.EPERM))
+    gone, probe = _probed(monkeypatch, [held])
+    assert not gone and probe.now > 10 and probe.asked > 100, (gone, probe.now, probe.asked)
 
 
 def tail_handshake(watch: Watch, tmp: Path) -> str:
