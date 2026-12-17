@@ -210,7 +210,8 @@ def test_rf_6_a_censored_row_with_a_traceback_is_a_crash(tmp_path: Path) -> None
 def test_rf_7_the_last_errored_span_on_the_ending_chain_is_read() -> None:
     read = rf_a()
     assert read["T4"].failure_kind == "step_limit"
-    assert read["T4"].error_span_kind == "agent"
+    # the step it failed at is the last model call, after the errored handoff it went on past
+    assert read["T4"].error_span_kind == "llm"
     assert read["T7"].failure_kind == "timeout"
 
 
@@ -228,18 +229,24 @@ def test_rf_8_the_older_stores_read_as_main_but_for_the_moved_rows() -> None:
     held = pins()
     assert set(held["rows"]) == {f"{folder} {run}" for folder in PINNED_STORES for run in runs_of(folder)}
     moved: dict[str, int] = {}
+    steps: dict[str, int] = {}
     for label, pinned in held["rows"].items():
         folder, run = label.rsplit(" ", 1)
         now = read_fields(folder, run)
         assert len(now) == held["counted"][label], label
         for key, fields in now.items():
             before = pinned.get(key, [None, None, None])
-            # no row's error type or error span kind moves
-            assert fields[1:] == before[1:], (label, key, fields, before)
+            # no row's error type moves
+            assert fields[1] == before[1], (label, key, fields, before)
             if fields[0] != before[0]:
                 assert _moved(label, key) == (before[0], fields[0]), (label, key, before[0], fields[0])
                 moved[label] = moved.get(label, 0) + 1
+            # the step a try failed at is its last failed step, where an earlier span errored
+            if fields[2] != before[2]:
+                assert (label, before[2], fields[2]) == (f"cs {CS_REPLAY}", "agent", "llm"), (label, key)
+                steps[label] = steps.get(label, 0) + 1
     assert moved == {f"cs {CS_RECORD}": 2, f"cs {CS_REPLAY}": 2, f"lab-conversations/store {LC_A}": 1}
+    assert steps == {f"cs {CS_REPLAY}": 3}
 
 
 def test_rf_9_the_limit_in_a_status_message_reads_step_limit(tmp_path: Path) -> None:
