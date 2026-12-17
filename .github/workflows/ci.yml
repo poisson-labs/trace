@@ -4,18 +4,23 @@
 # The lanes are the four pyproject.toml names, mark for mark, and release.yml runs the same
 # ones on a tag, so CI and a release cannot drift apart.
 #
-# - pull-request: on every pull request, push and night, on Python 3.11, the oldest the package
-#   declares: the pull-request lane, ruff check src tests and mypy --strict. Nothing skips it.
-# - portable: on every event, a pull request included, on macOS and Python 3.11: the tests that
-#   hold every number Trace computes to the same bits on every platform (the arithmetic rule,
-#   the portable functions' accuracy, the golden table of exact bits, the range's ends, the ties
-#   at a threshold, and the fixtures' SHA256SUMS), each named by its file. A pull request's other
-#   lanes run on Linux, so this is the job that shows a number that differs between the two
-#   systems before a merge.
-# - math: the statistics' slow checks against their references. Every night and on every push
-#   to main; on a pull request only when .github/lanes/math_lane.py says the pull request could
-#   have moved a statistic (the statistics code, a test of the math suite, the declared
-#   dependencies, or a numpy, scipy, pandas or lifelines other than the lanes were green with).
+# - pull-request: on every pull request, on Linux and on macOS, on Python 3.11, the oldest the
+#   package declares: the pull-request lane, ruff check src tests and mypy --strict. No pull
+#   request skips it. A push, the night and a hand start do not start it: there the full job's
+#   3.11 cells run the same lane, ruff and mypy on both systems, through the same constraints.
+# - portable: on every pull request, on macOS and Python 3.11: the tests that hold every number
+#   Trace computes to the same bits on every platform (the arithmetic rule, the portable
+#   functions' accuracy, the golden table of exact bits, the range's ends, the ties at a
+#   threshold, and the fixtures' SHA256SUMS), each named by its file. It shows a number that
+#   differs between the two systems on its own line before a merge. A push, the night and a
+#   hand start do not start it: its files are all in the pull-request lane, which the full job
+#   runs on macOS and on Linux on every Python.
+# - math: the statistics' slow checks against their references, on a pull request only when
+#   .github/lanes/math_lane.py says the pull request could have moved a statistic (the
+#   statistics code, a test of the math suite, the declared dependencies, or a numpy, scipy,
+#   pandas or lifelines other than the lanes were green with). A push, the night and a hand
+#   start do not start it: there the full job runs the math lane on every Python and both
+#   systems, and the floors job at the floors.
 # - full: on main and every night, never on a pull request: the pull-request lane, the slow
 #   lane and the math lane on Python 3.11 to 3.14, with ruff and mypy --strict on each,
 #   which is what a release runs on each of them. Each Python runs on macOS and on Linux, so
@@ -69,9 +74,11 @@
 #   it reaches main.
 #
 # Where the jobs run. Every runner is one GitHub hosts; none is self-hosted. A pull request's
-# jobs run on Linux (ubuntu-latest). A push to main, the night and a run started by hand run
-# every job on macOS (macos-latest), where a release runs its lanes too, and the full job on
-# Linux as well, so both systems the package declares are run before a release. No job is cut into shards: a lane is one pytest
+# jobs run on Linux (ubuntu-latest), and the pull-request job and portable on macOS as well. A
+# push to main, the night and a run started by hand run the full job on macOS (macos-latest),
+# where a release runs its lanes too, and on Linux, so both systems the package declares are
+# run before a release, and the floors, newest-prove, newest-tasks, lane-j and clean-install
+# jobs on macOS. No job is cut into shards: a lane is one pytest
 # run over every core of its runner. The socket guard is .github/lanes/socket_guard.py, put
 # on PYTHONPATH as sitecustomize.py.
 #
@@ -115,10 +122,11 @@ env:
 
 jobs:
   pull-request:
+    if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "macos-latest"]' || '["macos-latest"]') }}
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -144,6 +152,7 @@ jobs:
         run: .venv/bin/mypy --strict
 
   portable:
+    if: github.event_name == 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -180,7 +189,8 @@ jobs:
         run: python .github/release/history.py
 
   math:
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'macos-latest' }}
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
