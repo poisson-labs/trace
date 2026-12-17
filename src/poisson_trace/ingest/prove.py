@@ -58,6 +58,7 @@ from poisson_trace.ingest.rows import (
     SpanRecord,
     ToolCallRecord,
     agent_spans,
+    finite,
     is_handoff,
     tool_name,
 )
@@ -71,8 +72,10 @@ INFRA = "infra:"
 #: Prove's outcome word for a try its executor stopped at its time or step cap: read as the
 #: source's own ``timeout`` when the try did not reach its step cap.
 TIMEOUT_WORD = "timeout"
-#: The OpenInference token counts of a model span, read for a side Prove recorded no count of.
+#: The OpenInference token counts of a span, read for a side Prove recorded no count of.
 TOKEN_ATTRS = {"in": "llm.token_count.prompt", "out": "llm.token_count.completion"}
+#: The attributes a span's total of tokens is written under: Prove keeps them as written.
+TOTAL_ATTRS = ("llm.token_count.total", "llm.usage.total_tokens", "gen_ai.usage.total_tokens")
 #: A cost written as text: a plain decimal, no sign, no exponent, no spaces.
 DECIMAL = re.compile(r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)")
 #: The longest cost text read.
@@ -89,7 +92,8 @@ def _num(x: Any) -> float | None:
         return None
     try:
         value = float(x)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # an integer too large to be a float is no number
         return None
     return None if math.isnan(value) else value
 
@@ -120,21 +124,107 @@ def _tokens(span: Mapping[str, Any], side: str) -> int | None:
 
 
 def _row_tokens(span: Mapping[str, Any], side: str) -> int | None:
-    """A side of a span's tokens as the row sums them: Prove's own count; else, on a model
-    span only, the OpenInference count in its attributes when that is a whole number from zero.
-    A span that repeats its children's counts in its attributes is never read for them."""
+    """A side of a span's tokens as the row reads them: Prove's own count; else the
+    OpenInference count in its attributes when that is a whole number from zero that a float
+    can hold. Only the spans ``_usage`` reads counts from are asked."""
     own = _tokens(span, side)
-    if own is not None or span.get("kind") != "llm":
+    if own is not None:
         return own
     attrs = span.get("attrs")
-    value = attrs.get(TOKEN_ATTRS[side]) if isinstance(attrs, Mapping) else None
+    return _attr_count(attrs.get(TOKEN_ATTRS[side]) if isinstance(attrs, Mapping) else None)
+
+
+def _row_total(span: Mapping[str, Any]) -> int | None:
+    """The total of a span's tokens it records itself, under the first of ``TOTAL_ATTRS`` it
+    carries."""
+    attrs = span.get("attrs")
+    if not isinstance(attrs, Mapping):
+        return None
+    for key in TOTAL_ATTRS:
+        if attrs.get(key) is not None:
+            return _attr_count(attrs[key])
+    return None
+
+
+def _attr_count(value: Any) -> int | None:
+    """An attribute's value as a count: a whole number from zero that a float can hold."""
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return value if value >= 0 else None
+        return value if value >= 0 and finite(value) is not None else None
     if isinstance(value, float) and math.isfinite(value) and value.is_integer() and value >= 0:
         return int(value)
     return None
+
+
+def _model_calls(
+    spans: Sequence[Mapping[str, Any]],
+) -> tuple[list[Mapping[str, Any]], dict[str, list[Mapping[str, Any]]]]:
+    """The model calls, the ``llm`` spans with no ``llm`` span under them, in the order given;
+    and each ``llm`` span's ``llm`` ancestors, the nearest first."""
+    by_id = {str(span.get("span_id")): span for span in spans}
+    above: dict[str, list[Mapping[str, Any]]] = {}
+    for span in spans:
+        if span.get("kind") != "llm":
+            continue
+        chain: list[Mapping[str, Any]] = []
+        seen = {str(span.get("span_id"))}
+        at = span.get("parent_id")
+        while at is not None and str(at) in by_id and str(at) not in seen:
+            seen.add(str(at))
+            parent = by_id[str(at)]
+            if parent.get("kind") == "llm":
+                chain.append(parent)
+            at = parent.get("parent_id")
+        above[str(span.get("span_id"))] = chain
+    over = {str(a.get("span_id")) for chain in above.values() for a in chain}
+    calls = [s for s in spans if s.get("kind") == "llm" and str(s.get("span_id")) not in over]
+    return calls, above
+
+
+def _usage(
+    spans: Sequence[Mapping[str, Any]],
+) -> tuple[int | None, int | None, int | None, int]:
+    """Tokens in, out and in all, and the number of model calls, as ``import otel`` reads them:
+    summed over the model calls, each call's own counts or those of its nearest ``llm``
+    ancestor, each span's counted once; else the roots' own. A side is known only when every
+    span read for counts recorded it, and the total only when every such span has one: its
+    own, or its two sides added. What a span did not record is never read as zero."""
+    calls, above = _model_calls(spans)
+    ids = {str(span.get("span_id")) for span in spans}
+
+    def counts(span: Mapping[str, Any]) -> tuple[int | None, int | None, int | None]:
+        return _row_tokens(span, "in"), _row_tokens(span, "out"), _row_total(span)
+
+    taken: set[str] = set()
+    held: list[tuple[int | None, int | None, int | None]] = []
+    for call in calls:
+        for holder in (call, *above[str(call.get("span_id"))]):
+            found = counts(holder)
+            if found != (None, None, None):
+                if str(holder.get("span_id")) not in taken:
+                    taken.add(str(holder.get("span_id")))
+                    held.append(found)
+                break
+    if not held:
+        roots = [s for s in spans if s.get("parent_id") is None or str(s["parent_id"]) not in ids]
+        held = [found for found in map(counts, roots) if found != (None, None, None)]
+    if not held:
+        return None, None, None, len(calls)
+    ins = [found[0] for found in held]
+    outs = [found[1] for found in held]
+    totals = [
+        found[2] if found[2] is not None
+        else None if found[0] is None or found[1] is None
+        else found[0] + found[1]
+        for found in held
+    ]
+    return _known(ins), _known(outs), _known(totals), len(calls)
+
+
+def _known(counts: Sequence[int | None]) -> int | None:
+    """The sum of the counts, when every one is known."""
+    return None if None in counts else sum(n for n in counts if n is not None)
 
 
 def _cost(meta: Mapping[str, Any]) -> float | None:
@@ -142,8 +232,8 @@ def _cost(meta: Mapping[str, Any]) -> float | None:
     characters written as text; anything else is no cost."""
     cost = meta.get("cost_usd")
     if isinstance(cost, (int, float)) and not isinstance(cost, bool):
-        value = float(cost)
-        return value if math.isfinite(value) and value >= 0 else None
+        value = finite(cost)
+        return value if value is not None and value >= 0 else None
     if isinstance(cost, str) and len(cost) <= DECIMAL_CHARS and DECIMAL.fullmatch(cost):
         return float(cost)
     return None
@@ -269,8 +359,7 @@ def _swept(
     ending = _ending(spans)
     on_ending = [s for s in failing if str(s.get("span_id")) in ending]
     chosen = on_ending[-1] if on_ending else failing[0] if failing else None
-    ins = [t for t in (_row_tokens(s, "in") for s in spans) if t is not None]
-    outs = [t for t in (_row_tokens(s, "out") for s in spans) if t is not None]
+    tokens_in, tokens_out, tokens, model_calls = _usage(spans)
     attempts = [a for a in (_count(s.get("attempt")) for s in spans) if a is not None]
     steps, horizon = _count(record.get("t")), _count(record.get("horizon"))
     if error is not None:
@@ -303,12 +392,13 @@ def _swept(
         error_type=error_type,
         error_span_kind=_span_kind(failing[0]) if failing else None,
         wall_time_s=_num(record.get("wall_time")),
-        input_tokens=sum(ins) if ins else None,
-        output_tokens=sum(outs) if outs else None,
+        input_tokens=tokens_in,
+        output_tokens=tokens_out,
+        total_tokens=tokens,
         cost_usd=_cost(meta) if isinstance(meta, Mapping) else None,
         steps=steps,
         horizon=horizon,
-        llm_calls=sum(1 for s in spans if s.get("kind") == "llm") if every else None,
+        llm_calls=model_calls if every else None,
         tool_calls=tuple(
             _tool_call(s) for s in spans if s.get("kind") == "tool" and not is_handoff(s)
         )

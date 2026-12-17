@@ -132,18 +132,38 @@ def count(name: str, value: Any) -> int | None:
     return value
 
 
+def finite(value: Any) -> float | None:
+    """A number as a finite float; None for anything else: text, true or false, a number that
+    is not finite, and an integer too large to be a float (``2**1024`` and up)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        out = float(value)
+    except OverflowError:
+        return None
+    return out if math.isfinite(out) else None
+
+
 def amount(name: str, value: Any) -> float | None:
     """``value`` as an amount (a finite number from zero), or None when it is None."""
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"{name} is a number, not {value!r}")
-    out = float(value)
-    if not math.isfinite(out):
-        raise ValueError(f"{name} is a number and cannot be {value!r}")
+    out = finite(value)
+    if out is None:
+        raise ValueError(f"{name} is a number and cannot be {_shown_number(value)}")
     if out < 0.0:
         raise ValueError(f"{name} cannot be below zero; it is {value!r}")
     return out
+
+
+def _shown_number(value: Any) -> str:
+    """A value as a refusal names it: an integer too large to be a float by its count of digits,
+    since its digits may be thousands long."""
+    if isinstance(value, int) and not isinstance(value, bool) and finite(value) is None:
+        return "an integer of more than 308 digits"
+    return repr(value)
 
 
 def _word(name: str, value: Any, words: tuple[str, ...]) -> str | None:
@@ -182,9 +202,10 @@ def _scores(value: Any) -> dict[str, float]:
             raise TypeError(f"a score is named by text, not {key!r}")
         if isinstance(score, bool) or not isinstance(score, (int, float)):
             raise TypeError(f"the score {key} is a number, not {score!r}")
-        if not math.isfinite(score):
-            raise ValueError(f"the score {key} is a number, not {score!r}")
-        out[key] = float(score)
+        held = finite(score)
+        if held is None:
+            raise ValueError(f"the score {key} is a number, not {_shown_number(score)}")
+        out[key] = held
     return out
 
 
@@ -197,10 +218,12 @@ def _feedback(value: Any) -> dict[str, float | str | bool]:
             raise TypeError(f"feedback is named by text, not {key!r}")
         if isinstance(item, (bool, str)):
             out[key] = item
-        elif isinstance(item, (int, float)) and math.isfinite(item):
+        elif finite(item) is not None:
             out[key] = float(item)
         else:
-            raise TypeError(f"the feedback {key} is a number, text or true/false, not {item!r}")
+            raise TypeError(
+                f"the feedback {key} is a number, text or true/false, not {_shown_number(item)}"
+            )
     return out
 
 

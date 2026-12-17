@@ -190,8 +190,18 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   kept.
 - **Tokens.** Summed over the model calls, from `gen_ai.usage.input_tokens` and
   `gen_ai.usage.output_tokens`, their older names, or OpenInference's `llm.token_count.*`.
-  Where a framework's model-call span wraps the client library's own, the pair is one call
-  with one set of counts. Reasoning tokens are read from a model call's
+  A model call is a model-call span with no model-call span under it: where a framework's
+  model-call span wraps the client library's own, the pair is one call with one set of
+  counts, the inner span's, else the outer's. Counts an agent span repeats for its whole run
+  are not added again. With no call carrying counts, the root span's own are read. A call
+  that records only a total, such as `llm.token_count.total` or
+  `gen_ai.usage.total_tokens`, adds its total. Tokens in, and tokens out, are known only
+  when every call that recorded counts recorded them, and the total only when every such
+  call has one, its own or its two sides added: a call that recorded tokens in and no tokens
+  out leaves the conversation's tokens out and its total not recorded. A call that recorded
+  no count at all, such as one refused before the model answered, is left out of the sums.
+  A run Prove swept from the same spans reads the same tokens and model calls. Reasoning
+  tokens are read from a model call's
   `gen_ai.usage.reasoning.output_tokens`, its older names, OpenInference's
   `llm.token_count.completion_details.reasoning` or OpenLLMetry's
   `llm.usage.reasoning_tokens`. A total over an agent's whole run, such as the
@@ -226,6 +236,10 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   ended in error is read for one thing, whether it says the agent reached its own turn limit,
   and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
+  In a conversation of several traces it runs from its first root span's start to its last
+  root span's end, a simulated user's among them. A conversation that never ended has no wall
+  time. Where its last trace is a simulated user's turn that never ended, it runs to the
+  latest end of its traces that did.
   Time to first token is read from `gen_ai.response.time_to_first_chunk` alone.
   `gen_ai.server.time_to_first_token` is not read, since tools write it in different units,
   so rows from Strands and from OpenLIT have no time to first token.
@@ -238,7 +252,10 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   file; it does not stop in a traceback. A text that is not valid Unicode (it holds half of
   a surrogate pair) is compared as it is and stored as a digest; a URL with such a host is
   not kept. A number written in more than 4,300 digits is no number: a time is no time, a
-  status code is unset. An attribute value nested more than 64 levels deep is not read.
+  status code is unset. A whole number too large to be a floating-point number, of 309
+  digits or more, is no number either: a token count, a cost, a score or a time to first
+  token of that size is not read. An attribute value nested more than 64 levels deep is not
+  read.
   JSON nested too deeply to decode is refused when it is a line or a document of the file,
   and is read as text that is not JSON when it is inside an attribute.
 - **The summary's counts.** Two of them count more than their names say. "spans Prove
@@ -247,8 +264,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   such spans the one that started first is kept, then the one in the trace that started
   first, whatever order the files hold them in; the other is counted there, and no figure
   of the row counts it. "values not read" is the values the import could not take: a token
-  count or a cost that is not a number from zero, an attribute value nested more than 64
-  levels deep, and JSON text in an attribute nested too deeply to decode.
+  count or a cost that is not a number from zero, or is too large to be a floating-point
+  number, an attribute value nested more than 64 levels deep, and JSON text in an attribute
+  nested too deeply to decode.
 - **Runs imported before.** A run imported by an earlier release keeps what that import
   stored: no mark of a simulated user's turns, and a handoff under its earlier name. Import
   the files again to read them as above.

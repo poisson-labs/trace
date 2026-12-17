@@ -87,6 +87,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     agent_spans,
+    finite,
     is_handoff,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
@@ -721,6 +722,9 @@ def _any_value(held: Any, depth: int = 1) -> Any:
         return value if isinstance(value, str) else str(value)
     value = _get(held, "intValue", "int_value")
     if value is not None:
+        if isinstance(value, str):
+            # digits past ``_DIGITS`` are no number, whatever the interpreter would convert
+            return _whole(value)
         try:
             return int(value)
         except (TypeError, ValueError):
@@ -837,9 +841,8 @@ def _spelt(value: Any) -> str:
 
 
 def _is_number(value: Any) -> bool:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return False
-    return math.isfinite(value)
+    """A finite number that is not true or false: an integer too large to be a float is none."""
+    return finite(value) is not None
 
 
 def _float(value: Any) -> float | None:
@@ -1259,13 +1262,15 @@ class _Reading:
 
 def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
     """The first of the keys the span holds a count under; a value that is not a whole number
-    from zero is not read, and is counted."""
+    from zero, or is one too large to be a float, is not read, and is counted."""
     found = None
     for key in keys:
         if key not in attrs or attrs[key] is None:
             continue
         value = attrs[key]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, int) or not _is_number(value):
+            missed[0] += 1
+        elif value < 0:
             missed[0] += 1
         elif found is None:
             found = value
@@ -1596,9 +1601,6 @@ def _read_span(
     # the values nested too deeply to read, counted apart from the counts that are no number
     deep = [0]
     attrs = _attributes(raw.get("attributes"), deep)
-    for named in how.declared:
-        if _lookup(named, attrs, scope, resource) is not None:
-            reading.carried.add(named)
     if attrs.get("logfire.span_type") == "pending_span":
         # a placeholder Logfire writes when a span starts: never a span of the run
         reading.pending.add(key)
@@ -1609,6 +1611,11 @@ def _read_span(
         reading.no_start.add(key)
         reading.not_read += deep[0]
         return
+    # a key counts as carried only on a span of the run: not on a placeholder, nor on a span
+    # with no start, both left out above
+    for named in how.declared:
+        if _lookup(named, attrs, scope, resource) is not None:
+            reading.carried.add(named)
     if how.episode_key is None:
         for id_key in CONVERSATION_IDS:
             value = attrs.get(id_key)
@@ -2122,11 +2129,19 @@ def _read_back(spans: Sequence[_Span]) -> _Read:
     )
 
 
+def _counts_tokens(span: _Span) -> bool:
+    """Whether a span records a count of tokens in, out or in all."""
+    tokens = span.tokens
+    return tokens is not None and any(tokens[at] is not None for at in (0, 1, 4))
+
+
 def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[str, str]]:
     """Tokens and cost, summed over the model calls, each call's own figures or its nearest
     ``llm`` ancestor's with each ancestor counted once; else the roots' own. A simulated user's
     spans are read for neither: ``roots`` are the roots that are not one. What nothing recorded
-    stays None."""
+    stays None. Tokens in, and tokens out, are known only when every span read for tokens
+    recorded them, and the total only when every such span has one, its own or its two sides
+    added: a count a span did not record is never read as zero."""
     names = ("input_tokens", "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens")
     signals: dict[str, Any] = dict.fromkeys(names)
     sources: dict[str, str] = {}
@@ -2134,30 +2149,23 @@ def _usage(read: _Read, roots: Sequence[_Span]) -> tuple[dict[str, Any], dict[st
     taken: set[str] = set()
     held: list[tuple[int | None, ...]] = []
     for call in calls:
-        holder = next(
-            (
-                s
-                for s in read.holders(call)
-                if s.tokens is not None and (s.tokens[0] is not None or s.tokens[1] is not None)
-            ),
-            None,
-        )
+        holder = next((s for s in read.holders(call) if _counts_tokens(s)), None)
         if holder is not None and holder.id not in taken and holder.tokens is not None:
             taken.add(holder.id)
             held.append(holder.tokens)
     if held:
         sources["tokens_from"] = "model calls"
     else:
-        held = [
-            root.tokens
-            for root in roots
-            if root.tokens is not None
-            and (root.tokens[0] is not None or root.tokens[1] is not None)
-        ]
+        held = [root.tokens for root in roots if root.tokens is not None and _counts_tokens(root)]
         if held:
             sources["tokens_from"] = "root span"
     if held:
-        for at, name in enumerate(names[:4]):
+        for at, name in enumerate(names[:2]):
+            sides = [tokens[at] for tokens in held]
+            if None not in sides:
+                signals[name] = sum(n for n in sides if n is not None)
+        for at, name in enumerate(names[2:4], 2):
+            # cached and reasoning tokens are parts of a side some calls do not break out
             counted = [tokens[at] for tokens in held if tokens[at] is not None]
             if counted:
                 signals[name] = sum(n for n in counted if n is not None)
@@ -2388,9 +2396,17 @@ def _row(
             span_kind = "agent"
         elif leaf is not None:
             span_kind = leaf.step_kind or read.kind.get(leaf.id)
+    # the wall time runs from the first root's start to the last root's end, a simulated
+    # user's among them; a conversation that never ended has none, and where its last trace is
+    # a simulated user's that never ended, it runs to the latest end of its traces that did
     wall = None
-    if first is not None and last is not None and last.end is not None and last.end >= first.start:
-        wall = (last.end - first.start) / 1e9
+    ends = [
+        t.root.end for t in conversation.traces if t.root is not None and t.root.end is not None
+    ]
+    if ended and first is not None and ends:
+        end = last.end if last is not None and last.end is not None else max(ends)
+        if end >= first.start:
+            wall = (end - first.start) / 1e9
     ttft = None
     if model_calls:
         chunk = next(

@@ -148,11 +148,17 @@ to `max_wall_time_s` by its wall time, to `max_total_tokens` by its total tokens
 `max_cost_usd` by the `cost_usd` its rollout records; a try that does not record one of these
 is never over it.
 
-A try of a run Prove swept has its tokens in and out summed over its steps: each side is
-Prove's own count where Prove recorded one, else, on a model call, the OpenInference count the
-span carries (`llm.token_count.prompt` for tokens in, `llm.token_count.completion` for tokens
-out) when it is a whole number. Its total tokens are the two added, and empty when either side
-is. Its `cost_usd` is read when the rollout writes it as a number from `0`, or as a plain
+A try of a run Prove swept has its tokens and model calls read as `import otel` reads them. A
+model call is a model-call span with no model-call span under it. Tokens are summed over the
+model calls: each call's own counts, else those of the model-call span that wraps it, each
+span's counted once; with no call carrying counts, the root span's own. A side of a span's
+count is Prove's own where Prove recorded one, else the OpenInference count the span carries
+(`llm.token_count.prompt` for tokens in, `llm.token_count.completion` for tokens out) when it is
+a whole number. A span's total is the one it records under `llm.token_count.total`,
+`llm.usage.total_tokens` or `gen_ai.usage.total_tokens`, else its two sides added. Tokens in,
+and tokens out, are known only when every span read for counts recorded them, and the total
+only when every such span has one: a count no span recorded is never read as zero. Its `cost_usd` is read when the rollout writes it as a number from `0` that a
+floating-point number can hold, or as a plain
 decimal in text such as `"0.051876"`: digits with at most one point, no sign, no exponent, no
 spaces, at most 32 characters. Anything else, `null` among it, is no cost.
 
