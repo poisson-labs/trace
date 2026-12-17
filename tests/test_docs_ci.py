@@ -162,7 +162,8 @@ def test_tf5_92_the_math_lane() -> None:
     said = "\n".join(_all().values()) + "\n" + "\n".join(_strings(path) for path in sorted((REPO / ".github" / "lanes").glob("*.py")))
     for word in ("src/poisson_trace/paired.py", "src/poisson_trace/survival.py", "src/poisson_trace/stats", "numpy", "scipy", "pandas", "lifelines"):
         assert word in said, f"the math lane's rule never names {word}"
-    assert any(re.search(r"schedule", text) or not re.search(r"^    if:", text, re.M) for text in lanes.values()), "and on the schedule"
+    assert any(re.search(r"schedule", text) or not re.search(r"^    if:", text, re.M) or _never_on_a_pull_request(text) for text in lanes.values()), "and on the schedule"
+    assert re.search(r"(?m)^  schedule:", triggers())
 
 
 # ---------- TF5-93 ----------
