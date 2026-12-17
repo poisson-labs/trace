@@ -1028,18 +1028,23 @@ def _text_of(value: Any) -> tuple[int, str] | None:
 
 def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
-    the JSON of any other value."""
+    the JSON of any other value. Text that is not JSON (plain text, an empty text, text cut
+    short) is measured as it was written, and so is JSON nested too deeply to decode, which is
+    also noted for the count of values not read."""
     if key not in attrs:
         return None
-    decoded = _decoded(attrs[key])
-    if isinstance(decoded, str):
-        return _measured(decoded)
-    try:
-        return _measured(json.dumps(decoded))
-    except RecursionError:
-        # a value the decoder held and the encoder cannot: measured as the text it was written as
-        _deep_texts.add(id(attrs[key]))
-        return _text_of(attrs[key])
+    value = attrs[key]
+    if isinstance(value, str):
+        try:
+            value = otel_files.loads(value)
+        except ValueError:
+            return _measured(value)
+        except RecursionError:
+            _deep_texts.add(id(value))
+            return _measured(value)
+    if isinstance(value, str):
+        return _measured(value)
+    return _measured(json.dumps(value))
 
 
 _Measure = tuple[int, str] | None
