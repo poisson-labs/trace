@@ -193,11 +193,14 @@ jobs:
       - name: Environment
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install --quiet -e ".[dev]"
+          .venv/bin/python -m pip install --quiet -c .github/release/lanes-3.11.txt -e ".[dev]"
           .venv/bin/python -m pip freeze | grep -i -E "^(numpy|scipy|pandas|lifelines)=="
       # The rule is .github/lanes/math_lane.py's: the statistics code (src/poisson_trace/paired.py,
-      # src/poisson_trace/survival.py, src/poisson_trace/stats), a test of the math suite, the
-      # declared dependencies, or a resolved numpy, scipy, pandas or lifelines that moved.
+      # src/poisson_trace/survival.py, src/poisson_trace/stats, and src/poisson_trace/clock.py and
+      # src/poisson_trace/ingest/rows.py, which the math tests import too), a test of the math
+      # suite, the declared dependencies, or a resolved numpy, scipy, pandas or lifelines that
+      # moved. The install goes through the lanes' constraints, so the four resolve to the
+      # versions the lanes were last green with unless a pull request moves them.
       - name: Whether this event runs the math lane
         id: rule
         env:
