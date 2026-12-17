@@ -235,9 +235,13 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   not a simulated user's: the `error.type` of the last root span among them, else the type of
   its `exception` event, else the same of the last step that failed. Never a message or a
   stack trace. A conversation that failed with no error type takes one from its last model
-  call's finish reason: `content_filter`, or `length`. The status message of a span that
-  ended in error is read for one thing, whether it says the agent reached its own turn limit,
-  and is never kept.
+  call's finish reason: `content_filter`, or `length`. The kind of the step that failed, which
+  a `when_span_kind` rule reads, is that of the last step that failed; where no step failed, it
+  is that of the last span that ended in error on the conversation's ending (its last step and
+  the spans above it), else of the first that did, such as `agent` where only the root agent
+  span ended in error. A run Prove swept is read by the same rule. The status message of a
+  span that ended in error is read for one thing, whether it says the agent reached its own
+  turn limit, and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
   In a conversation of several traces it runs from its first root span's start to its last
   root span's end, a simulated user's among them. A conversation that never ended has no wall
