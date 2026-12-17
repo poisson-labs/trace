@@ -88,6 +88,7 @@ from poisson_trace.ingest.rows import (
     ToolCallRecord,
     agent_spans,
     finite,
+    handoff_named,
     is_handoff,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
@@ -170,6 +171,13 @@ _ONE_INPUT = (
 
 # ---------- what is kept of a span ----------
 
+#: The keys that say what a span is, in the order Prove reads them, each kept with any spaces at
+#: either end dropped, as Prove reads them.
+_KIND_KEYS: tuple[str, ...] = (
+    "gen_ai.operation.name",
+    "openinference.span.kind",
+    "traceloop.span.kind",
+)
 #: Kept as a word: what the span is, the model, the provider and the names an instrumentation
 #: gives a tool, an agent or a graph node, each under the name rule.
 _WORDS = frozenset(
@@ -1158,6 +1166,8 @@ class _Span:
     not_read: int
     #: whether the span ended in error with a status message that says the turn limit
     limit: bool = False
+    #: whether the span is named as a handoff between agents is, read before its name is cut
+    handoff_name: bool = False
 
     @property
     def key(self) -> tuple[str, str]:
@@ -1394,7 +1404,9 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
             # the mark of a simulated user's turn: kept only as the boolean true
             found = True if value is True else None
         elif key in _WORDS:
-            if isinstance(value, str):
+            if isinstance(value, str) and key in _KIND_KEYS:
+                found = stored_name(value.strip())
+            elif isinstance(value, str):
                 found = stored_name(value)
             elif _is_number(value):
                 found = value
@@ -1652,7 +1664,7 @@ def _read_span(
             conventions |= _TRACELOOP
     kind_words = tuple(
         (name, str(kept[name]))
-        for name in ("gen_ai.operation.name", "openinference.span.kind", "traceloop.span.kind")
+        for name in _KIND_KEYS
         if isinstance(kept.get(name), str)
     )
     tool = attrs.get("gen_ai.tool.name")
@@ -1663,16 +1675,11 @@ def _read_span(
     name = str(raw.get("name") or "")
     flags = raw.get("flags")
     step = attrs.get("openinference.span.kind")
-    if (
-        isinstance(step, str)
-        and step.upper() == "TOOL"
-        and "tool.name" not in attrs
-        and "gen_ai.tool.name" not in attrs
-        and (name == HANDOFF or name.startswith(HANDOFF + " to "))
-    ):
-        # a handoff between agents: stored under the one word, the agent handed to left out
-        name = HANDOFF
-    step_kind = _STEP_KIND.get(step.upper()) if isinstance(step, str) else None
+    # whether the name Prove would store the span under is a handoff's: its tool's name where it
+    # has one, else its own. Whether it is a handoff is decided once Prove has read the span.
+    own_tool = attrs.get("gen_ai.tool.name")
+    handoff_name = handoff_named(own_tool if isinstance(own_tool, str) else name)
+    step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
     attempt = attrs.get("poisson_prove.attempt")
@@ -1713,6 +1720,7 @@ def _read_span(
         backwards=backwards,
         not_read=0,
         limit=_says_the_limit(raw),
+        handoff_name=handoff_name,
     )
     deep[0] += len(_deep_texts)
     _deep_texts.clear()
@@ -2123,13 +2131,22 @@ def _read_back(spans: Sequence[_Span]) -> _Read:
     held = [span for span in spans if span.id in kind]
     index = {span.id: span for span in held}
     agent = [span for span in held if span.id in own]
+    every = {
+        str(made["span_id"])
+        for made in kept
+        if is_handoff(made, named=index[str(made["span_id"])].handoff_name)
+    }
+    for span_id in every:
+        # a handoff between agents: stored under the one word, the agent handed to left out
+        index[span_id].name = HANDOFF
+    handoffs = frozenset(every & own)
     return _Read(
         held,
         kind,
         index,
         agent,
         [span for span in agent if span.id not in parents],
-        frozenset(str(made["span_id"]) for made in ours if is_handoff(made)),
+        handoffs,
         dropped,
     )
 
