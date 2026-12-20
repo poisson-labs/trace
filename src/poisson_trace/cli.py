@@ -1124,6 +1124,9 @@ def _reader_flags(verb: str, tool: str, extra: Sequence[str]) -> dict[str, Any]:
     is a wrong command line), each flag typed as its keyword, in the order typed."""
     reader = look.Parser(prog=f"poisson-trace {verb}", add_help=False)
     api._reader(tool).add_arguments(reader)
+    for asked in reader._actions:
+        # one left out is asked for once [signals] has stood in for what it can
+        asked.required = False
     flags = reader.parse_args(list(extra))
     by_flag = {o: a for a in reader._actions for o in a.option_strings}
     out: dict[str, Any] = {}
