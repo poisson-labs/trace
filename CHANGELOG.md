@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.6.0 — unreleased
+
+### Fixed
+
+- **A blank tool or agent name is passed over.** `import otel` stored a `tool.name`,
+  `gen_ai.tool.name`, agent's name or graph node of only spaces as a digest and printed
+  `sha256:` and 16 hex digits as the tool or the step, and read an empty `gen_ai.tool.name` as a
+  tool called `tool`, where the same span in a run Prove swept was read by the next name it
+  carries. Both now take the next name, so the tool calls and the steps of `where --by step` are
+  the same in both. Import the files again to read them so.
+- **A step name recorded through Prove is printed by the rule for every name.**
+  `where --by step` and `compare --by step` printed a step name as it was stored: a blank one as
+  an empty label, and one with a line break or of more than 400 characters in a bundle that
+  `poisson-trace handover --check` then refused. A blank one now leaves the step the next name,
+  and one that is not printable, is longer than 80 characters or has a space at either end is
+  printed as its digest.
+- **A folder of OpenTelemetry files is read as its import is.** `compare`, `fix-check` and
+  `changes` refused a folder read with `--outcome-from verdicts` for want of the `--verdicts`
+  file they were given; they now read it, and the command printed next carries it.
+- **`[signals]` stands in on a folder read.** Where `where`, `compare`, `fix-check` or `changes`
+  read a folder of a tool's results, the flags `[signals]` gives an import were asked for on the
+  command line, and left out without a word where the reader does not require them. They now
+  stand in as they do for an import, and a required flag that nothing gives is named the same
+  way by the command line and the Python API.
+- **The commands printed for files of two versions run as printed.** On a folder read they named
+  a temporary store that was already removed, from `doctor --setup` they named the store `None`,
+  and nowhere did they carry `--verdicts`. They now name the store you gave, the config's, or
+  `ROOT` for you to fill in. A version printed as its digest is now taken by `--select`, which
+  found no conversation by it before.
+- **A conversation's id on a scope or a resource is seen.** With `--episode-from trace` the
+  summary names an id that two or more traces share; it looked on the spans alone, and `init`
+  wrote `--episode-from trace` for such a file. Both now look where `attr:KEY` is looked for.
+  An id that is empty or has no value is no longer taken for one by `init`.
+- **A tool run with a name of only spaces is called `tool`** by `import langsmith`,
+  `import braintrust` and `import weave`, as one with no name is. It was listed under the spaces.
+- **The OpenTelemetry page** names `max_tokens` as the error type a finish reason of `length`
+  gives, and says which whole numbers are too large to be read: those above about `1.8e308`, and
+  not every one of 309 digits. **The Python API page** says that a folder read makes a temporary
+  store and removes it.
+
 ## 0.5.3 — 2026-12-17
 
 ### Changed
