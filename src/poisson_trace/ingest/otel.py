@@ -1679,8 +1679,8 @@ def _read_span(
             reading.carried.add(named)
     if how.episode_key is None:
         for id_key in CONVERSATION_IDS:
-            value = attrs.get(id_key)
-            if value is not None and value != "":
+            value = _lookup(id_key, attrs, scope, resource)
+            if value is not None:
                 # noted as a digest and compared when the files are read; never written
                 said = _spelt(value).encode("utf-8", "surrogatepass")
                 reading.ids.setdefault(id_key, {}).setdefault(trace, set()).add(
@@ -2775,20 +2775,41 @@ def _plain_text(path: Path, told: otel_files.Form) -> bool:
 
 def carries_conversation_ids(path: Path | str) -> bool:
     """Whether a span of the file carries one of the attributes a conversation's id travels in,
-    so that one trace may not be one conversation. A file that cannot be read carries none. It
-    never raises."""
+    itself or on its scope or resource, so that one trace may not be one conversation. An id
+    that is empty or has no value is none. A file that cannot be read carries none. It never
+    raises."""
+
+    def holds(carrier: Any) -> bool:
+        items = carrier.get("attributes") if isinstance(carrier, Mapping) else None
+        ids = [
+            item
+            for item in (items if isinstance(items, list) else ())
+            if isinstance(item, Mapping) and item.get("key") in CONVERSATION_IDS
+        ]
+        held = _attributes(ids, [0])
+        return any(_lookup(key, held) is not None for key in held)
+
     try:
         for doc in otel_files.documents(Path(path)):
-            groups: list[Any] = [doc.get("data") or ()] if otel_files.phoenix(doc) else []
+            # each group of spans, and what stands above it
+            groups: list[tuple[Any, ...]] = []
+            if otel_files.phoenix(doc):
+                groups.append((doc.get("data") or (),))
             for resource_spans in _get(doc, *otel_files.SPANS) or ():
                 if isinstance(resource_spans, Mapping):
-                    groups += [s.get("spans") or () for s in _scope_spans(resource_spans)]
-            for spans in groups:
-                for raw in spans:
-                    held = raw.get("attributes") if isinstance(raw, Mapping) else None
-                    for item in held if isinstance(held, list) else ():
-                        if isinstance(item, Mapping) and item.get("key") in CONVERSATION_IDS:
-                            return True
+                    groups += [
+                        (
+                            scope_spans.get("spans") or (),
+                            _get(scope_spans, "scope", "instrumentationLibrary"),
+                            resource_spans.get("resource"),
+                        )
+                        for scope_spans in _scope_spans(resource_spans)
+                    ]
+            for spans, *above in groups:
+                if any(isinstance(raw, Mapping) for raw in spans) and any(map(holds, above)):
+                    return True
+                if any(map(holds, spans)):
+                    return True
         return False
     except Exception:
         return False
