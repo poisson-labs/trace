@@ -215,6 +215,19 @@ _WORDS = frozenset(
         "poisson_prove.gate",
     )
 )
+#: Those of them that name a tool, an agent, a graph's node or a step: a blank one names
+#: nothing, and is kept blank.
+_NAME_KEYS = frozenset(
+    (
+        "gen_ai.tool.name",
+        "tool.name",
+        "gen_ai.agent.name",
+        "agent.name",
+        "graph.node.id",
+        "graph.node.name",
+        "poisson_prove.step_name",
+    )
+)
 #: Kept when the value is a number: every key under these, and the keys named.
 _NUMBER_PREFIXES = (
     "gen_ai.usage.",
@@ -887,6 +900,18 @@ def stored_name(text: str) -> str:
     return _digest(text)
 
 
+def _blank(value: Any) -> bool:
+    """Whether a name attribute names nothing: it is no text, is empty or is only spaces."""
+    return not isinstance(value, str) or not value.strip()
+
+
+def _kept_name(text: str) -> str:
+    """A name attribute as it is kept: ``stored_name``, but for a blank one. Prove passes over a
+    name that is empty and not one of only spaces, so an empty one stays empty and one of only
+    spaces is one space: what it stores the span under stays blank."""
+    return stored_name(text) if text.strip() else text and " "
+
+
 def _typed(text: str) -> str:
     """An error's type or a code location: as written, or its digest when it is longer than a
     type is or not printable."""
@@ -1408,6 +1433,8 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
         elif key in _WORDS:
             if isinstance(value, str) and key in _KIND_KEYS:
                 found = stored_name(value.strip())
+            elif isinstance(value, str) and key in _NAME_KEYS:
+                found = _kept_name(value)
             elif isinstance(value, str):
                 found = stored_name(value)
             elif _is_number(value):
@@ -1446,17 +1473,24 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
             left_out.add(key)
         else:
             kept[_written(key)] = found
-    entity = attrs.get("traceloop.entity.name")
+    entity = _entity_tool(attrs)
     if (
-        isinstance(entity, str)
-        and str(attrs.get("traceloop.span.kind", "")).lower() == "tool"
-        and "gen_ai.tool.name" not in attrs
-        and "tool.name" not in attrs
+        entity is not None
+        and _blank(attrs.get("gen_ai.tool.name"))
+        and _blank(attrs.get("tool.name"))
     ):
         # OpenLLMetry's older tool spans name their tool here alone: the stored span carries the
         # name the row's tool call has
         kept["tool.name"] = stored_name(entity)
     return kept
+
+
+def _entity_tool(attrs: Mapping[str, Any]) -> str | None:
+    """The tool's name as OpenLLMetry's older tool spans give it, or None."""
+    entity = attrs.get("traceloop.entity.name")
+    if _blank(entity) or str(attrs.get("traceloop.span.kind", "")).lower() != "tool":
+        return None
+    return str(entity)
 
 
 def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
@@ -1669,18 +1703,24 @@ def _read_span(
         for name in _KIND_KEYS
         if isinstance(kept.get(name), str)
     )
-    tool = attrs.get("gen_ai.tool.name")
-    if not isinstance(tool, str):
-        tool = attrs.get("tool.name")
-    if not isinstance(tool, str) and str(attrs.get("traceloop.span.kind", "")).lower() == "tool":
-        tool = attrs.get("traceloop.entity.name")
     name = str(raw.get("name") or "")
     flags = raw.get("flags")
     step = attrs.get("openinference.span.kind")
-    # whether the name Prove would store the span under is a handoff's: its tool's name where it
-    # has one, else its own. Whether it is a handoff is decided once Prove has read the span.
+    # the name Prove would store the span under: its gen_ai.tool.name where that is not empty
+    # (one of only spaces is not), else its own. Whether a span with a handoff's name is a
+    # handoff is decided once Prove has read it.
     own_tool = attrs.get("gen_ai.tool.name")
-    handoff_name = handoff_named(own_tool if isinstance(own_tool, str) else name)
+    under = own_tool if isinstance(own_tool, str) and own_tool else name
+    handoff_name = handoff_named(under)
+    # the tool's name: the first that is not blank, the name the span is stored under the last
+    tool = next(
+        (
+            stored_name(str(said))
+            for said in (own_tool, attrs.get("tool.name"), _entity_tool(attrs), under)
+            if not _blank(said)
+        ),
+        "tool",
+    )
     step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
@@ -1707,7 +1747,7 @@ def _read_span(
         first_chunk=first_chunk if first_chunk is not None and first_chunk >= 0 else None,
         error_type=_error_type(attrs, events),
         finish=_finish(attrs, events),
-        tool=(stored_name(tool) if isinstance(tool, str) else shown) or "tool",
+        tool=tool,
         attempt=attempt
         if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt >= 1
         else None,
