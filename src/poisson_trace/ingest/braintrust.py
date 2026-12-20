@@ -435,7 +435,9 @@ class _Item:
 
     @property
     def name(self) -> str:
-        return str(_mapping(self.doc.get("span_attributes")).get("name") or "")
+        """Its name; a name of only spaces is none."""
+        name = str(_mapping(self.doc.get("span_attributes")).get("name") or "")
+        return name if name.strip() else ""
 
     @property
     def metrics(self) -> Mapping[str, Any]:

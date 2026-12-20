@@ -412,7 +412,9 @@ class _Item:
 
     @property
     def name(self) -> str:
-        return str(self.doc.get("name") or "")
+        """Its name; a name of only spaces is none."""
+        name = str(self.doc.get("name") or "")
+        return name if name.strip() else ""
 
     @property
     def start(self) -> int | None:

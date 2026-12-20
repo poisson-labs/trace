@@ -456,6 +456,8 @@ def _read_tool_folders(
             raise _Refusal(f"a run read from a folder takes its folder's name, and {hole}")
     tool = str(found[0][2].tool)
     module = importer.reader(tool)
+    # the verdicts file is the verb's own flag, and what a reader asks about its flags holds it
+    flags.verdicts = ns.verdicts
     wrong = getattr(module, "usage", None)
     said = wrong(flags) if wrong is not None else None
     if said is not None:
@@ -463,6 +465,13 @@ def _read_tool_folders(
     from poisson_trace.ingest.writer import write
 
     settings = ns.settings
+    # the store a command to run next names: the one typed, else the config's, which its own
+    # flags reach, else one for the user to name; never the store made here, which is removed
+    reach = list(ns.config_flags)
+    if ns.typed_store is not None:
+        reach.insert(0, look.option("--store", ns.typed_store))
+    elif settings is None or settings.store is None:
+        reach.insert(0, "--store ROOT")
     held = tempfile.mkdtemp(prefix="poisson-trace-")
     try:
         read: list[tuple[str, Any, Any]] = []
@@ -472,6 +481,7 @@ def _read_tool_folders(
                 files=[str(f) for f in r.files],
                 run=r.name,
                 store=held,
+                reach=reach,
                 signals=dict(settings.signals) if settings is not None else {},
             )
             run = module.read(read_ns)
@@ -641,6 +651,9 @@ def _next(
     and to where and compare the scenario read, unless ``whole`` asks for the whole runs."""
     words = (look.word(index.word_for(r)) for r in runs)
     chosen = [] if whole else _scenario_words(ns, verb)
+    if ns.temp_store and ns.verdicts is not None:
+        # the reader's flags may leave the outcomes to this file, and are refused without it
+        chosen.append(look.option("--verdicts", str(ns.verdicts)))
     return look.command("poisson-trace", verb, *words, *_flags(ns), *chosen, *extra)
 
 

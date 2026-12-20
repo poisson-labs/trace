@@ -215,6 +215,19 @@ _WORDS = frozenset(
         "poisson_prove.gate",
     )
 )
+#: Those of them that name a tool, an agent, a graph's node or a step: a blank one names
+#: nothing, and is kept blank.
+_NAME_KEYS = frozenset(
+    (
+        "gen_ai.tool.name",
+        "tool.name",
+        "gen_ai.agent.name",
+        "agent.name",
+        "graph.node.id",
+        "graph.node.name",
+        "poisson_prove.step_name",
+    )
+)
 #: Kept when the value is a number: every key under these, and the keys named.
 _NUMBER_PREFIXES = (
     "gen_ai.usage.",
@@ -630,6 +643,8 @@ def _flags(ns: argparse.Namespace) -> list[str]:
     if getattr(ns, "never_ended", "no-outcome") != "no-outcome":
         words.append(option("--never-ended", str(ns.never_ended)))
     words += [option("--select", _said(str(chosen))) for chosen in ns.select or ()]
+    if getattr(ns, "verdicts", None) is not None:
+        words.append(option("--verdicts", str(ns.verdicts)))
     return words
 
 
@@ -850,6 +865,12 @@ def _spelt(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
+def _selects(value: str, wanted: str) -> bool:
+    """Whether ``--select`` picks a value: the one it names, or the one whose digest it names,
+    which is how a value that is too long or not printable is printed."""
+    return wanted in (value, _own(value))
+
+
 def _is_number(value: Any) -> bool:
     """A finite number that is not true or false: an integer too large to be a float is none."""
     return finite(value) is not None
@@ -885,6 +906,18 @@ def stored_name(text: str) -> str:
     if text.isprintable() and len(text) <= 80 and text.count(" ") <= 1 and text == text.strip():
         return text
     return _digest(text)
+
+
+def _blank(value: Any) -> bool:
+    """Whether a name attribute names nothing: it is no text, is empty or is only spaces."""
+    return not isinstance(value, str) or not value.strip()
+
+
+def _kept_name(text: str) -> str:
+    """A name attribute as it is kept: ``stored_name``, but for a blank one. Prove passes over a
+    name that is empty and not one of only spaces, so an empty one stays empty and one of only
+    spaces is one space: what it stores the span under stays blank."""
+    return stored_name(text) if text.strip() else text and " "
 
 
 def _typed(text: str) -> str:
@@ -1408,6 +1441,8 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
         elif key in _WORDS:
             if isinstance(value, str) and key in _KIND_KEYS:
                 found = stored_name(value.strip())
+            elif isinstance(value, str) and key in _NAME_KEYS:
+                found = _kept_name(value)
             elif isinstance(value, str):
                 found = stored_name(value)
             elif _is_number(value):
@@ -1446,17 +1481,24 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
             left_out.add(key)
         else:
             kept[_written(key)] = found
-    entity = attrs.get("traceloop.entity.name")
+    entity = _entity_tool(attrs)
     if (
-        isinstance(entity, str)
-        and str(attrs.get("traceloop.span.kind", "")).lower() == "tool"
-        and "gen_ai.tool.name" not in attrs
-        and "tool.name" not in attrs
+        entity is not None
+        and _blank(attrs.get("gen_ai.tool.name"))
+        and _blank(attrs.get("tool.name"))
     ):
         # OpenLLMetry's older tool spans name their tool here alone: the stored span carries the
         # name the row's tool call has
         kept["tool.name"] = stored_name(entity)
     return kept
+
+
+def _entity_tool(attrs: Mapping[str, Any]) -> str | None:
+    """The tool's name as OpenLLMetry's older tool spans give it, or None."""
+    entity = attrs.get("traceloop.entity.name")
+    if _blank(entity) or str(attrs.get("traceloop.span.kind", "")).lower() != "tool":
+        return None
+    return str(entity)
 
 
 def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
@@ -1637,8 +1679,8 @@ def _read_span(
             reading.carried.add(named)
     if how.episode_key is None:
         for id_key in CONVERSATION_IDS:
-            value = attrs.get(id_key)
-            if value is not None and value != "":
+            value = _lookup(id_key, attrs, scope, resource)
+            if value is not None:
                 # noted as a digest and compared when the files are read; never written
                 said = _spelt(value).encode("utf-8", "surrogatepass")
                 reading.ids.setdefault(id_key, {}).setdefault(trace, set()).add(
@@ -1669,18 +1711,24 @@ def _read_span(
         for name in _KIND_KEYS
         if isinstance(kept.get(name), str)
     )
-    tool = attrs.get("gen_ai.tool.name")
-    if not isinstance(tool, str):
-        tool = attrs.get("tool.name")
-    if not isinstance(tool, str) and str(attrs.get("traceloop.span.kind", "")).lower() == "tool":
-        tool = attrs.get("traceloop.entity.name")
     name = str(raw.get("name") or "")
     flags = raw.get("flags")
     step = attrs.get("openinference.span.kind")
-    # whether the name Prove would store the span under is a handoff's: its tool's name where it
-    # has one, else its own. Whether it is a handoff is decided once Prove has read the span.
+    # the name Prove would store the span under: its gen_ai.tool.name where that is not empty
+    # (one of only spaces is not), else its own. Whether a span with a handoff's name is a
+    # handoff is decided once Prove has read it.
     own_tool = attrs.get("gen_ai.tool.name")
-    handoff_name = handoff_named(own_tool if isinstance(own_tool, str) else name)
+    under = own_tool if isinstance(own_tool, str) and own_tool else name
+    handoff_name = handoff_named(under)
+    # the tool's name: the first that is not blank, the name the span is stored under the last
+    tool = next(
+        (
+            stored_name(str(said))
+            for said in (own_tool, attrs.get("tool.name"), _entity_tool(attrs), under)
+            if not _blank(said)
+        ),
+        "tool",
+    )
     step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
@@ -1707,7 +1755,7 @@ def _read_span(
         first_chunk=first_chunk if first_chunk is not None and first_chunk >= 0 else None,
         error_type=_error_type(attrs, events),
         finish=_finish(attrs, events),
-        tool=(stored_name(tool) if isinstance(tool, str) else shown) or "tool",
+        tool=tool,
         attempt=attempt
         if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt >= 1
         else None,
@@ -2041,7 +2089,12 @@ def _one_span_an_id(traces: list[_Trace]) -> _Conversation:
 
 
 def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal:
+    """The files hold several versions, with the command that imports each. ``ns.reach`` holds
+    the words that reach the store to import into, where the read is no import."""
     files = [word(str(f)) for f in ns.files]
+    reach = getattr(ns, "reach", None)
+    if reach is None:
+        reach = [option("--store", str(ns.store))]
     nexts = [
         " ".join(
             [
@@ -2049,7 +2102,7 @@ def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal
                 "import",
                 TOOL,
                 *files,
-                option("--store", str(ns.store)),
+                *reach,
                 "--run NAME",
                 *_flags(ns),
                 option("--select", f"attr:{VERSION}={version}"),
@@ -2575,7 +2628,7 @@ def read(ns: argparse.Namespace) -> Run:
         c
         for c in conversations
         if all(
-            (value := c.at_root(name)) is not None and _spelt(value) == wanted
+            (value := c.at_root(name)) is not None and _selects(_spelt(value), wanted)
             for name, wanted in how.selects
         )
     ]
@@ -2722,20 +2775,41 @@ def _plain_text(path: Path, told: otel_files.Form) -> bool:
 
 def carries_conversation_ids(path: Path | str) -> bool:
     """Whether a span of the file carries one of the attributes a conversation's id travels in,
-    so that one trace may not be one conversation. A file that cannot be read carries none. It
-    never raises."""
+    itself or on its scope or resource, so that one trace may not be one conversation. An id
+    that is empty or has no value is none. A file that cannot be read carries none. It never
+    raises."""
+
+    def holds(carrier: Any) -> bool:
+        items = carrier.get("attributes") if isinstance(carrier, Mapping) else None
+        ids = [
+            item
+            for item in (items if isinstance(items, list) else ())
+            if isinstance(item, Mapping) and item.get("key") in CONVERSATION_IDS
+        ]
+        held = _attributes(ids, [0])
+        return any(_lookup(key, held) is not None for key in held)
+
     try:
         for doc in otel_files.documents(Path(path)):
-            groups: list[Any] = [doc.get("data") or ()] if otel_files.phoenix(doc) else []
+            # each group of spans, and what stands above it
+            groups: list[tuple[Any, ...]] = []
+            if otel_files.phoenix(doc):
+                groups.append((doc.get("data") or (),))
             for resource_spans in _get(doc, *otel_files.SPANS) or ():
                 if isinstance(resource_spans, Mapping):
-                    groups += [s.get("spans") or () for s in _scope_spans(resource_spans)]
-            for spans in groups:
-                for raw in spans:
-                    held = raw.get("attributes") if isinstance(raw, Mapping) else None
-                    for item in held if isinstance(held, list) else ():
-                        if isinstance(item, Mapping) and item.get("key") in CONVERSATION_IDS:
-                            return True
+                    groups += [
+                        (
+                            scope_spans.get("spans") or (),
+                            _get(scope_spans, "scope", "instrumentationLibrary"),
+                            resource_spans.get("resource"),
+                        )
+                        for scope_spans in _scope_spans(resource_spans)
+                    ]
+            for spans, *above in groups:
+                if any(isinstance(raw, Mapping) for raw in spans) and any(map(holds, above)):
+                    return True
+                if any(map(holds, spans)):
+                    return True
         return False
     except Exception:
         return False

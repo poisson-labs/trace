@@ -116,7 +116,9 @@ Two more things are yours to say when they apply.
   never ended does not leave the conversation unended, and one that ended does not end it.
 - **Which version**, `--select attr:KEY=VALUE`. One import is one version of your agent. When
   the files hold two values of `service.version`, the import stops and prints the command for
-  each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it.
+  each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it. A
+  value that is not printable or is longer than 80 characters is printed as its digest,
+  `sha256:` and 16 hex digits, and `--select` takes that digest in place of the value.
 
 ## Files with no conversation id
 
@@ -131,7 +133,8 @@ the spans.
   `--episode-from attr:KEY`.
 - **The import says when an id was there.** With `--episode-from trace`, when two or more
   traces carry the same value of `gen_ai.conversation.id`, `session.id`, `gen_ai.session.id`
-  or `traceloop.association.properties.session_id`, the summary's "Before you act on this"
+  or `traceloop.association.properties.session_id`, on a span, its scope or its resource, the
+  summary's "Before you act on this"
   names the key, how many traces carry it, how many values it has among them, and the flag
   that reads the traces that share a value as one conversation. The import still writes one
   row a trace. The id is compared while the files are read and is not kept.
@@ -229,13 +232,18 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   (`tool.name`, else the name its tool span is stored under: its `gen_ai.tool.name`, else
   its own), `graph.node.id`,
   `gen_ai.agent.name`, `agent.name`. A tool call takes its tool's name; a model call or a
-  handoff takes its agent's. On import a name of three or more words is stored as a digest
-  and printed as that digest, where a run Prove swept prints the name as written.
+  handoff takes its agent's. A name that is empty or only spaces names nothing, and the next
+  is taken: a tool call none of whose names says anything is `tool`, and a step with no name at
+  or above it is `unnamed`. A tool span whose `gen_ai.tool.name` is only spaces is stored under
+  no name, so its own name is not taken. A run Prove swept is read by the same rule. On import
+  a name of three or more words is stored as a digest and printed as that digest, where a run
+  Prove swept prints the name as written.
 - **Errors.** Set only on a conversation that failed, and read only from the spans that are
   not a simulated user's: the `error.type` of the last root span among them, else the type of
   its `exception` event, else the same of the last step that failed. Never a message or a
   stack trace. A conversation that failed with no error type takes one from its last model
-  call's finish reason: `content_filter`, or `length`. The kind of the step that failed, which
+  call's finish reason: `content_filter`, or `max_tokens` where the reason is
+  `length`. The kind of the step that failed, which
   a `when_span_kind` rule reads, is that of the last step that failed; where no step failed, it
   is that of the last span that ended in error on the conversation's ending (its last step and
   the spans above it), else of the first that did, such as `agent` where only the root agent
@@ -259,8 +267,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   file; it does not stop in a traceback. A text that is not valid Unicode (it holds half of
   a surrogate pair) is compared as it is and stored as a digest; a URL with such a host is
   not kept. A number written in more than 4,300 digits is no number: a time is no time, a
-  status code is unset. A whole number too large to be a floating-point number, of 309
-  digits or more, is no number either: a token count, a cost, a score or a time to first
+  status code is unset. A whole number too large to be a floating-point number, above about
+  `1.8e308`, is no number either: a token count, a cost, a score or a time to first
   token of that size is not read. An attribute value nested more than 64 levels deep is not
   read.
   JSON nested too deeply to decode is refused when it is a line or a document of the file,

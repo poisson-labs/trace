@@ -103,7 +103,9 @@ each run started, and are refused, naming the runs to give instead, where the st
 cannot order the runs: two runs that started at the same moment, or an imported run whose
 start is only the time its file was written. In place of a run,
 `where`, `compare`, `fix-check` and `changes` also take a folder of another tool's result
-files, read with the flags `poisson-trace import` takes for that tool, and write nothing.
+files, read with the flags `poisson-trace import` takes for that tool, what `[signals]` stands in
+for among them. Nothing is kept: the runs are read into a store made in the system's temporary
+folder, which is removed before the command ends.
 
 **What a verb prints.** The first line is the verdict: a word (`ok`, or one of *different*,
 *no significant difference* and *too small to tell*) and a sentence. Then comes the report,

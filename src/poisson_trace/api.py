@@ -417,6 +417,32 @@ def _reader_namespace(tool: str, verb: str, flags: Mapping[str, Any]) -> argpars
     return argparse.Namespace(**values)
 
 
+def _stood_in(
+    tool: str,
+    flags: argparse.Namespace,
+    reader_flags: Mapping[str, Any],
+    settings: Any,
+    help_line: str,
+) -> None:
+    """The reader's flags with what ``[signals]`` stands in for where the call leaves one out;
+    refused when a flag the reader requires is given by neither."""
+    from poisson_trace.ingest import importing
+
+    given = set(reader_flags)
+    if settings is not None and settings.signals:
+        filled = importing.filled_stand_ins(tool, settings.signals, given, reader_flags)
+        for dest, value in filled.items():
+            setattr(flags, dest, value)
+            given.add(dest)
+    missing = [
+        max(a.option_strings, key=len)
+        for a in importing.reader_actions(tool)
+        if a.required and a.dest not in given
+    ]
+    if missing:
+        raise look.Usage(f"the following arguments are required: {', '.join(missing)}", help_line)
+
+
 def _keyword(action: argparse.Action) -> str:
     return max(action.option_strings, key=len).lstrip("-").replace("-", "_")
 
@@ -462,6 +488,7 @@ def _counting(
         if plan.kind == "tool":
             assert plan.tool is not None
             flags = _reader_namespace(plan.tool, verb, reader_flags)
+            _stood_in(plan.tool, flags, reader_flags, ns.settings, f"poisson-trace {verb} --help")
         elif reader_flags:
             raise ValueError(
                 f"{verb} takes a reader's flags only for runs given as folders of that tool's "
@@ -1105,23 +1132,9 @@ def import_run(
             )
         help_line = f"{importing.PROG} {ns.tool} --help"
         flags = _reader_namespace(ns.tool, "import", reader_flags)
-        given = set(reader_flags)
-        if settings is not None and settings.signals:
-            filled = importing.filled_stand_ins(ns.tool, settings.signals, given, reader_flags)
-            for dest, value in filled.items():
-                setattr(flags, dest, value)
-                given.add(dest)
+        _stood_in(ns.tool, flags, reader_flags, settings, help_line)
         for dest, value in vars(flags).items():
             setattr(ns, dest, value)
-        missing = [
-            max(a.option_strings, key=len)
-            for a in importing.reader_actions(ns.tool)
-            if a.required and a.dest not in given
-        ]
-        if missing:
-            raise look.Usage(
-                f"the following arguments are required: {', '.join(missing)}", help_line
-            )
         if not folders and ns.run is None:
             raise look.Usage("the following arguments are required: --run", help_line)
         if len(folders) > 1 or (folders and len(held_files) > 1):

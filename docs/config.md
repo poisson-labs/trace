@@ -113,7 +113,9 @@ itself.
 
 ### `[signals]`: where an import finds what it reads
 
-These stand in for an import's flags, so a team writes them once. A flag you give wins.
+These stand in for an import's flags, so a team writes them once. A flag you give wins. They
+stand in the same way where `where`, `compare`, `fix-check` or `changes` reads a folder of a
+tool's results in place of a run.
 
 - `case_field` is the field or column that identifies a case.
 - `outcome_field` is the field or column that holds the outcome.
