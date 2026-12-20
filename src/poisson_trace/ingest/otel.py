@@ -643,6 +643,8 @@ def _flags(ns: argparse.Namespace) -> list[str]:
     if getattr(ns, "never_ended", "no-outcome") != "no-outcome":
         words.append(option("--never-ended", str(ns.never_ended)))
     words += [option("--select", _said(str(chosen))) for chosen in ns.select or ()]
+    if getattr(ns, "verdicts", None) is not None:
+        words.append(option("--verdicts", str(ns.verdicts)))
     return words
 
 
@@ -861,6 +863,12 @@ def _says_the_limit(raw: Mapping[str, Any]) -> bool:
 def _spelt(value: Any) -> str:
     """A value as ``--select``, ``--failed`` and a case write it."""
     return value if isinstance(value, str) else json.dumps(value)
+
+
+def _selects(value: str, wanted: str) -> bool:
+    """Whether ``--select`` picks a value: the one it names, or the one whose digest it names,
+    which is how a value that is too long or not printable is printed."""
+    return wanted in (value, _own(value))
 
 
 def _is_number(value: Any) -> bool:
@@ -2081,7 +2089,12 @@ def _one_span_an_id(traces: list[_Trace]) -> _Conversation:
 
 
 def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal:
+    """The files hold several versions, with the command that imports each. ``ns.reach`` holds
+    the words that reach the store to import into, where the read is no import."""
     files = [word(str(f)) for f in ns.files]
+    reach = getattr(ns, "reach", None)
+    if reach is None:
+        reach = [option("--store", str(ns.store))]
     nexts = [
         " ".join(
             [
@@ -2089,7 +2102,7 @@ def _version_refusal(ns: argparse.Namespace, versions: Sequence[str]) -> Refusal
                 "import",
                 TOOL,
                 *files,
-                option("--store", str(ns.store)),
+                *reach,
                 "--run NAME",
                 *_flags(ns),
                 option("--select", f"attr:{VERSION}={version}"),
@@ -2615,7 +2628,7 @@ def read(ns: argparse.Namespace) -> Run:
         c
         for c in conversations
         if all(
-            (value := c.at_root(name)) is not None and _spelt(value) == wanted
+            (value := c.at_root(name)) is not None and _selects(_spelt(value), wanted)
             for name, wanted in how.selects
         )
     ]

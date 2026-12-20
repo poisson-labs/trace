@@ -465,6 +465,13 @@ def _read_tool_folders(
     from poisson_trace.ingest.writer import write
 
     settings = ns.settings
+    # the store a command to run next names: the one typed, else the config's, which its own
+    # flags reach, else one for the user to name; never the store made here, which is removed
+    reach = list(ns.config_flags)
+    if ns.typed_store is not None:
+        reach.insert(0, look.option("--store", ns.typed_store))
+    elif settings is None or settings.store is None:
+        reach.insert(0, "--store ROOT")
     held = tempfile.mkdtemp(prefix="poisson-trace-")
     try:
         read: list[tuple[str, Any, Any]] = []
@@ -474,6 +481,7 @@ def _read_tool_folders(
                 files=[str(f) for f in r.files],
                 run=r.name,
                 store=held,
+                reach=reach,
                 signals=dict(settings.signals) if settings is not None else {},
             )
             run = module.read(read_ns)

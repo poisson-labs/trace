@@ -239,6 +239,7 @@ def read(held: Config, entry: ImportEntry, pull_into: str | None = None) -> Run:
         else:
             files = [path]
         ns = namespace(held, entry, files)
+        ns.reach = [look.option("--store", imports_store(held).path), *held.flags()]
         if pull_into is not None:
             ns.store = pull_into
         module = importer.reader(entry.tool)
