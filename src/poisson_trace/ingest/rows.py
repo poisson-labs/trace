@@ -557,12 +557,12 @@ def tool_name(span: Mapping[str, Any]) -> str | None:
 
 
 def own_name(span: Mapping[str, Any]) -> str | None:
-    """A stored span's own name, the first of these that gives one: its step name, as stored;
-    its tool's name; its ``graph.node.id``, ``gen_ai.agent.name`` or ``agent.name``. None when
-    it has none."""
-    step = span.get("step_name")
-    if isinstance(step, str):
-        return step
+    """A stored span's own name, the first of these that gives one, as ``written_name`` writes
+    it: its step name; its tool's name; its ``graph.node.id``, ``gen_ai.agent.name`` or
+    ``agent.name``. None when it has none."""
+    found = written_name(span.get("step_name"))
+    if found is not None:
+        return found
     found = tool_name(span)
     if found is not None:
         return found
