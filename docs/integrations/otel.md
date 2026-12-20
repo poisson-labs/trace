@@ -116,7 +116,9 @@ Two more things are yours to say when they apply.
   never ended does not leave the conversation unended, and one that ended does not end it.
 - **Which version**, `--select attr:KEY=VALUE`. One import is one version of your agent. When
   the files hold two values of `service.version`, the import stops and prints the command for
-  each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it.
+  each: `--select attr:service.version=1.4.0` keeps the conversations whose root holds it. A
+  value that is not printable or is longer than 80 characters is printed as its digest,
+  `sha256:` and 16 hex digits, and `--select` takes that digest in place of the value.
 
 ## Files with no conversation id
 

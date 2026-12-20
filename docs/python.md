@@ -43,7 +43,10 @@ or `(JSONDecodeError)` in the brackets for a file that is not JSON.
 
 The API prints nothing, reads no environment variable, reads no file and lists no folder it was
 not given a path to, and writes only in `import_run`, `name`, `forget_name`, `save`,
-`to_bundle`, `write_svg` and `build_pages`, each only where it is pointed. It does not look for a `trace.toml`:
+`to_bundle`, `write_svg` and `build_pages`, each only where it is pointed. One more write does not
+last: `where`, `compare`, `fix_check` and `changes`, given a folder of another tool's results in
+place of a run, read it into a store made in the system's temporary folder, and Trace removes it
+before the call returns. It does not look for a `trace.toml`:
 load one with `load_config` and pass it as `config`.
 
 Poisson's products reach Trace through its command line, not through this API. The API is for
