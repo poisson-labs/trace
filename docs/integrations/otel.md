@@ -229,8 +229,12 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   (`tool.name`, else the name its tool span is stored under: its `gen_ai.tool.name`, else
   its own), `graph.node.id`,
   `gen_ai.agent.name`, `agent.name`. A tool call takes its tool's name; a model call or a
-  handoff takes its agent's. On import a name of three or more words is stored as a digest
-  and printed as that digest, where a run Prove swept prints the name as written.
+  handoff takes its agent's. A name that is empty or only spaces names nothing, and the next
+  is taken: a tool call none of whose names says anything is `tool`, and a step with no name at
+  or above it is `unnamed`. A tool span whose `gen_ai.tool.name` is only spaces is stored under
+  no name, so its own name is not taken. A run Prove swept is read by the same rule. On import
+  a name of three or more words is stored as a digest and printed as that digest, where a run
+  Prove swept prints the name as written.
 - **Errors.** Set only on a conversation that failed, and read only from the spans that are
   not a simulated user's: the `error.type` of the last root span among them, else the type of
   its `exception` event, else the same of the last step that failed. Never a message or a
