@@ -505,7 +505,9 @@ class _Call:
 
     @property
     def op(self) -> str:
-        return op_name(self.doc.get("op_name"))
+        """The op it calls; a name of only spaces is none."""
+        name = op_name(self.doc.get("op_name"))
+        return name if name.strip() else ""
 
     @property
     def start(self) -> int | None:
