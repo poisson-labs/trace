@@ -267,8 +267,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   file; it does not stop in a traceback. A text that is not valid Unicode (it holds half of
   a surrogate pair) is compared as it is and stored as a digest; a URL with such a host is
   not kept. A number written in more than 4,300 digits is no number: a time is no time, a
-  status code is unset. A whole number too large to be a floating-point number, of 309
-  digits or more, is no number either: a token count, a cost, a score or a time to first
+  status code is unset. A whole number too large to be a floating-point number, above about
+  `1.8e308`, is no number either: a token count, a cost, a score or a time to first
   token of that size is not read. An attribute value nested more than 64 levels deep is not
   read.
   JSON nested too deeply to decode is refused when it is a line or a document of the file,
