@@ -133,7 +133,8 @@ the spans.
   `--episode-from attr:KEY`.
 - **The import says when an id was there.** With `--episode-from trace`, when two or more
   traces carry the same value of `gen_ai.conversation.id`, `session.id`, `gen_ai.session.id`
-  or `traceloop.association.properties.session_id`, the summary's "Before you act on this"
+  or `traceloop.association.properties.session_id`, on a span, its scope or its resource, the
+  summary's "Before you act on this"
   names the key, how many traces carry it, how many values it has among them, and the flag
   that reads the traces that share a value as one conversation. The import still writes one
   row a trace. The id is compared while the files are read and is not kept.
