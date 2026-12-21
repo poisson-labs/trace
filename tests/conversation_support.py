@@ -10,7 +10,7 @@ conversation, and the privacy harness. Not a test module and not collected.
 - **The committed captures.** ``R_OTEL`` holds every OpenTelemetry capture that holds
   conversations with the declarations its own import test gives it; ``R_LS`` the LangSmith run
   exports; ``R_CSV`` the experiment page's CSV files; ``R_OFF``, ``R_STRANDS``, ``R_SESSION`` and
-  ``R_COLLECTOR`` the sets the invariants name.
+  ``R_COLLECTOR`` the sets the tests below name.
 - **The planted fixtures.** ``p_otel``, ``p_ls``, ``p_rows``, ``p_join``, ``p_tools``, ``p_odd``,
   ``p_refuse``, ``p_stripped``, ``d_af`` and ``d_openlit`` write their files into a folder the test
   gives, with a marker string in every place a marker is asked for.
@@ -221,7 +221,7 @@ def child(argv: Sequence[Any], *, cwd: Path, env: Mapping[str, str] | None = Non
 
 @dataclass(frozen=True)
 class Capture:
-    """One committed capture as the conversation invariants read it: its files (the span file and
+    """One committed capture as the conversation tests read it: its files (the span file and
     its ``-logs`` file where it has one) and the declarations its own import test gives it."""
 
     name: str
@@ -1813,7 +1813,7 @@ def log_record(trace: str, span_id: str, at: int | None, event: str, *, body: An
     return rec
 
 
-#: §3.1's places a customer turn is read from, for ``otel``, and the LangSmith message forms.
+#: The places the ``otel`` reader reads a customer turn from, and the LangSmith message forms.
 OTEL_ROWS = ("1", "2", "3", "4", "5", "6a", "6b", "7")
 LS_FORMS = ("role", "type", "serialized", "pair")
 
