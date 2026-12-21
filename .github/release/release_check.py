@@ -16,7 +16,9 @@ metadata only (no test, no fixture, no ``.env``); and neither file holds an abso
 temporary path or anything shaped like an API key.
 
 ``index``: the files INDEX (``pypi`` or ``testpypi``) serves for VERSION are DIR's files, byte
-for byte (sha256), no more and no fewer; it waits up to ten minutes for the index to list them.
+for byte (sha256), no more and no fewer; it waits up to ten minutes for the index's JSON to list
+them, then up to ten more for its simple index, which ``pip`` reads and the index updates apart
+from the JSON, to list the version and the same files.
 
 Prints each problem; exits 1 if there is any.
 """
@@ -170,6 +172,25 @@ def check_index(index: str, folder: Path, version: str) -> list[str]:
         time.sleep(15)
     if got != want:
         return [f"{url} lists {got}, the files are {want}"]
+    # pip reads the simple index, which the index updates apart from the JSON above
+    simple = f"{INDEXES[index]}/simple/{NAME}/"
+    ask = urllib.request.Request(simple, headers={"Accept": "application/vnd.pypi.simple.v1+json"})
+    listed: dict[str, str] = {}
+    versions: list[str] = []
+    for _ in range(40):
+        try:
+            with urllib.request.urlopen(ask, timeout=30) as r:
+                page = json.load(r)
+            files = [f for f in page["files"] if f["filename"] in want]
+            listed = {f["filename"]: f["hashes"].get("sha256", "") for f in files}
+            versions = page.get("versions", [version])
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, KeyError, TypeError):
+            listed, versions = {}, []
+        if listed == want and version in versions:
+            break
+        time.sleep(15)
+    if listed != want or version not in versions:
+        return [f"{simple} lists {listed} for {version}, the files are {want}"]
     for name, digest in want.items():
         print(f"{index}: {name} sha256 {digest}")
     return []

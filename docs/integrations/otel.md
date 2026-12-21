@@ -270,9 +270,10 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   status code is unset. A whole number too large to be a floating-point number, above about
   `1.8e308`, is no number either: a token count, a cost, a score or a time to first
   token of that size is not read. An attribute value nested more than 64 levels deep is not
-  read.
-  JSON nested too deeply to decode is refused when it is a line or a document of the file,
-  and is read as text that is not JSON when it is inside an attribute.
+  read, and JSON text inside an attribute is read to the same 64 levels: its arrays and objects
+  are counted before it is decoded, so text nested deeper is read as text that is not JSON on
+  every Python. JSON nested too deeply to decode is refused when it is a line or a document of
+  the file.
 - **The summary's counts.** Two of them count more than their names say. "spans Prove
   dropped" is the spans left out because the store holds one span an id in a conversation:
   it includes a span whose id another trace of the same conversation already holds. Of two
@@ -281,7 +282,7 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   of the row counts it. "values not read" is the values the import could not take: a token
   count or a cost that is not a number from zero, or is too large to be a floating-point
   number, an attribute value nested more than 64 levels deep, and JSON text in an attribute
-  nested too deeply to decode.
+  nested more than 64 levels deep.
 - **Runs imported before.** A run imported by an earlier release keeps what that import
   stored: no mark of a simulated user's turns, and a handoff under its earlier name. Import
   the files again to read them as above.

@@ -207,9 +207,10 @@ def _stream_documents(
 
 # ---------- how deep JSON is read ----------
 
-#: The most levels of arrays and objects JSON is decoded to. Python's decoder stops at about this
-#: many on 3.12 and 3.13, and at about 1,000 on 3.11; on 3.14 it counts no levels and reads until
-#: the C stack runs out, which is another depth on every platform.
+#: The most levels of arrays and objects a line or a document of a file is decoded to. Python's
+#: decoder stops at about this many on 3.12 and 3.13, and at about 1,000 on 3.11; on 3.14 it counts
+#: no levels and reads until the C stack runs out, which is another depth on every platform. JSON
+#: text inside an attribute is read to the reader's own, lower limit (``loads``'s ``levels``).
 LEVELS = 10_000
 _STRING = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"', re.DOTALL)
 _STEP = {ord("["): 1, ord("{"): 1, ord("]"): -1, ord("}"): -1}
@@ -222,13 +223,14 @@ def _levels(text: str) -> int:
     return max(accumulate(map(_STEP.__getitem__, brackets)), default=0)
 
 
-def loads(text: str) -> Any:
-    """The value a JSON text encodes. JSON nested more than ``LEVELS`` deep raises
-    ``RecursionError``, as the decoder itself does where it stops sooner, so what is too deep to
-    read does not depend on how deep the running Python's decoder goes."""
+def loads(text: str, levels: int = LEVELS) -> Any:
+    """The value a JSON text encodes. JSON nested more than ``levels`` deep raises
+    ``RecursionError`` before it is decoded, as the decoder itself does where it stops sooner;
+    where ``levels`` is below every decoder's own depth, what is too deep to read does not depend
+    on how deep the running Python's decoder goes."""
     # text with no more opening brackets than that cannot nest deeper, and is not measured
-    if text.count("[") + text.count("{") > LEVELS and _levels(text) > LEVELS:
-        raise RecursionError(f"JSON nested more than {LEVELS} levels deep")
+    if text.count("[") + text.count("{") > levels and _levels(text) > levels:
+        raise RecursionError(f"JSON nested more than {levels} levels deep")
     return json.loads(text)
 
 

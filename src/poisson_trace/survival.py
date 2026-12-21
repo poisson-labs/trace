@@ -425,7 +425,13 @@ def _resampled(cells: int, b: int, seed: int) -> Iterator[np.ndarray]:
 
 
 def _resampled_incidence(e: _Ends, weights: np.ndarray) -> np.ndarray:
-    return _cumulative(weights @ e.at_risk, np.einsum("bc,cjt->bjt", weights, e.ends))
+    # A product of whole counts far below 2**53 is exact, so it can set no real floating-point
+    # flag. The Accelerate library behind NumPy 2.1.0 to 2.3.0 on macOS 26 leaves the divide,
+    # overflow, invalid and underflow flags set after it all the same, and NumPy would print the
+    # first three as warnings.
+    with np.errstate(all="ignore"):
+        drawn = weights @ e.at_risk
+    return _cumulative(drawn, np.einsum("bc,cjt->bjt", weights, e.ends))
 
 
 @dataclass(frozen=True)

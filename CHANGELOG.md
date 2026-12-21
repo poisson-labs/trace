@@ -35,6 +35,25 @@
   An id that is empty or has no value is no longer taken for one by `init`.
 - **A tool run with a name of only spaces is called `tool`** by `import langsmith`,
   `import braintrust` and `import weave`, as one with no name is. It was listed under the spaces.
+- **JSON text in an attribute is read to 64 levels on every Python.** `import otel` read JSON
+  text nested about 1,000 to 10,000 levels deep (a model call's messages, MLflow's own input) on
+  Python 3.12 to 3.14 and counted it under "values not read" on 3.11, so the same file imported
+  differently by Python. Its arrays and objects are now counted before it is decoded, to the same
+  64 levels as any attribute value: text nested deeper is text that is not JSON, counted under
+  "values not read", on every Python.
+- **No floating-point warnings from the bands on macOS 26.** With NumPy 2.1.0 to 2.3.0 on macOS
+  26, `where` and `compare`, which draw the competing-risks bands, printed three
+  `RuntimeWarning` lines (divide by zero, overflow, invalid value in matmul) on stderr. The
+  numbers were right; the warnings are no longer printed.
+- **A token count one model call left out is not recorded.** `import langsmith` and
+  `import braintrust` summed each of tokens in, out and in all over the model calls that recorded
+  it, so a trace whose second call recorded no output count was given the first call's output
+  and total alone. Each is now known only when every call that recorded counts recorded it, and
+  is not recorded otherwise, as `import otel` counts them.
+- **The release installs from PyPI only once PyPI's index lists the version.** Its checks waited
+  for PyPI's JSON page to list the new files and then installed at once, and the install could
+  find no such version for a minute after. They now also wait for the simple index `pip` reads,
+  on PyPI and on TestPyPI, and a check that fails stops the install.
 - **The OpenTelemetry page** names `max_tokens` as the error type a finish reason of `length`
   gives, and says which whole numbers are too large to be read: those above about `1.8e308`, and
   not every one of 309 digits. **The Python API page** says that a folder read makes a temporary
