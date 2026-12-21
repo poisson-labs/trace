@@ -74,9 +74,30 @@ def top_moved(main: str, now: str) -> list[str]:
             head, tail = flat(old).split(", Weave)", 1)
             if not re.fullmatch(re.escape(head) + r", Weave, OpenTelemetry(?: traces)?\)" + re.escape(tail), flat(new)):
                 wrong.append(f"the tools' paragraph is not main's with OpenTelemetry after Weave: {new!r}")
+        elif old.startswith("verbs:"):
+            wrong += _verbs_moved(old, new)
         elif new != old:
             wrong.append(f"a paragraph main prints moved: {old[:60]!r}")
     return wrong
+
+
+def _verbs_moved(old: str, new: str) -> list[str]:
+    """The verbs paragraph: main's, with one entry for ``conversation`` (its line and the lines
+    of its help under it) right after ``import``'s entry, and nothing else moved."""
+    lines = new.split("\n")
+    at = [i for i, line in enumerate(lines) if re.match(r"^    conversation(\s|$)", line)]
+    if len(at) != 1:
+        return [f"the verbs paragraph has {len(at)} entries for conversation: {new!r}"]
+    end = at[0] + 1
+    while end < len(lines) and lines[end].startswith(" " * 15):
+        end += 1
+    rest = lines[:at[0]] + lines[end:]
+    if "\n".join(rest) != old:
+        return [f"the verbs paragraph is not main's with conversation's entry added: {new!r}"]
+    before = [line for line in lines[:at[0]] if re.match(r"^    \S", line)]
+    if not before or not before[-1].startswith("    import "):
+        return [f"conversation's entry does not follow import's: {new!r}"]
+    return []
 
 
 def import_moved(main: str, now: str) -> list[str]:

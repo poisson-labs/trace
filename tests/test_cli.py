@@ -136,7 +136,8 @@ ALLOWED_PROVE_IMPORTS = {
     "poisson_prove.store": {"Store", "RunManifest", "RunTally"},
     "poisson_prove.steps": {"declaration_check", "DeclarationCheck"},
     # TF6: handover --check refuses a bundle holding Prove's content and observation keys
-    "poisson_prove.trace": {"KINDS", "CONTENT_KEYS", "OBSERVATION_KEYS"},
+    # the kinds a reader's spans are, read back without Prove's store (poisson_trace.kinds)
+    "poisson_prove.trace": {"KINDS", "CONTENT_KEYS", "OBSERVATION_KEYS", "from_otel"},
 }
 
 

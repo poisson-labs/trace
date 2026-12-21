@@ -529,6 +529,7 @@ version fails less and at which step the old one stopped.
 - `poisson-trace fix-check`: whether a new version fails less than the old, with a control.
 - `poisson-trace changes`: which inputs moved between two runs.
 - `poisson-trace import`: read in the results another tool wrote, as a run.
+- `poisson-trace conversation`: print one conversation of your trace files as JSON.
 - `poisson-trace doctor`: say whether the setup is ready.
 - `poisson-trace handover`: check a result written as files.
 - `poisson-trace ui`: build pages over a store's runs and saved verdicts.

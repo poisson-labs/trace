@@ -223,15 +223,20 @@ def _levels(text: str) -> int:
     return max(accumulate(map(_STEP.__getitem__, brackets)), default=0)
 
 
-def loads(text: str, levels: int = LEVELS) -> Any:
+def _no_constant(word: str) -> Any:
+    raise ValueError(f"{word} is not a JSON number")
+
+
+def loads(text: str, levels: int = LEVELS, *, constants: bool = True) -> Any:
     """The value a JSON text encodes. JSON nested more than ``levels`` deep raises
     ``RecursionError`` before it is decoded, as the decoder itself does where it stops sooner;
     where ``levels`` is below every decoder's own depth, what is too deep to read does not depend
-    on how deep the running Python's decoder goes."""
+    on how deep the running Python's decoder goes. With ``constants`` false, text that holds
+    ``NaN`` or ``Infinity``, which JSON has no number for, is not JSON (``ValueError``)."""
     # text with no more opening brackets than that cannot nest deeper, and is not measured
     if text.count("[") + text.count("{") > levels and _levels(text) > levels:
         raise RecursionError(f"JSON nested more than {levels} levels deep")
-    return json.loads(text)
+    return json.loads(text) if constants else json.loads(text, parse_constant=_no_constant)
 
 
 # ---------- text: JSON Lines, or one document ----------

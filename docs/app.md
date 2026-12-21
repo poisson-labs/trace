@@ -32,7 +32,7 @@ poisson-trace
 
 <!-- output exit=2 -->
 ```
-error: no verb was given; the verbs are init, runs, name, where, compare, fix-check, changes, import, doctor, handover, ui and report
+error: no verb was given; the verbs are init, runs, name, where, compare, fix-check, changes, import, conversation, doctor, handover, ui and report
   next: poisson-trace --help
 ```
 

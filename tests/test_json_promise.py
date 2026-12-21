@@ -56,6 +56,18 @@ IMPORTED: dict[str, list[str]] = {
     "import junit --json": [*IMPORT_ARGV["junit"], "--json"],
 }
 PAGES_ARGV: dict[str, list[str]] = {"ui --json": ["ui", "--store", "store", "--json"]}
+#: One conversation of a committed capture of each conversation reader, and the readers' listing.
+CONVERSATION_ARGV: dict[str, list[str]] = {
+    "conversation otel --json": [
+        "conversation", "otel", str(FIXTURES / "ingest" / "otel" / "crash" / "crash.jsonl"), "--episode-from", "trace",
+        "--case-from", "attr:case.id", "--outcome-from", "status", "--conversation=fca45c6569974a933d27d38b52fff29f",
+        "--with-text", "--json"],
+    "conversation langsmith --json": [
+        "conversation", "langsmith", str(FIXTURES / "ingest" / "langsmith" / "cli" / "baseline-runs.jsonl"),
+        "--case-from", "metadata:ls_example_case", "--outcome-from", "status",
+        "--conversation=01a1c208-3fc4-77ca-80e7-f0ba6d91bcb1", "--with-text", "--json"],
+    "conversation --readers --json": ["conversation", "--readers", "--json"],
+}
 
 #: The page that makes the promise.
 HANDOVER = FIXTURES.parent.parent / "docs" / "handover.md"
@@ -70,7 +82,7 @@ def _cases() -> dict[str, tuple[list[str], bool]]:
         cases[f"{name} --out"] = ([*VERBS_ARGV[name], "--out", "bundle"], True)
     for name, argv in SETUP_ARGV.items():
         cases[name] = (argv, False)
-    for name, argv in {**IMPORTED, **PAGES_ARGV}.items():
+    for name, argv in {**IMPORTED, **PAGES_ARGV, **CONVERSATION_ARGV}.items():
         cases[name] = (argv, False)
     return cases
 
@@ -144,7 +156,8 @@ def listed() -> set[str]:
 def test_the_promise_covers_each_schema_it_names() -> None:
     named = {"poisson-trace.where/1", "poisson-trace.compare/1", "poisson-trace.runs/1",
              "poisson-trace.fix-check/2", "poisson-trace.changes/2", "poisson-trace.init/1",
-             "poisson-trace.doctor/1", "poisson-trace.import/1", "poisson-trace.ui/1"}
+             "poisson-trace.doctor/1", "poisson-trace.import/1", "poisson-trace.ui/1",
+             "poisson-trace.conversation/1"}
     assert set(SCHEMA.values()) == named
     assert listed() == named, sorted(listed() ^ named)
     bundled = {SCHEMA[c] for c in CASES if CASES[c][1]}

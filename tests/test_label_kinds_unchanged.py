@@ -29,7 +29,7 @@ import json
 from typing import Any
 
 import pytest
-from label_kinds_pins import CHANGED, EXTRA, MAIN, MOVED_SHARED, PINS, BUILT, moved, pin_corpus, pin_slow, unmoved
+from label_kinds_pins import CHANGED, EXTRA, MAIN, MOVED_SHARED, PINS, BUILT, VERB_SENTENCE, VERBS_NOW, moved, pin_corpus, pin_slow, unmoved, verbs_unmoved
 from label_kinds_support import note
 from docs_pins import app_pins, machine, ran_case, ran_every_tool, ran_init
 from app_support import make_world, pages_pins
@@ -79,10 +79,19 @@ def test_pl_50_the_texts_are_the_pinned_outputs() -> None:
 # ---------- PL-51 ----------
 
 
-@pytest.mark.parametrize("label", [_param(k) for k in CORPUS if k not in CHANGED and k not in OTEL_PIPED])
+@pytest.mark.parametrize("label", [_param(k) for k in CORPUS if k not in CHANGED and k not in OTEL_PIPED
+                                   and k not in VERB_SENTENCE])
 def test_pl_51_as_main_prints_it(tmp_path: Any, label: str) -> None:
     place, kind, steps = CORPUS[label]
     assert digest_text_steps(ran_case(tmp_path, place, kind, steps)) == PINNED["piped"][label], label
+
+
+@pytest.mark.parametrize("label", [_param(k) for k in VERB_SENTENCE])
+def test_pl_51_the_verbs_sentence_is_main_s_with_conversation_added(tmp_path: Any, label: str) -> None:
+    place, kind, steps = CORPUS[label]
+    ran = ran_case(tmp_path, place, kind, steps)
+    assert any(VERBS_NOW in err for _code, _out, err in ran), ran
+    assert digest_text_steps(verbs_unmoved(ran)) == PINNED["piped"][label], label
 
 
 def test_pl_51_the_helps_the_otel_reader_adds_to_are_main_s_text() -> None:

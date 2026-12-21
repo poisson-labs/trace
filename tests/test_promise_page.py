@@ -73,9 +73,9 @@ VERSION = importlib.metadata.version("poisson-trace")
 
 NINE = ("poisson-trace.where/1", "poisson-trace.compare/1", "poisson-trace.runs/1",
         "poisson-trace.fix-check/2", "poisson-trace.changes/2", "poisson-trace.init/1",
-        "poisson-trace.doctor/1", "poisson-trace.import/1", "poisson-trace.ui/1")
+        "poisson-trace.doctor/1", "poisson-trace.import/1", "poisson-trace.ui/1", "poisson-trace.conversation/1")
 STABLE = ("poisson-trace.where/1", "poisson-trace.compare/1", "poisson-trace.fix-check/2",
-          "poisson-trace.import/1")
+          "poisson-trace.import/1", "poisson-trace.conversation/1")
 
 #: The closed set of verdict words each document holds when the command did what was asked, as
 #: the code writes them: ``saved.VERDICTS`` for the four counting verbs (read below); ``runs``
@@ -88,6 +88,8 @@ VERDICT_SETS: dict[str, frozenset[str]] = {
     "poisson-trace.doctor/1": frozenset({"ok", "not ready"}),
     "poisson-trace.import/1": frozenset({"ok"}),
     "poisson-trace.ui/1": frozenset({"ok"}),
+    # a printed conversation carries no verdict: only its stop document does, ``stopped``
+    "poisson-trace.conversation/1": frozenset(),
 }
 COUNTING = {"poisson-trace.where/1": "where", "poisson-trace.compare/1": "compare",
             "poisson-trace.fix-check/2": "fix-check", "poisson-trace.changes/2": "changes"}
@@ -187,6 +189,11 @@ def test_dh_31_one_row_a_document_and_the_codes_words() -> None:
     sets = code_sets()
     for doc, words in rows.items():
         assert len(words) == len(set(words)), (doc, words)
+        if not sets[doc]:
+            # a document whose completed form carries no verdict: its row names only the stop
+            # document's word
+            assert set(words) <= {"stopped"}, (doc, words)
+            continue
         assert set(words) == sets[doc], (doc, words, sorted(sets[doc]))
 
 

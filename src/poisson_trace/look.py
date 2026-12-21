@@ -187,6 +187,27 @@ def out(text: str) -> None:
         _rendering.out(text)
 
 
+def out_utf8(text: str) -> None:
+    """A piece of stdout written as UTF-8 whatever encoding the stream has: a JSON document
+    that holds text as it was written, which a stream in another encoding would spell in
+    escapes JSON does not have. A stream with no bytes under it (one a caller put in stdout's
+    place) is written as text."""
+    stream = sys.stdout
+    under = getattr(stream, "buffer", None)
+    if _rendering is not None or under is None:
+        out(text)
+        return
+    try:
+        stream.flush()
+        under.write(text.encode("utf-8"))
+        under.flush()
+    except BrokenPipeError:
+        with contextlib.suppress(AttributeError, OSError, ValueError):
+            null = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(null, stream.fileno())
+            os.close(null)
+
+
 def err(text: str) -> None:
     """A piece of stderr: as it is on a pipe and in plain; its ``error:``, ``note:`` and
     ``next:`` words in their styles in pretty. Never wrapped: each problem is one line."""
@@ -317,11 +338,12 @@ def _at_or_above(found: str, floor: str) -> bool:
     return _BEFORE_ITS_RELEASE.match(read.group(2)) is None
 
 
-def prove_refusal(does: str) -> str | None:
+def prove_refusal(does: str, only: Sequence[str] | None = None) -> str | None:
     """The refusal when Prove is not importable at a version this package reads (the floor or
     a later one), else None. ``does`` is what the command does through Prove, as the sentence's
     opening words. The line that installs it is the command to run next, under the sentence, and
-    not in it."""
+    not in it. ``only`` names the modules of Prove the command imports, for a command that must
+    not load the others; with None, every module this package imports is asked for."""
     wanted = f"{does} through Prove (the poisson-prove package, {PROVE_READ})"
     try:
         import poisson_prove
@@ -332,7 +354,7 @@ def prove_refusal(does: str) -> str | None:
         return f"{wanted} and found a poisson-prove that states no version"
     if not _at_or_above(found, PROVE_VERSION):
         return f"{wanted} and found poisson-prove {found}"
-    gone = prove_missing()
+    gone = prove_missing(only)
     if gone:
         return f"{wanted} and found poisson-prove {found}, which has no {listed(gone)}"
     return None
@@ -348,12 +370,15 @@ PROVE_IMPORTS: dict[str, tuple[str, ...]] = {
 }
 
 
-def prove_missing() -> list[str]:
+def prove_missing(only: Sequence[str] | None = None) -> list[str]:
     """What of ``PROVE_IMPORTS`` the Prove this interpreter imports does not have, dotted and in
     order: a module that does not import is named as the module, not as its names. Asked only
-    once Prove itself imports at or above the floor."""
+    once Prove itself imports at or above the floor. ``only`` names the modules asked for, the
+    others then not imported; with None, all of them."""
     gone: list[str] = []
     for module, names in PROVE_IMPORTS.items():
+        if only is not None and module not in only:
+            continue
         try:
             held = importlib.import_module(module)
         except ImportError:
@@ -363,12 +388,12 @@ def prove_missing() -> list[str]:
     return sorted(gone)
 
 
-def prove_nexts() -> tuple[str, ...]:
+def prove_nexts(only: Sequence[str] | None = None) -> tuple[str, ...]:
     """The commands under ``prove_refusal``'s sentence: the floor's install line, unless the
     Prove found is at or above the floor and lacks what Trace imports, where pip holds that line
-    met and installing it would move nothing."""
+    met and installing it would move nothing. ``only`` is as ``prove_refusal`` takes it."""
     found = prove_found()
-    if found is not None and at_or_above_the_floor(found) and prove_missing():
+    if found is not None and at_or_above_the_floor(found) and prove_missing(only):
         return ()
     return (INSTALL_PROVE,)
 

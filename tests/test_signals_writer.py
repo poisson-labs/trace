@@ -81,6 +81,7 @@ def test_tf21_25_the_signals_record_keys_and_values() -> None:
         ],
         "retries": 1, "score": 0.0, "scores": {"exact_match": 0.0, "faithfulness": 0.85},
         "feedback": {"thumb": "down"}, "signals": ["retry_storm"],
+        "source_id": None, "started_at": None, "ended": None,
     }
     assert all(tuple(c) == TOOL_CALL_KEYS for c in record["tool_calls"])
 

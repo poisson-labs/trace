@@ -74,19 +74,21 @@ cd my-agent && head -7 bundle/handover.json
 and each carries its schema id as its first key: `poisson-trace.where/1`,
 `poisson-trace.compare/1`, `poisson-trace.runs/1`, `poisson-trace.fix-check/2`,
 `poisson-trace.changes/2`, `poisson-trace.init/1`, `poisson-trace.doctor/1`,
-`poisson-trace.import/1` and `poisson-trace.ui/1`. For every one of them, as `--json` prints it
-and as a bundle's `result.json` holds it:
+`poisson-trace.import/1`, `poisson-trace.ui/1` and `poisson-trace.conversation/1`. For every one
+of them, as `--json` prints it and as a bundle's `result.json` holds it:
 
 - within one number, no public key is renamed or removed, and keys are only added;
 - a rename or a removal moves the number;
 - a public key is any key that does not start with an underscore;
 - keys that start with an underscore are internal and may change in any release.
 
-`poisson-trace.where/1`, `poisson-trace.compare/1`, `poisson-trace.fix-check/2` and
-`poisson-trace.import/1` are stable under this promise: `where/1` and `compare/1` with `steps`
-and `timings`, and with `--timings-of`, which asks for the timings of named tries alone, and
-with `--scenario`, which adds `scenario`. `poisson-trace.ui/1` is under the promise and not
-named stable.
+`poisson-trace.where/1`, `poisson-trace.compare/1`, `poisson-trace.fix-check/2`,
+`poisson-trace.import/1` and `poisson-trace.conversation/1` are stable under this promise:
+`where/1` and `compare/1` with `steps` and `timings`, and with `--timings-of`, which asks for
+the timings of named tries alone, and with `--scenario`, which adds `scenario`. So is the
+record an imported row holds, `poisson.trace-signals/1`.
+[What an import writes and a conversation prints](#what-an-import-writes-and-a-conversation-prints)
+names their keys. `poisson-trace.ui/1` is under the promise and not named stable.
 
 The verdict words of each document: the closed set of words its `verdict` holds when the
 command did what was asked.
@@ -102,6 +104,7 @@ command did what was asked.
 | `poisson-trace.doctor/1` | `ok`, `not ready` |
 | `poisson-trace.import/1` | `ok` |
 | `poisson-trace.ui/1` | `ok` |
+| `poisson-trace.conversation/1` | none on a printed conversation, which has no verdict key; `stopped` on the document Ctrl-C prints |
 
 `stopped` is also in every set: it is the verdict of the document printed when Ctrl-C stopped
 the verb under `--json` (exit 130). That document holds `schema`, `verdict`, `sentence` and
@@ -320,6 +323,55 @@ is listed whole, with no limit. A name the run holds and did not place is in `no
 with why: `no trace`, `unreadable trace`, `no leaf span` or `no outcome, not a timeout`. On
 `compare`, a name only one run holds is in the other run's `not_listed` as `not in the run`.
 A name that no run of the command holds is refused with exit code 1 and nothing written.
+
+## What an import writes and a conversation prints
+
+Three more things a product can read, each under the promise above.
+
+**`poisson-trace.import/1`**, the document `poisson-trace import --json` prints. Every key it
+holds is public: `schema`, `verdict`, `sentence`, `run`, `store`, `tool`, `files`, `declared`,
+`started`, `rows`, `cases`, `repeats`, `outcomes`, `no_outcome`, `counts` and `next`, with
+`pull` after a pull and `verdicts` after a `--verdicts` file was joined. The ones a product
+reads by name:
+
+| key | what it is |
+|---|---|
+| `rows` | how many rows the run holds |
+| `outcomes.met`, `outcomes.missed` | how many rows passed, and how many failed |
+| `no_outcome` | the rows with no outcome, counted by the reason |
+| `tool` | the reader that read the files |
+| `run` | the run's name |
+| `files[].name`, `files[].sha256` | each file read: its name and the digest of its bytes |
+| `declared` | what the command line declared, under the reader's own keys and in the reader's own words. `outcome_from` is `status`, `attr:KEY`, `evaluation:NAME` or `verdicts` for `otel`, and `status`, `feedback:KEY` or `metadata:KEY` for `langsmith` |
+| `started.zone`, `started.note` | beside `started.at` and `started.from`, where the start was read from a file's name or the reader left a note |
+| `pull` | what a pull did, after one |
+| `verdicts` | the verdicts file joined, after one. A join does not change `declared` |
+
+**`poisson-trace.conversation/1`**, the document `poisson-trace conversation` prints: `schema`,
+`reader`, `versions`, `id`, `case`, `turns`, `tool_calls`, `ended`, `not_held`,
+`capture_setting`, `note` and `readers`.
+[The commands](commands.md#poisson-trace-conversation) says what each holds. It has no
+`verdict` key.
+
+**`poisson.trace-signals/1`**, the record every imported row holds in its `meta` under
+`trace_signals`. Every key of it is public. The ones a product reads by name:
+
+| key | what it is |
+|---|---|
+| `case` | the row's case |
+| `failure_kind` | the kind of failure, decided at the import, or null |
+| `steps` | how many steps the try took |
+| `tool_call_count` | how many tool calls it made; `tool_calls` is the list of them |
+| `source_id` | the conversation's id in the files, the word `poisson-trace conversation --conversation` takes; null for a reader that reads no conversations |
+| `started_at` | when the conversation started, in UTC, or null |
+| `ended` | whether the conversation ended: true, false, or null for a reader that reads no conversations |
+
+The row's own `outcome` column is `met`, `missed` or null. A run imported by an earlier
+version has no `source_id`, `started_at` or `ended`; it reads as it did, and Trace does not
+rewrite it. Import the files again to name a conversation back from a row.
+
+An id is written whole when it is printable and at most 80 characters long, and as `sha256:`
+and 16 hex digits otherwise, so the word a row holds is always a word the command takes.
 
 ## Checking a bundle
 

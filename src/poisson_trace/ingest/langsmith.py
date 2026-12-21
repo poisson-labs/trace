@@ -52,8 +52,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from poisson_trace.ingest import conversation as conversations
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, case_id, summed_tokens
+from poisson_trace.ingest.rows import (
+    Refusal,
+    Row,
+    Run,
+    ToolCallRecord,
+    case_id,
+    source_id,
+    summed_tokens,
+)
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
 
@@ -984,15 +993,15 @@ def _trace_row(
         failure_kind=kind,
         scores=scores,
         feedback=feedback,
+        source_id=source_id(root.id),
+        started_at=None if start is None else _instant(start),
+        ended=root.ended,
         **signals,
     )
 
 
-def _trace_rows(
-    how: _How, files: Sequence[_File], counts: Counter[str], inputs: dict[str, str]
-) -> tuple[list[Row], list[int]]:
-    """The rows of the run exports, in the order their roots started, and the earliest start
-    of each trace kept."""
+def _runs_once(files: Sequence[_File]) -> list[_Item]:
+    """The runs of every file given, read together. A run given twice is refused."""
     runs = [item for held in files for item in held.runs]
     seen: dict[str, str] = {}
     for item in runs:
@@ -1007,6 +1016,35 @@ def _trace_rows(
                 "would count it twice"
             )
         seen[item.id] = item.file
+    return runs
+
+
+def _picked(
+    how: _How, runs: Sequence[_Item], counts: Counter[str]
+) -> list[tuple[_Item, list[_Item]]]:
+    """The traces that are a row: each trace with one root run that ``--select`` keeps, as its
+    root and its runs."""
+    traces: dict[str, list[_Item]] = {}
+    for item in runs:
+        traces.setdefault(item.trace, []).append(item)
+    counts["traces"] = len(traces)
+    picked: list[tuple[_Item, list[_Item]]] = []
+    for held in traces.values():
+        roots = [item for item in held if item.parent is None]
+        if len(roots) != 1:
+            counts["no root run"] += 1
+        elif how.selected(roots[0].meta):
+            counts["selected"] += 1
+            picked.append((roots[0], held))
+    return picked
+
+
+def _trace_rows(
+    how: _How, files: Sequence[_File], counts: Counter[str], inputs: dict[str, str]
+) -> tuple[list[Row], list[int]]:
+    """The rows of the run exports, in the order their roots started, and the earliest start
+    of each trace kept."""
+    runs = _runs_once(files)
     if how.outcome_from == "status" and not any(item.says_how_it_ended for item in runs):
         raise Refusal(
             "no run of the export carries a status or an error, so --outcome-from status has "
@@ -1016,20 +1054,9 @@ def _trace_rows(
     records = [record for held in files for record in held.feedback]
     for record in records:
         by_run.setdefault(str(record.get("run_id")), []).append(record)
-    traces: dict[str, list[_Item]] = {}
-    for item in runs:
-        traces.setdefault(item.trace, []).append(item)
     counts["runs"] = len(runs)
-    counts["traces"] = len(traces)
     counts["feedback records"] = len(records)
-    picked: list[tuple[_Item, list[_Item]]] = []
-    for held in traces.values():
-        roots = [item for item in held if item.parent is None]
-        if len(roots) != 1:
-            counts["no root run"] += 1
-        elif how.selected(roots[0].meta):
-            counts["selected"] += 1
-            picked.append((roots[0], held))
+    picked = _picked(how, runs, counts)
     if how.case_from == "example" and any(root.shape == "cli" for root, _ in picked):
         raise Refusal(
             "--case-from example needs the dataset example's id, which the langsmith command's "
@@ -1253,6 +1280,195 @@ def _read(ns: argparse.Namespace, files: Sequence[_File]) -> Run:
         files=recorded,
         counts=shown,
         inputs=inputs,
+    )
+
+
+# ---------- one conversation, with its text ----------
+
+
+def _messages(inputs: Any) -> list[Any] | None:
+    """A run's inputs as a list of messages, or None when they hold none: the list under
+    ``messages``, or the one list inside it (a batch of one; a batch of two or more is not
+    read), else the list under ``input`` when its items carry roles."""
+    if not isinstance(inputs, Mapping):
+        return None
+    held = inputs.get("messages")
+    if isinstance(held, list):
+        # a batch is a list of lists of messages; a list of two whose first item is a word is
+        # one message written as a pair
+        if held and all(isinstance(item, list) and not _is_pair(item) for item in held):
+            return list(held[0]) if len(held) == 1 else None
+        return held
+    held = inputs.get("input")
+    carry_roles = isinstance(held, list) and any(
+        isinstance(item, Mapping) and "role" in item for item in held
+    )
+    return held if carry_roles else None
+
+
+def _is_pair(item: Any) -> bool:
+    return isinstance(item, list) and len(item) == 2 and isinstance(item[0], str)
+
+
+def _is_user(message: Any) -> bool:
+    """Whether a message is the customer's: its role is ``user``, its type is ``human``, its
+    serialized id ends in ``HumanMessage``, or it is a pair whose first item is ``user`` or
+    ``human``; each spelt exactly so."""
+    if _is_pair(message):
+        return message[0] in ("user", "human")
+    if not isinstance(message, Mapping):
+        return False
+    if message.get("role") == "user" or message.get("type") == "human":
+        return True
+    named = message.get("id")
+    return isinstance(named, list) and bool(named) and str(named[-1]).endswith("HumanMessage")
+
+
+def _body(message: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Where a message holds its content: under ``kwargs`` when it is a serialized one."""
+    held = message.get("kwargs")
+    return held if isinstance(held, Mapping) else message
+
+
+def _user_text(message: Any) -> str | None:
+    """A user message's text: its content when that is text, else the text of its parts whose
+    type is ``text``, joined by a newline."""
+    if _is_pair(message):
+        content = message[1]
+    else:
+        content = message.get("content")
+        if content is None:
+            content = _body(message).get("content")
+    if isinstance(content, str):
+        return conversations.turn([content])
+    if isinstance(content, list):
+        texts = [
+            part["text"]
+            for part in content
+            if isinstance(part, Mapping)
+            and part.get("type") == "text"
+            and isinstance(part.get("text"), str)
+        ]
+        return conversations.turn(texts) if texts else None
+    return None
+
+
+_TOOL_PARTS = frozenset({"tool_call", "tool_call_response", "tool_use", "tool_result"})
+
+
+def _names_tools(message: Any) -> bool:
+    """Whether a message names a tool call: a tool's own message, one that holds tool calls, or
+    one with a part that is a tool call or a tool's answer."""
+    if not isinstance(message, Mapping):
+        return False
+    body = _body(message)
+    if body.get("role") == "tool" or message.get("type") == "tool":
+        return True
+    calls = body.get("tool_calls")
+    if isinstance(calls, list) and calls:
+        return True
+    content = body.get("content")
+    return isinstance(content, list) and any(
+        isinstance(part, Mapping) and part.get("type") in _TOOL_PARTS for part in content
+    )
+
+
+def _turns_of(messages: Sequence[Any]) -> conversations.Messages:
+    turns = [text for m in messages if _is_user(m) and (text := _user_text(m)) is not None]
+    return conversations.Messages(tuple(turns), any(_names_tools(m) for m in messages))
+
+
+def _loaded(words: Sequence[str]) -> list[_File]:
+    """The files as the import loads them. A file that loads as an experiment page's CSV holds
+    no runs: ``conversation.NoRuns``, whatever else is given beside it."""
+    files: list[_File] = []
+    refused: Refusal | None = None
+    for word in words:
+        try:
+            files.append(_load(Path(word)))
+        except Refusal as e:
+            refused = refused or e
+    if any(held.table for held in files):
+        raise conversations.NoRuns
+    if refused is not None:
+        raise refused
+    return files
+
+
+def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
+    """The conversation whose root run's id, as it is written, is ``asked``: its case, its
+    customer's turns, its tool calls and whether it ended. ``conversation.NoSuch`` with the
+    count of traces read when the files hold none of that id.
+
+    The files are read as the import reads them, up to the traces with one root run that
+    ``--select`` keeps; what the import refuses after that (no status on any run, a case the
+    export cannot give) is not asked. They are then read again, and only the runs of that one
+    trace are taken.
+
+    Turns come from the root run's inputs, else from the trace's ``llm`` runs in start order.
+    Tool calls are the trace's ``tool`` runs in start order, their inputs and outputs as the
+    JSON values they are."""
+    said = usage(ns)
+    if said is not None:
+        raise Refusal(said)
+    how = _how(ns)
+    words = [str(f) for f in ns.files]
+    if _addresses(words):
+        raise Refusal("an address is pulled by the import; this reads files alone")
+    picked = _picked(how, _runs_once(_loaded(words)), Counter())
+    found = [root for root, _ in picked if source_id(root.id) == asked]
+    if not found:
+        raise conversations.NoSuch(len(picked))
+    trace = found[0].trace
+    # the second read: the runs of the one trace, and nothing of any other
+    held = [item for word in words for item in _load(Path(word)).runs if item.trace == trace]
+    (root,) = [item for item in held if item.parent is None]
+    ordered = sorted(held, key=lambda item: (item.start or 0, item.id))
+
+    names_tools = False
+    left_out = 0
+    turns: list[str] = []
+    given = root.doc.get("inputs")
+    of_root = _messages(given)
+    if of_root is not None:
+        read = _turns_of(of_root)
+        turns, names_tools = list(read.turns), read.names_tools
+    if not turns:
+        lists = []
+        for item in ordered:
+            messages = _messages(item.doc.get("inputs")) if item.type == "llm" else None
+            if messages is not None:
+                read = _turns_of(messages)
+                names_tools = names_tools or read.names_tools
+                lists.append(read.turns)
+        turns, left_out = conversations.within(lists, False)
+    calls = tuple(
+        conversations.Call(
+            name=item.name or "tool",
+            arguments=item.doc.get("inputs"),
+            result=item.doc.get("outputs"),
+            status="error" if item.errored else "ok",
+            at=None if item.start is None else _instant(item.start),
+        )
+        for item in ordered
+        if item.type == "tool"
+    )
+    role_less = (
+        of_root is None
+        and given not in (None, {}, "")
+        and not (isinstance(given, Mapping) and given.get("messages") == [])
+    )
+    stamped = any(INPUT_CHARS in item.doc for item in held)
+    return conversations.Read(
+        id=source_id(root.id),
+        case=how.case(root.doc.get("reference_example_id"), root.meta, _keyed_input(root)),
+        turns=tuple(turns),
+        calls=calls,
+        ended=root.ended,
+        setting=conversations.SETTING_PULL if stamped else conversations.SETTING_EXPORT,
+        left_out=left_out,
+        names_tools=names_tools,
+        role_less=role_less,
     )
 
 

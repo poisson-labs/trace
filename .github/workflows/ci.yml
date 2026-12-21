@@ -142,6 +142,15 @@ jobs:
           .venv/bin/poisson-trace --version
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
+      # The lane's check of what poisson-trace conversation asks the system for (no file
+      # written, no socket, no other program) reads a system-call trace, on Linux alone. The
+      # runner's image has no strace, and without it the check fails here instead of skipping.
+      - name: strace, for the system-call check of poisson-trace conversation
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update --quiet --quiet
+          sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
+          strace -V | head -n 1
       - name: Pull-request lane
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: ruff
@@ -252,6 +261,15 @@ jobs:
         run: .venv/bin/python -m pip freeze --exclude-editable
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
+      # The lane's check of what poisson-trace conversation asks the system for (no file
+      # written, no socket, no other program) reads a system-call trace, on Linux alone. The
+      # runner's image has no strace, and without it the check fails here instead of skipping.
+      - name: strace, for the system-call check of poisson-trace conversation
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update --quiet --quiet
+          sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
+          strace -V | head -n 1
       - name: Pull-request lane
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane
@@ -370,6 +388,15 @@ jobs:
           .venv/bin/poisson-tasks --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
         run: .venv/bin/poisson-tasks doctor --fix --yes
+      # The lane's check of what poisson-trace conversation asks the system for (no file
+      # written, no socket, no other program) reads a system-call trace, on Linux alone. The
+      # runner's image has no strace, and without it the check fails here instead of skipping.
+      - name: strace, for the system-call check of poisson-trace conversation
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update --quiet --quiet
+          sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
+          strace -V | head -n 1
       - name: Pull-request lane
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider -m "not math and not lane_j and not slow" tests --durations=50 --durations-min=1.0
       - name: Slow lane

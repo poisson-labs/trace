@@ -101,11 +101,28 @@ def resolve(path: Path | str, tool: str | None = None) -> Resolved:
             f"you mean, one of {', '.join(each)}",
             *(f"poisson-trace runs --store {_quoted(str(folder))}",),
         )
+    return _unstored(folder, name, tool)
+
+
+def _unstored(folder: Path, name: str, tool: str | None) -> Resolved:
+    """What a folder that is no folder of Prove's holds: a saved pull, an unpacked Inspect log,
+    or one tool's result files."""
     if _is_file(folder / PULL):
         return _pull(folder, name, tool)
     if _is_file(folder / "header.json") and _is_dir(folder / "samples"):
         return _inspect(folder, name, tool)
     return _files(folder, name, tool)
+
+
+def files_of(path: Path | str, tool: str) -> tuple[Path, ...]:
+    """The files of ``tool`` the folder at ``path`` holds, as ``resolve`` finds a tool's files,
+    found without asking Prove anything: for a command that reads a tool's files and makes no
+    store. A folder Prove stored is then a folder like any other, and holds no file of the
+    tool's. A ``Refusal`` names the folder."""
+    folder = Path(path)
+    if not _is_dir(folder):
+        raise Refusal(f"there is no folder at {folder}")
+    return _unstored(folder, folder.name or folder.resolve().name, tool).files
 
 
 def _inspect(folder: Path, name: str, tool: str | None) -> Resolved:

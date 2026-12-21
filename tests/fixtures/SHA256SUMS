@@ -1162,3 +1162,11 @@ cd551e7b7f74494e77961c3fb675f69137821724139ac98058c159397fc47c9f  ./saved-0.5.0/
 93974d10032e91b8480132f436730fb196241422a6f38afd8b4d3b2260bb1e56  ./saved-0.5.0/store/.poisson/artifacts/where/c8fb4d225786c661/result.json
 a85d7e01fb70c9631c9a4d4ccee0aa4d1449bd066825185494d01946ccc4fcbf  ./saved-0.5.0/store/.poisson/artifacts/where/c8fb4d225786c661/table.parquet
 4a00a6db42e0b3dcde42a1645c03ec8147f25b905e0c67663ab694243519bfb3  ./saved-0.5.0/store/.poisson/store.json
+b499e2b113e7c49b32b153f9f45a35a8e53194a78011081a345b7c66883e3b9f  ./conversation/MADE.md
+0e38db69a3b706d560a554ba1eeff7f499f670f2eee244e649b5b1f99188dd8b  ./conversation/store-0.2.0/.poisson/store.json
+ed7fae378a05394bff952afd3b1a1b8f39d8ccc3661920087f4b2651726a1444  ./conversation/store-0.2.0/new/episodes/part-00000.parquet
+d5072c25bdbea92e20f4c5d960ec7d140265cea140d8973ea2928bbcad89cbdb  ./conversation/store-0.2.0/new/events.jsonl
+0401cdcca7bbcaa83c61c1794af5bf94a8c0ea9bf2f62f1da81174266e2d9597  ./conversation/store-0.2.0/new/manifest.json
+780819a08765e76489e6731e9c2ab012f09bed2e3a3c57190dd59295aedcbef6  ./conversation/store-0.2.0/old/episodes/part-00000.parquet
+7fc0a3639f598946903fe49536e524843c01d449d571df9a542c5097eb016b55  ./conversation/store-0.2.0/old/events.jsonl
+1f59adba6e999ce3511b7afbb1659e02dfb537a21c3642a4f5565059b002ae4d  ./conversation/store-0.2.0/old/manifest.json

@@ -277,6 +277,37 @@ poisson-trace import langsmith \
 ok  wrote run old-from-the-page to ./store: 10 rows, 10 cases, 1 repeat each; 6 passed, 4 failed
 ```
 
+## Read one conversation with `poisson-trace conversation`
+
+`poisson-trace conversation langsmith` prints one trace of your run exports as one JSON
+document: what the customer wrote, and the tool calls with their inputs and outputs. It is the
+one command that prints text from your traces. It prints to standard output and keeps nothing.
+[The commands](../commands.md#poisson-trace-conversation) shows its form, a document and its
+refusals.
+
+- **What it reads.** Run exports: the API's answers, what `langsmith runs export --full` and
+  `langsmith traces export --full` write, and the raw copy a pull saved. The runs of every
+  file given are read together, so a trace whose root is in one file and whose other runs are
+  in another is one conversation. It never pulls: `langsmith:NAME` in the files' place is
+  refused. The CSV an experiment's page downloads holds no runs, and is refused too.
+- **The id** is the root run's id. Every imported row holds it as `source_id`.
+- **Customer turns** come from the root run's `inputs`, else from the trace's `llm` runs in
+  start order. The messages are the list under `messages`, else the list under `input` when
+  its items carry roles. A message is the customer's when its `role` is `user`, its `type` is
+  `human`, it is a serialized `HumanMessage`, or it is a pair whose first item is `user` or
+  `human`. A root input with no roles, such as `{"question": "..."}`, is never printed: it may
+  be the customer's words or the system's.
+- **Tool calls** are the trace's `tool` runs in start order, with their `inputs` and `outputs`
+  as the JSON values they are.
+
+When the files hold no text, `not_held` says what is missing and `capture_setting` says how to
+get it next time:
+
+| the files | `capture_setting` |
+|---|---|
+| a raw copy a pull saved without `--keep-raw-text` | `poisson-trace import langsmith langsmith:NAME --keep-raw-text` |
+| any other export without inputs and outputs | `langsmith runs export --full` |
+
 ## What this does not do
 
 - It does not run LangSmith, your agent or any model. It reads runs LangSmith already holds,

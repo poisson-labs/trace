@@ -68,6 +68,19 @@ for _label, _argv in (
 ):
     EXTRA[f"labels: {_label}"] = ("repo", "trace", [_argv, [*_argv, "--json"]])
 
+#: The ten cases of the corpus that print the verbs sentence (the bare command's nine and the
+#: word that is no verb): held to main's text with ``conversation`` after ``import`` in it.
+VERB_SENTENCE: tuple[str, ...] = ("verb: none", "bare: plain", "bare: json", "bare: debug", "bare: config=",
+                                  "bare: config", "bare: store", "bare: both", "bare: plain config", "verb: unknown")
+VERBS_NOW = ", import, conversation, doctor, "
+VERBS_THEN = ", import, doctor, "
+
+
+def verbs_unmoved(steps: list[tuple[int, str, str]]) -> list[tuple[int, str, str]]:
+    """Each step's streams with the verbs sentence as main printed it."""
+    return [(code, out.replace(VERBS_NOW, VERBS_THEN), err.replace(VERBS_NOW, VERBS_THEN)) for code, out, err in steps]
+
+
 #: Every case the rule moves: the labels its note names, and each run's count of their failed
 #: tries, by the key the JSON gives the run.
 CHANGED: dict[str, list[dict[str, Any]]] = {

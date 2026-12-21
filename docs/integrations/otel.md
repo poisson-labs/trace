@@ -688,6 +688,76 @@ poisson-trace import otel tests/fixtures/ingest/otel/strands/old.jsonl \
 ok  wrote run old-by-verdict to ./store: 16 rows, 8 cases, 2 repeats each; 6 passed, 10 failed
 ```
 
+## Read one conversation with `poisson-trace conversation`
+
+`poisson-trace conversation otel` prints one conversation of the same files as one JSON
+document: what the customer wrote, and the tool calls with their arguments and results. It is
+the one command that prints text from your traces. It prints to standard output and keeps
+nothing, so everything this page says of what is kept still holds.
+[The commands](../commands.md#poisson-trace-conversation) shows its form, a document and its
+refusals.
+
+Give it the files and the options their import took, and the conversation's id: the trace's
+id under `--episode-from trace`, or the value the traces share under `--episode-from attr:KEY`.
+Every imported row holds it as `source_id`.
+
+**A customer turn** is a message that says its role is `user`, spelt exactly so. The messages
+are read from each trace's root span and from its model calls, at the first of these places
+that holds a list of messages: `gen_ai.input.messages` on the span; the entries under
+`gen_ai.prompt.N`; the span's `gen_ai.user.message` events; OpenInference's entries under
+`llm.input_messages.N`; `gen_ai.input.messages` on an operation-details span event; the span's
+log records, where you give the logs file; and `mlflow.spanInputs`, `traceloop.entity.input`
+or `input.value`, only when it holds a list of messages with roles. An input with no roles is
+never printed: `input.value` is often the system prompt, the earlier replies and the
+customer's words in one text, and nothing in it says which part the customer wrote. `note`
+then says so and `customer_text` is in `not_held`. A simulated user's turn, and every span
+under it, is not read.
+
+**How turns are joined.** A model call usually carries the whole history, so the same turn is
+seen many times. Within one trace, a later list that begins with the turns so far replaces
+them, and a list that does not continue them is left out and counted in `note`: it is another
+context, such as a sub-agent or a guardrail whose prompt the system wrote in the user role. A
+root that holds only the newest turn is joined to the model call that holds the history before
+it. Across the traces of one conversation, each next trace adds what follows the longest run
+of turns it shares with the end of the turns so far.
+
+This rule gets three things wrong. A customer who sends the same message twice in a row, where
+each trace carries only its new message, is read as one turn. A trace that holds many turns
+but whose model calls each carry only the newest message keeps only the first. And where a
+trace's root holds no messages and another context's model call runs first, that call's list
+is taken, and the customer's calls are the ones left out and counted.
+
+**Tool calls** are the ones the row counts: the tool spans in start order, less a handoff
+between agents and a simulated user's. `arguments` is the first the span holds of
+`gen_ai.tool.call.arguments`, `gen_ai.tool.args`, `tool_arguments`, `traceloop.entity.input`,
+`mlflow.spanInputs` and `input.value`, else the `content` of the span's own first
+`gen_ai.tool.message` event. `result` is the first of `gen_ai.tool.call.result`,
+`tool_response`, `traceloop.entity.output`, `mlflow.spanOutputs` and `output.value`, else the
+`message` of the span's own first `gen_ai.choice` event. JSON text of an object or a list is
+printed as that value, and any other text as written. A value nested more than 64 levels deep
+is not read and prints as null. A tool call named only inside a model's messages, with no
+tool span, is not read, and a status message is never a result.
+
+**Logs** are read only from a logs file you give beside the trace file. A span with no
+messages of its own then takes them from its log records: its
+`gen_ai.client.inference.operation.details` records, else its `gen_ai.user.message` records,
+whose text is in the record's body. No file is looked for by its name.
+
+**When text is missing**, `not_held` says what, and `capture_setting` names
+`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`, the one setting printed for every
+instrumentation. Yours may have its own. What the captures behind this page set:
+
+| capture | what it set to record content |
+|---|---|
+| OpenTelemetry's OpenAI instrumentation (the Collector, crash and Datadog captures) | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=span_only` |
+| Microsoft Agent Framework | `enable_instrumentation(enable_sensitive_data=True)`, a call and not a variable |
+| OpenLLMetry | `TRACELOOP_TRACE_CONTENT=true` |
+| OpenLIT | `openlit.init(capture_message_content=True)` |
+| Arize Phoenix, CrewAI, Logfire, MLflow, Strands Agents | nothing: each recorded content with no setting |
+
+A setting says how to get the text next time. It cannot bring back text a trace never
+recorded.
+
 ## What this does not do
 
 - It does not run your agent, a Collector or any tool, and it does not listen on a port. It
@@ -698,7 +768,8 @@ ok  wrote run old-by-verdict to ./store: 16 rows, 8 cases, 2 repeats each; 6 pas
   page gives.
 - It keeps no prompt, message, tool argument, tool result or error text.
 - It does not read logs or metrics, but for evaluation results, and only when you name one
-  with `--outcome-from evaluation:NAME`.
+  with `--outcome-from evaluation:NAME`, and for a conversation's messages, which
+  `poisson-trace conversation` reads from a logs file you give it.
 - It does not guess a conversation, a case or an outcome from a span's name. A web framework
   that marks its request span as failed only for server errors makes a request the agent got
   wrong read as passed: read the outcome from an attribute or a verdicts file there.

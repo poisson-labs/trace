@@ -434,6 +434,8 @@ def _shown(row: Row, named: str | None) -> Row:
 def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
     """A row of a run Trace imported, from the record the writer kept."""
     calls = signals.get("tool_calls")
+    # a record written before the three keys of where a row came from has none of them
+    ended = signals.get("ended")
     return Row(
         str(signals["case"]),
         _str(record.get("outcome")),
@@ -465,6 +467,9 @@ def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
         scores=signals.get("scores") or {},
         feedback=signals.get("feedback") or {},
         signals=tuple(signals.get("signals") or ()),
+        source_id=_str(signals.get("source_id")),
+        started_at=_str(signals.get("started_at")),
+        ended=ended if isinstance(ended, bool) else None,
     )
 
 

@@ -402,6 +402,11 @@ class Row:
     # the behavioural signals, and the spans as records apart from the spans the writer stores
     signals: tuple[str, ...] = ()
     span_records: tuple[SpanRecord, ...] | None = None
+    # where the row came from, for a reader that reads conversations: the conversation's id in
+    # its source as it is written (``source_id``), when it started, in UTC, and whether it ended
+    source_id: str | None = None
+    started_at: str | None = None
+    ended: bool | None = None
 
     def __post_init__(self) -> None:
         put = object.__setattr__
@@ -432,6 +437,10 @@ class Row:
         put(self, "feedback", _feedback(self.feedback))
         put(self, "signals", _signals(self.signals))
         put(self, "span_records", _records("span_records", self.span_records, SpanRecord))
+        _text("source_id", self.source_id)
+        _text("started_at", self.started_at)
+        if self.ended is not None and not isinstance(self.ended, bool):
+            raise TypeError(f"ended is true, false or None, not {self.ended!r}")
 
 
 @dataclass(frozen=True)
@@ -469,6 +478,16 @@ def digest_id(text: str) -> str:
     """``sha256:`` and the first 16 hex characters of the SHA-256 of the text's UTF-8 bytes:
     an identity that holds nothing of the text."""
     return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def source_id(text: str) -> str:
+    """A conversation's id in its source, in its one written form: the text itself when it is
+    printable and at most 80 characters, else its digest, the empty text's included. A text that
+    cannot be encoded as UTF-8 (it holds a lone surrogate) is not printable, and its digest is
+    taken over the bytes the surrogate would be written as."""
+    if text and len(text) <= _OWN_ID and text.isprintable():
+        return text
+    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def case_id(text: str) -> str:
