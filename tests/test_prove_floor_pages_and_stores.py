@@ -237,6 +237,7 @@ MADE_WITH_PROVE = {
     "reader-follow-up/store": "hand-built traces written through Prove's own store by poisson-prove 0.4.0",
     "reader-follow-up/break-store": "hand-built rows with Break's record written through Prove's own store by poisson-prove 0.4.0",
     "reader-follow-up/old-import": "hand-built OTLP spans imported by poisson-trace 0.4.0 through Prove's own store, poisson-prove 0.4.0",
+    "conversation/store-0.2.0": "two runs of committed OTLP spans imported by poisson-trace 0.2.0 from PyPI through Prove's own store, poisson-prove 0.4.0",
 }
 
 
