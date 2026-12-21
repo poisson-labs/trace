@@ -127,7 +127,7 @@ RECORD_KEYS = (
     "wall_time_s", "working_time_s", "ttft_s", "input_chars", "output_chars", "input_tokens",
     "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens", "cost_usd", "steps",
     "horizon", "llm_calls", "tool_call_count", "tool_error_count", "tool_calls", "retries",
-    "score", "scores", "feedback", "signals",
+    "score", "scores", "feedback", "signals", "source_id", "started_at", "ended",
 )
 TOOL_CALL_KEYS = ("name", "status", "duration_s", "error_type", "attempt")
 ERROR_MAX = 240
