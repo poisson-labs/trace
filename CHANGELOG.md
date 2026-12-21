@@ -2,6 +2,36 @@
 
 ## 0.6.0 — unreleased
 
+### Added
+
+- **`poisson-trace conversation` prints one conversation of your trace files.**
+  `poisson-trace conversation READER FILE ... --conversation ID --with-text --json` prints the
+  JSON document `poisson-trace.conversation/1`: what the customer wrote, the tool calls with
+  their arguments and results, whether the conversation ended, and what the files did not
+  hold, with the setting that would make the source hold it. `READER` is `otel` or
+  `langsmith`, and the files are read with the options their import took.
+  `poisson-trace conversation --readers --json` lists the readers. It is the one command that
+  prints text from your traces, and it does so only with `--with-text` on the command line.
+- **It writes nothing.** No store, run, cache, temporary file or errors log is made, no
+  connection is opened and no other program is started. It opens only the files you gave and
+  the config, for reading. Its error lines hold no word from the files and never the
+  conversation's id, and an unexpected failure prints the kind of failure alone.
+- **Every imported row says where it came from.** The row's `poisson.trace-signals/1` record
+  gains three keys at its end: `source_id`, the conversation's id in the files, which is the
+  word `--conversation` takes; `started_at`, when it started; and `ended`, whether it ended.
+  `import otel` and `import langsmith` fill them; every other reader writes them as null.
+- **`poisson-trace.conversation/1` and the imported row's record are named stable** in
+  `docs/handover.md`, beside `poisson-trace.import/1`: within one number their keys are only
+  added. The page now lists the keys of all three.
+
+### Changed
+
+- **A run stored by an earlier version reads unchanged.** Its rows have no `source_id`,
+  `started_at` or `ended`, and no verb needs them. To name a conversation back from a row,
+  import the files again with this version.
+- **Saved verdict ids change.** Saved verdict ids carry Trace's major.minor version, so every
+  id saved by 0.5.3 has a new one when the verdict is saved again by this version.
+
 ### Fixed
 
 - **A blank tool or agent name is passed over.** `import otel` stored a `tool.name`,

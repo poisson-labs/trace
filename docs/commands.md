@@ -1,6 +1,6 @@
 # The commands
 
-`poisson-trace` has twelve verbs. This page shows the help of the command and of every verb,
+`poisson-trace` has thirteen verbs. This page shows the help of the command and of every verb,
 whole and as the installed command prints it, in the order the command lists them. Before the
 verbs, it says what they all share: how a run is named, where the store and the failures come
 from, the forms a result prints in, and the exit codes.
@@ -64,6 +64,9 @@ verbs:
     changes    the inputs whose failure share moved between two runs
     import     read in the results another tool wrote, as one new run of a
                store
+    conversation
+               print one conversation of your trace files as JSON, with its
+               text; nothing is kept
     doctor     whether this environment is ready, and what to run when it is
                not
     handover   check a handover bundle --out wrote: every key of the table
@@ -800,6 +803,191 @@ explains:
 
 LangSmith, Braintrust and Weave can also be pulled with your key, by an address in place of
 the files. Each of the three pages says how.
+
+## `poisson-trace conversation`
+
+`conversation` prints one conversation of your trace files as one JSON document: what the
+customer wrote, the tool calls with their arguments and results, whether the conversation
+ended, and what the files did not hold. This is the one command that prints text from your
+traces. It prints to standard output and keeps nothing.
+
+<!-- command -->
+```
+poisson-trace conversation --help
+```
+
+<!-- output exit=0 -->
+```
+usage: poisson-trace conversation [-h] --conversation ID --with-text --json
+                                  [--readers]
+                                  READER ...
+
+Print one conversation of your trace files to standard output as one JSON document: the
+customer's turns, the tool calls with their arguments and results, whether it ended, and what
+the files did not hold. This is the one command that prints text from your traces. It prints to
+standard output and keeps nothing: no file is written, no store is made, nothing is sent.
+
+The files are read as poisson-trace import READER reads them, so the reader's own options are
+given as they were given to the import; poisson-trace conversation READER --help lists them.
+The conversation is named by its id in the files, which every imported row holds as source_id.
+
+options:
+  -h, --help         show this help message and exit
+  --conversation ID  the conversation's id in the files, as an imported row
+                     holds it in source_id; write --conversation=ID for an id
+                     that begins with - (no default)
+  --with-text        say that the customer's text, the tool arguments and the
+                     tool results are to be printed; without it nothing is
+                     opened and nothing is printed (no default)
+  --json             print the conversation as JSON, the one form it is
+                     printed in (required)
+  --readers          print the readers that read conversations and read no
+                     file; given with --json alone
+
+readers:
+  READER
+    langsmith        LangSmith runs: the API's answers, the langsmith
+                     command's exports and an experiment's CSV.
+    otel             OpenTelemetry traces: OTLP JSON, JSON Lines or protobuf,
+                     in GenAI or OpenInference conventions.
+
+examples:
+  poisson-trace conversation otel traces/new.jsonl --episode-from trace \
+      --case-from attr:case.id --outcome-from status --conversation ID --with-text --json
+  poisson-trace conversation --readers --json
+```
+
+The form is the import's, with three words of its own:
+
+<!-- skip reason="the words in capitals are yours to fill in" -->
+```
+poisson-trace conversation READER FILE [FILE ...] THE-READER-OPTIONS \
+  --conversation ID --with-text --json
+```
+
+- `READER` is `langsmith` or `otel`: the ones that read conversations.
+  `poisson-trace conversation --readers --json` prints them and reads no file.
+- The files, or the one folder in their place, and the reader's own options are the ones the
+  import of those files took: `--episode-from`, `--case-from`, `--outcome-from`, `--select`
+  and the rest, with `[signals]` of `trace.toml` standing in as it does for an import.
+  `poisson-trace conversation READER --help` lists them. `--store` and `--run` are not taken:
+  no run is written.
+- `--conversation ID` names the conversation by its id in the files: the trace's id, the value
+  the traces share under `--episode-from attr:KEY`, or the root run's id. An imported row
+  holds it as `source_id` in its `meta["trace_signals"]` record. Write `--conversation=ID` for
+  an id that begins with `-`.
+- `--with-text` says you want the text printed. Without it the command refuses before it
+  opens any file, the config included. It is read from the command line alone, never from a
+  config or the environment.
+- `--json` is required: JSON is the one form the conversation is printed in.
+
+One conversation of the committed OpenTelemetry capture:
+
+<!-- command -->
+```
+poisson-trace conversation otel tests/fixtures/ingest/otel/crash/crash.jsonl \
+  --episode-from trace --case-from attr:case.id --outcome-from status \
+  --conversation fca45c6569974a933d27d38b52fff29f --with-text --json
+```
+
+<!-- output exit=0 varies -->
+```
+{
+  "schema": "poisson-trace.conversation/1",
+  "reader": "otel",
+  "versions": {
+    "trace": "…",
+    "prove": "…"
+  },
+  "id": "fca45c6569974a933d27d38b52fff29f",
+  "case": "c01",
+  "turns": [
+    "PLANTED-PROMPT-c01 Is widget-c01 in stock, and when does it ship?"
+  ],
+  "tool_calls": [
+    {
+      "name": "check_stock",
+      "arguments": {
+        "item": "widget-c01",
+        "note": "PLANTED-ARG"
+      },
+      "result": "PLANTED-RESULT widget-c01: 7 in stock",
+      "status": "ok",
+      "at": "2026-11-30T15:19:56.638763Z"
+    },
+    {
+      "name": "search_docs",
+      "arguments": {
+        "query": "PLANTED-ARG widget-c01 shipping"
+      },
+      "result": "PLANTED-DOC widget-c01 ships in 2 days from the north warehouse. PLANTED-RESULT",
+      "status": "ok",
+      "at": "2026-11-30T15:19:56.670642Z"
+    }
+  ],
+  "ended": true,
+  "not_held": [],
+  "capture_setting": null,
+  "note": [],
+  "readers": [
+    "langsmith",
+    "otel"
+  ]
+}
+```
+
+What each key holds:
+
+| key | what it is |
+|---|---|
+| `schema` | `poisson-trace.conversation/1`, first |
+| `reader` | the reader that read the files |
+| `versions` | the versions of Trace and Prove that printed it |
+| `id` | the conversation's id, equal to the `--conversation` word |
+| `case` | the case the import writes for this conversation under the same options, or null |
+| `turns` | what the customer wrote, in order: only messages whose role is `user` |
+| `tool_calls` | the tool calls in start order, each with `name`, `arguments`, `result`, `status` (`ok` or `error`) and `at`, its start in UTC |
+| `ended` | whether the conversation ended |
+| `not_held` | which of `customer_text`, `tool_arguments` and `tool_results` the files did not hold |
+| `capture_setting` | the setting that makes the source hold what is missing, or null when nothing is |
+| `note` | fixed sentences with counts, such as how many model calls were left out; never text from the files |
+| `readers` | the readers that read conversations in this install |
+
+`arguments` and `result` are null where the files hold none. A model's replies, system
+instructions, retrieved documents, error messages and every other attribute are never printed.
+The reader's page says where turns and tool text are read from:
+[OpenTelemetry](integrations/otel.md) and [LangSmith](integrations/langsmith.md).
+
+It writes nothing: no store, no run, no cache, no temporary file and no errors log. It opens
+only the files you gave and the config, for reading, opens no connection and starts no other
+program. An unexpected failure prints one line that names the kind of failure and nothing
+else, and exits 3; there is no `--debug` here, since a traceback can carry the text being
+read. Ctrl-C prints a document holding `schema`, the verdict `stopped`, `sentence` and `next`,
+and exits 130.
+
+A refusal is one `error:` line on standard error and nothing on standard output. The line
+never holds a word from the files or the conversation's id. They are checked in this order:
+
+| when | exit code | what the line says |
+|---|---|---|
+| `--readers` with a reader, a file or any option but `--json` | 2 | `--readers` is given with `--json` alone |
+| no `--json` | 2 | conversation prints JSON alone |
+| no reader | 2 | no reader was given, and which it takes |
+| a reader that reads no conversations | 1 | which readers it takes, and the `--readers` command to run next |
+| `--store` or `--run` | 2 | conversation writes no run |
+| `--conversation` left out, given twice, empty, or followed by a word that begins with `-` | 2 | it takes one id, once |
+| no `--with-text` | 1 | what would be printed, and that `--with-text` prints it |
+| a config that cannot be read, a required option left out, a wrong value, an option it does not have | 2 | the parser's own words, as on `import` |
+| an address such as `langsmith:NAME` in the files' place | 1 | it reads files and never pulls |
+| Prove is not installed at a version Trace reads | 1 | as `import` says it, with the command that installs it |
+| a file or folder that is not there or cannot be read | 1 | the first such name, as you wrote it |
+| `langsmith` given an experiment page's CSV | 1 | a CSV holds no runs, so no turns |
+| the reader cannot read the files as given | 1 | `poisson-trace import READER` prints the reason |
+| no conversation of the files has that id | 1 | how many conversations were read |
+
+When the reader cannot read the files, run the import of the same files to see why: its
+refusal names the file, the key or the run, which this command leaves out because they can be
+a customer's own.
 
 ## `poisson-trace doctor`
 
