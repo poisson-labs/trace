@@ -1733,7 +1733,7 @@ def p_ls(folder: Path, name: str = "p-ls.jsonl") -> Planted:
             turns.append(t2)
         rows.append(ls_run(rid(), root, root, "search", "retriever", t0 + 4, t0 + 5, inputs={"query": "stock"},
                            outputs={"documents": [{"page_content": mk("ls", conv, "doc")}]}))
-        shown[conv] = set(turns)
+        shown[conv] = {mk("ls-" + conv, "turn", str(n + 1)) for n in range(len(turns))}
         calls = 0
         if conv == "a":
             rows.append(ls_run(rid(), root, root, "lookup", "tool", t0 + 6, t0 + 6.1,
