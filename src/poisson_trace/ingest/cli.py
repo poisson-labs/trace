@@ -462,7 +462,7 @@ class _Line:
     values ``--conversation`` was given, and ``no_id`` whether it was given with none (a word
     that begins with ``-`` after it is not its value); ``rest`` the line with ``--conversation``
     and its value taken off, so that an id never reaches a parser, whose errors quote the
-    command line."""
+    command line, and ``first_at`` where the first of ``words`` stands in it."""
 
     def __init__(self, args: Sequence[str], valued: set[str]) -> None:
         self.words: list[str] = []
@@ -471,6 +471,7 @@ class _Line:
         self.rest: list[str] = []
         self.help = self.no_id = False
         self.before_help: str | None = None
+        self.first_at: int | None = None
         i = 0
         while i < len(args):
             word = args[i]
@@ -479,6 +480,8 @@ class _Line:
                 self.rest += args[i:]
                 break
             if not word.startswith("-") or word == "-":
+                if self.first_at is None:
+                    self.first_at = len(self.rest)
                 self.words.append(word)
                 self.rest.append(word)
                 i += 1
@@ -548,8 +551,8 @@ def _converse(session: look.Session) -> int:
     if "--with-text" not in line.given:
         raise look.Refused(_WITH_TEXT)
     # from here the config and the files may be opened: the caller asked for the text
-    args = list(line.rest)
-    args.remove(tool)
+    # the reader word is taken off where it stands: the same word may be an option's value
+    args = [word for at, word in enumerate(line.rest) if at != line.first_at]
     word = _config_word(args)
     try:
         config = api.load_config(word) if word is not None else api._config_here()
