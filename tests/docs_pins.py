@@ -305,7 +305,7 @@ TOP_SENTENCE = "Poisson Trace reads the runs Prove has stored and " + TOP_SAYS
 #: order; and the nine invocations of the corpus that print it.
 _NO_VERB = "error: no verb was given; the verbs are "
 VERBS_MAIN = "init, runs, name, where, compare, fix-check, changes, handover, import, doctor, ui and report"
-VERBS_SAID = "init, runs, name, where, compare, fix-check, changes, import, doctor, handover, ui and report"
+VERBS_SAID = "init, runs, name, where, compare, fix-check, changes, import, conversation, doctor, handover, ui and report"
 NO_VERB_MAIN = _NO_VERB + VERBS_MAIN
 NO_VERB = _NO_VERB + VERBS_SAID
 #: The refusal of a word that is no verb, which names the word and lists the verbs the same
