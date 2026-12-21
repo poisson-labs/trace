@@ -1,0 +1,79 @@
+{
+  "axis_types": {
+    "case": "categorical"
+  },
+  "backend": "import:otel",
+  "created_at": "2026-11-30T15:00:00Z",
+  "declared": null,
+  "environment": {
+    "import": {
+      "declared": {
+        "case_from": "attr:case.id",
+        "conventions": [
+          "gen_ai"
+        ],
+        "episode_from": "trace",
+        "failed": [
+          "fail"
+        ],
+        "never_ended": "no-outcome",
+        "outcome_from": "attr:eval.outcome",
+        "schema_urls": [
+          "https://opentelemetry.io/schemas/1.37.0"
+        ],
+        "scopes": [
+          "opentelemetry.util.genai.handler 1.1b0",
+          "stock-desk"
+        ]
+      },
+      "files": [
+        {
+          "name": "old.jsonl",
+          "sha256": "93753d5f2561d90f75a36071ac45fb08bf75e693ad3c86a16f192ed1d9cbd7af"
+        }
+      ],
+      "poisson_trace": "0.2.0",
+      "started_from": "given",
+      "taxonomy_sha256": "0c4fdf47aa7f7f88f5f1c3712bd2f662d8aafac08e6dfa50a84107c2c75706ba",
+      "tool": "otel"
+    }
+  },
+  "poisson_prove_version": "0.4.0",
+  "produced_by": {
+    "from": [
+      {
+        "name": "old.jsonl",
+        "sha256": "93753d5f2561d90f75a36071ac45fb08bf75e693ad3c86a16f192ed1d9cbd7af"
+      }
+    ],
+    "options": {
+      "case_from": "attr:case.id",
+      "conventions": [
+        "gen_ai"
+      ],
+      "episode_from": "trace",
+      "failed": [
+        "fail"
+      ],
+      "never_ended": "no-outcome",
+      "outcome_from": "attr:eval.outcome",
+      "schema_urls": [
+        "https://opentelemetry.io/schemas/1.37.0"
+      ],
+      "scopes": [
+        "opentelemetry.util.genai.handler 1.1b0",
+        "stock-desk"
+      ]
+    },
+    "reader": "otel",
+    "tool": "poisson-trace",
+    "version": "0.2.0"
+  },
+  "retain_traces_for": null,
+  "run_id": "old",
+  "run_salt": "import",
+  "schema_version": 1,
+  "status": "complete",
+  "t_unit": "steps",
+  "target_id": "import/otel"
+}

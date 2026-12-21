@@ -1,0 +1,15 @@
+{
+  "format": "poisson.store/1",
+  "created_by": {
+    "tool": "poisson-trace",
+    "version": "0.2.0"
+  },
+  "created_at": "2026-12-21T03:02:18Z",
+  "writers": [
+    {
+      "tool": "poisson-trace",
+      "version": "0.2.0",
+      "first_write": "2026-12-21T03:02:18Z"
+    }
+  ]
+}
