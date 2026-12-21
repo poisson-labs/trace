@@ -134,7 +134,7 @@ WAITING = ("on-a-pull-request.md", "sending-results.md")
 DOCS_SET = ("commands.md", "config.md", "how-it-decides.md", "handover.md", "app.md", "python.md", "setup-with-your-agent.md")
 STANDARDS = ("cli-look.md",)
 #: The verbs, in the order the top help lists them.
-VERBS = ("init", "runs", "name", "where", "compare", "fix-check", "changes", "import", "doctor", "handover", "ui", "report")
+VERBS = ("init", "runs", "name", "where", "compare", "fix-check", "changes", "import", "conversation", "doctor", "handover", "ui", "report")
 
 
 def recipe(name: str) -> Path:

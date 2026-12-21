@@ -27,7 +27,7 @@ def test_tf5_3_that_order_is_the_top_help_s(tmp_path: Path) -> None:
     listed = [line.split()[0] for line in lines[lines.index("verbs:") + 2:lines.index("examples:")] if re.match(r"^    \S", line)]
     assert tuple(listed) == VERBS
     assert NO_VERB.endswith(" " + ", ".join(VERBS[:-1]) + " and " + VERBS[-1])
-    assert sorted(re.split(r", | and ", NO_VERB_MAIN.split(" are ")[1])) == sorted(VERBS) and NO_VERB_MAIN != NO_VERB, "the same twelve verbs"
+    assert sorted(re.split(r", | and ", NO_VERB_MAIN.split(" are ")[1])) == sorted(VERBS) and NO_VERB_MAIN != NO_VERB, "the same thirteen verbs"
 
 
 def test_tf5_3_no_text_the_package_can_print_names_the_old_folder() -> None:
