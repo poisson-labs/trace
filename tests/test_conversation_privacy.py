@@ -227,8 +227,9 @@ def test_cv_26_the_disk_is_unchanged_by_a_refusal(tmp_path: Path, name: str) -> 
 def test_cv_26_the_disk_is_unchanged_by_a_failure_or_ctrl_c(tmp_path: Path, fail_with: str, code: int) -> None:
     parent, env = _parent(tmp_path)
     p = p_otel(parent / "p")
+    cwd = _cwd(parent)
     before = snapshot(parent)
-    run = audited(p.argv("conv-a"), cwd=_cwd(parent), env=env, fail_on=p.files[0], fail_with=fail_with,
+    run = audited(p.argv("conv-a"), cwd=cwd, env=env, fail_on=p.files[0], fail_with=fail_with,
                   marker=mk("planted", "failure"))
     assert run.code == code, run.err
     assert snapshot(parent) == before
