@@ -25,7 +25,7 @@ SPAN_TYPE = "mlflow.spanType"
 INPUTS = "mlflow.spanInputs"
 OUTPUTS = "mlflow.spanOutputs"
 OUTCOME = "eval.outcome"
-#: More levels of arrays than the reader decodes (it reads 10,000).
+#: More levels of arrays than the reader decodes in JSON text (it reads 64).
 TOO_DEEP = "[" * 10_001 + "]" * 10_001
 
 

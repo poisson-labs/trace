@@ -125,7 +125,10 @@ poisson-trace import braintrust FILE [FILE ...] --store ROOT --run NAME
   token, the tokens and cost of its model calls, its steps, its tool calls and retries, the
   lengths of its input and output, and the name of the exception and the kind of step a
   failure came from. The spans that score a case are not counted as its steps. What an export
-  does not hold is recorded as not recorded, never as zero.
+  does not hold is recorded as not recorded, never as zero. Tokens in, tokens out and tokens in
+  all are each summed over the model calls that recorded any of the three, and are known only
+  when every one of them recorded it: a model call that left one out leaves it not recorded for
+  the case.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root span holds that value.
 - The start is the earliest span's start.
 

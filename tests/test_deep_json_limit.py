@@ -3,7 +3,8 @@
 Python's JSON decoder stops at a depth of its own: about 1,000 levels on Python 3.11 and 10,000 on
 3.12 and 3.13, which count levels, and wherever the C stack runs out on 3.14, which counts none and
 reads more than 100,000 levels on a stack of 16 MB. An import may not answer by which of them runs
-it, so the reader stops at 10,000 levels on every one.
+it, so the reader stops a line or a document of the file at 10,000 levels on every one, and JSON
+text inside an attribute at 64 levels, counted before it is decoded.
 
 A decoder that counts no levels is stood in for here, so that these tests say the same on every
 Python: where the real decoder stops, the stand-in reads on, as 3.14's does on a deep enough stack.
@@ -26,8 +27,10 @@ from reader_follow_up_support import OTLP
 from signals_support import run_import
 
 RUN = "r"
-#: The most levels of arrays and objects the reader decodes.
+#: The most levels of arrays and objects the reader decodes in a line or a document of a file.
 LEVELS = 10_000
+#: The most levels of arrays and objects the reader decodes in JSON text inside an attribute.
+TEXT_LEVELS = 64
 T0 = 1_780_000_000_000 * MS
 #: A run of arrays nested past what any counting decoder is sure to read.
 _RUN = re.compile(r"\[{900,}\]{900,}")
@@ -98,7 +101,7 @@ def test_deep_input_is_refused_whatever_the_decoder_reads(tmp_path: Path, name: 
 
 
 @pytest.mark.usefixtures("uncounted")
-@pytest.mark.parametrize(("levels", "unread"), [(LEVELS, 0), (LEVELS + 1, 1)])
+@pytest.mark.parametrize(("levels", "unread"), [(TEXT_LEVELS, 0), (TEXT_LEVELS + 1, 1)])
 @pytest.mark.parametrize("beside", ["", "[],{},"], ids=["alone", "beside others"])
 def test_a_string_attribute_is_read_to_the_limit_and_no_further(
         tmp_path: Path, levels: int, unread: int, beside: str) -> None:

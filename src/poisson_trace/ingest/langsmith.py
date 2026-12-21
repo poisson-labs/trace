@@ -53,7 +53,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, case_id
+from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, case_id, summed_tokens
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
 
@@ -861,15 +861,14 @@ def _usage_signals(
     root: _Item, llms: Sequence[_Item], cost_field: str
 ) -> tuple[dict[str, Any], dict[str, str]]:
     """Tokens and cost, summed over the trace's model calls, else the root's own figures (a
-    pull of roots alone); and where each was read from. What no run recorded stays None."""
+    pull of roots alone); and where each was read from. What no run recorded stays None, and so
+    does a count one model call that recorded counts left out (``summed_tokens``)."""
     signals: dict[str, Any] = dict.fromkeys(_TOKENS)
     sources: dict[str, str] = {}
-    each = [llm.tokens() for llm in llms]
-    for name in _TOKENS:
-        counted = [n for n in (tokens[name] for tokens in each) if n is not None]
-        if counted:
-            signals[name] = sum(counted)
-            sources["tokens_from"] = "llm runs"
+    summed = summed_tokens(llm.tokens() for llm in llms)
+    if summed is not None:
+        signals.update(summed)
+        sources["tokens_from"] = "llm runs"
     if "tokens_from" not in sources:
         own = root.tokens()
         if any(v is not None for v in own.values()):
