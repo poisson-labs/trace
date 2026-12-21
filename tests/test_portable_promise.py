@@ -36,8 +36,8 @@ JSON_TEXT = "cd6a95146770cb215d1f4fea32c2576ecd64177a24edf88fb3f868523bbe3536"
 #: The tests that hold each document's public keys, and their lines: main's, but for the two the
 #: promise of ``import/1``, ``ui/1`` and the ``trace`` key changed.
 KEY_TESTS = {
-    "tests/json_promise_pins.py": "52fb855e87a1b9eebfe9cb7d979912fa2f04b08c1bccb7df369a0ad84028b605",
-    "tests/test_json_promise.py": "1e58afeb14c2362317fdfbdf9840b8b76342f1403df79552ebf20ca00e8b1fef",
+    "tests/json_promise_pins.py": "5502ebeaf24ae3aee33b2c7c8c6283a87030abddbf3ca153eaee649535c1227d",
+    "tests/test_json_promise.py": "6c797d4952db208ba982e19eb7ffba7d60d6602981cbd3232da2c57a1e5ab924",
     "tests/test_steps_timings_promise.py": "1c3a594b9e71f1f605643c18f35147bf3c51c24cd3a47692f28e6d8403942f20",
 }
 #: Every schema id that ``src/`` and ``docs/`` name.
