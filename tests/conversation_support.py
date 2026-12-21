@@ -419,11 +419,26 @@ def _file_bytes(path: Path) -> list[tuple[Path, bytes]]:
         return [pair for p in sorted(q for q in path.iterdir() if q.is_file()) for pair in _file_bytes(p)]
     data = path.read_bytes()
     if path.suffix == ".zst":
-        import zstandard
-
-        with zstandard.ZstdDecompressor().stream_reader(data) as reader:
-            data = reader.read()
+        data = _unzstd(data)
     return [(path, data)]
+
+
+def _unzstd(data: bytes) -> bytes:
+    """A Zstandard file: one stream (it starts with the Zstandard magic), or the Collector's
+    batches, each compressed alone after its 4-byte big-endian length, joined by line ends."""
+    import io
+
+    import zstandard
+
+    if data[:4] == b"\x28\xb5\x2f\xfd":
+        with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(data), read_across_frames=True) as reader:
+            return bytes(reader.read())
+    out, at = [], 0
+    while at < len(data):
+        size = int.from_bytes(data[at:at + 4], "big")
+        out.append(zstandard.ZstdDecompressor().decompress(data[at + 4:at + 4 + size], max_output_size=1 << 30))
+        at += 4 + size
+    return b"\n".join(b.rstrip(b"\n") for b in out) + b"\n"
 
 
 def _documents(path: Path, data: bytes) -> list[dict[str, Any]]:
