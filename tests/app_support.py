@@ -216,7 +216,7 @@ RESULT_FILES = (
 )
 
 # the verbs in the top help's order, as TF5-3 holds the refusal
-NO_VERB = "error: no verb was given; the verbs are init, runs, name, where, compare, fix-check, changes, import, doctor, handover, ui and report"
+NO_VERB = "error: no verb was given; the verbs are init, runs, name, where, compare, fix-check, changes, import, conversation, doctor, handover, ui and report"
 NO_TEXTUAL = "error: the terminal app cannot start: Textual cannot be imported"
 KEPT_NONE = "stopped  interrupted; nothing was saved, named or imported"
 KEPT = "stopped  interrupted; kept "
