@@ -202,10 +202,14 @@ def clean_env(**extra: str) -> dict[str, str]:
 def child(argv: Sequence[Any], *, cwd: Path, env: Mapping[str, str] | None = None,
           prove: str = "present", timeout: int = 300) -> tuple[int, bytes, bytes]:
     """``poisson-trace conversation ARGV…`` in a fresh interpreter: exit code and the raw bytes of
-    both streams. ``prove`` ``absent`` makes ``poisson_prove`` unimportable."""
+    both streams. ``prove`` ``absent`` makes ``poisson_prove`` unimportable, and a version puts a
+    stand-in ``poisson_prove`` of that version first."""
     head = "import sys\n"
     if prove == "absent":
         head += "sys.modules['poisson_prove'] = None\n"
+    elif prove != "present":
+        head += ("import types\nfake = types.ModuleType('poisson_prove')\n"
+                 f"fake.__version__ = {prove!r}\nsys.modules['poisson_prove'] = fake\n")
     body = head + "from poisson_trace.cli import main\nsys.exit(main(sys.argv[1:]))\n"
     proc = subprocess.run([sys.executable, "-c", body, VERB, *[str(a) for a in argv]], capture_output=True,
                           cwd=cwd, env=dict(clean_env() if env is None else env), timeout=timeout)
@@ -2530,3 +2534,134 @@ def strace_failures(log: str) -> list[str]:
         elif call in ("clone", "clone3") and "CLONE_THREAD" not in body:
             out.append(body)
     return out
+
+
+# ---------- the refusals, one or more lines for each ----------
+
+
+@dataclass
+class RefusalCase:
+    """A command line that ends in refusal ``row``: its words, the files it gives, its config,
+    how Prove is (``present``, ``absent`` or a version), and the folder to run it from."""
+
+    name: str
+    row: int
+    argv: list[str]
+    cwd: Path
+    given: list[Path] = field(default_factory=list)
+    config: Path | None = None
+    prove: str = "present"
+    expected: str | None = None
+    secrets: set[str] = field(default_factory=set)
+
+
+TAIL = ["--with-text", "--json"]
+
+
+def refusal_cases(folder: Path) -> list[RefusalCase]:
+    """Every refusal in the order they are checked, each with the lines that make it, built in
+    ``folder`` on P-otel, P-ls, P-refuse and the experiment page's CSV."""
+    folder.mkdir(parents=True, exist_ok=True)
+    p = p_otel(folder / "p-otel")
+    q = p_ls(folder / "p-ls")
+    pf, qf = str(p.files[0]), str(q.files[0])
+    secrets = p.markers | q.markers | set(p.conversations) | set(q.conversations)
+    a = "conv-a"
+    qa = next(iter(q.conversations))
+    cases: list[RefusalCase] = []
+
+    def add(name: str, row: int, argv: list[str], *, given: Sequence[Path | str] = (), expected: str | None = None,
+            config: Path | None = None, prove: str = "present", cwd: Path = folder) -> None:
+        cases.append(RefusalCase(name, row, [str(w) for w in argv], cwd, [Path(g) for g in given], config, prove,
+                                 expected, secrets))
+
+    otel_line = ["otel", pf, *p.declarations, f"--conversation={a}"]
+    add("readers with a reader", 1, ["--readers", "otel", "--json"], expected=refusal(1))
+    add("readers with a file", 1, ["--readers", pf, "--json"], expected=refusal(1))
+    add("readers with another option", 1, ["--readers", "--json", "--with-text"], expected=refusal(1))
+    add("no json", 2, [*otel_line, "--with-text"], given=[pf], expected=refusal(2))
+    add("no reader", 3, [f"--conversation={a}", *TAIL], expected=refusal(3))
+    add("a reader of results", 4, ["junit", pf, f"--conversation={a}", *TAIL], expected=refusal(4, reader="junit"))
+    add("no such reader", 4, ["nope", pf, f"--conversation={a}", *TAIL], expected=refusal(4, reader="nope"))
+    add("store", 5, [*otel_line, *TAIL, "--store", str(folder / "a-store")], given=[pf], expected=refusal(5))
+    add("run", 5, [*otel_line, *TAIL, "--run", "r"], given=[pf], expected=refusal(5))
+    add("conversation left out", 6, ["otel", pf, *p.declarations, *TAIL], given=[pf], expected=refusal(6))
+    add("conversation twice", 6, [*otel_line, f"--conversation={a}", *TAIL], given=[pf], expected=refusal(6))
+    add("conversation empty", 6, ["otel", pf, *p.declarations, "--conversation=", *TAIL], given=[pf],
+        expected=refusal(6))
+    add("conversation then a dash word", 6, ["otel", pf, *p.declarations, "--conversation", "-x", *TAIL], given=[pf],
+        expected=refusal(6))
+    add("no with-text", 7, [*otel_line, "--json"], given=[pf], expected=refusal(7))
+    bad = folder / "bad-config"
+    bad.mkdir(exist_ok=True)
+    broken = bad / "trace.toml"
+    broken.write_text("[signals\nthis is not toml\n", encoding="utf-8")
+    add("config not read", 8, [*otel_line, *TAIL], given=[pf], config=broken, cwd=bad)
+    add("a declaration missing", 8, ["otel", pf, "--case-from", "attr:case.id", "--outcome-from", "status",
+                                     f"--conversation={a}", *TAIL], given=[pf])
+    add("a wrong value", 8, ["otel", pf, *p.declarations, "--never-ended", "sometimes", f"--conversation={a}", *TAIL],
+        given=[pf])
+    add("an option it does not have", 8, [*otel_line, *TAIL, "--frobnicate"], given=[pf])
+    add("debug", 8, [*otel_line, *TAIL, "--debug"], given=[pf])
+    add("a folder with other files", 8, ["otel", str(folder / "p-otel"), pf, *p.declarations, f"--conversation={a}",
+                                         *TAIL], given=[folder / "p-otel"])
+    add("an address", 9, ["langsmith", "langsmith:my-project", *q.declarations, f"--conversation={qa}", *TAIL],
+        expected=refusal(9))
+    add("prove absent", 10, [*otel_line, *TAIL], given=[pf], prove="absent")
+    add("prove too old", 10, [*otel_line, *TAIL], given=[pf], prove="0.1.0")
+    add("a file not there", 11, ["otel", "missing.jsonl", *p.declarations, f"--conversation={a}", *TAIL],
+        expected=refusal(11, name="missing.jsonl"))
+    for csv in sorted((LS / "ui").glob("*.csv"))[:1]:
+        add("the page's csv", 12, ["langsmith", str(csv), *q.declarations, f"--conversation={qa}", *TAIL], given=[csv],
+            expected=refusal(12))
+        add("the page's csv beside a run export", 12, ["langsmith", qf, str(csv), *q.declarations,
+                                                       f"--conversation={qa}", *TAIL], given=[qf, csv],
+            expected=refusal(12))
+    for case in ("not-export", "ls-twice", "no-key", "empty", "empty-folder", "prove-folder"):
+        r = p_refuse(folder / f"refuse-{case}", case)
+        add(f"reader: {case}", 13, [*r.argv()], given=r.files, expected=refusal(13, reader=r.reader))
+    add("reader: select keeps none", 13, [*otel_line, "--select", "attr:case.id=c99", *TAIL], given=[pf],
+        expected=refusal(13, reader="otel"))
+    add("no such conversation", 14, ["otel", pf, *p.declarations, "--conversation=conv-z", *TAIL], given=[pf],
+        expected=refusal(14, n=3))
+    add("no such run", 14, ["langsmith", qf, *q.declarations, f"--conversation={run_uuid(999)}", *TAIL], given=[qf],
+        expected=refusal(14, n=3))
+    return cases
+
+
+def run_case(case: RefusalCase) -> tuple[int, str, str]:
+    """A refusal case's exit code and streams: in this process, or in a child where Prove is not
+    as installed."""
+    if case.prove == "present":
+        ran = conversation(case.cwd, *case.argv)
+        return ran.code, ran.out, ran.err
+    code, out, err = child(case.argv, cwd=case.cwd, prove=case.prove)
+    return code, out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+
+
+#: The parser's own words each line it refuses holds.
+PARSER_WORDS = {
+    "config not read": "trace.toml",
+    "a declaration missing": "the following arguments are required: --episode-from",
+    "a wrong value": "--never-ended",
+    "an option it does not have": "unrecognized arguments: --frobnicate",
+    "debug": "unrecognized arguments: --debug",
+    "a folder with other files": "a folder is given alone",
+}
+
+
+def assert_refused(case: RefusalCase, code: int, out: str, err: str) -> None:
+    """The case's refusal: its exit code, nothing on standard output, and its words: fixed words
+    byte for byte, the parser's words for a line it refuses, Prove's words and next lines for
+    a missing or old Prove."""
+    assert (code, out) == (REFUSALS[case.row].code, ""), (code, out[:200], err)
+    if case.expected is not None:
+        assert err == case.expected
+    elif case.row == 8:
+        assert err.startswith(("usage:", "error:")) and PARSER_WORDS[case.name] in err, err
+    else:
+        from poisson_trace import look
+
+        lines = err.splitlines()
+        assert lines and lines[0].startswith("error: ") and "poisson-prove" in lines[0], err
+        assert [line.removeprefix("  next: ") for line in lines[1:]] == list(look.prove_nexts())

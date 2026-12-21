@@ -14,7 +14,8 @@ What it is told comes in the environment variable ``CONVERSATION_AUDIT``, a JSON
 - ``fail_on``, ``fail_with``: the path of a trace file and ``error`` or ``interrupt``: the first
   time it is opened for reading, the open raises ``PlantedReadFailure`` (its message ``marker``)
   or ``KeyboardInterrupt``.
-- ``prove``: ``absent`` makes ``poisson_prove`` unimportable.
+- ``prove``: ``absent`` makes ``poisson_prove`` unimportable; a version puts a stand-in
+  ``poisson_prove`` of that version first.
 """
 
 from __future__ import annotations
@@ -104,8 +105,15 @@ def main() -> None:
             raise planted(told.get("marker", "planted"))
 
     sys.addaudithook(hook)
-    if told.get("prove") == "absent":
+    prove = told.get("prove") or "present"
+    if prove == "absent":
         sys.modules["poisson_prove"] = None  # type: ignore[assignment]
+    elif prove != "present":
+        import types
+
+        fake = types.ModuleType("poisson_prove")
+        fake.__version__ = prove  # type: ignore[attr-defined]
+        sys.modules["poisson_prove"] = fake
     if told.get("patch"):
         import socket
         import subprocess
@@ -116,7 +124,7 @@ def main() -> None:
         socket.socket.__init__ = refuse  # type: ignore[method-assign]
         subprocess.Popen.__init__ = refuse  # type: ignore[method-assign]
         os.system = refuse  # type: ignore[assignment]
-        if told.get("prove") != "absent":
+        if prove == "present":
             # Prove's store module is patched as it is imported, if the command imports it: importing
             # it here would raise the events of its own imports (NumPy, pandas) in every run
             sys.meta_path.insert(0, _PatchStore(refuse))
