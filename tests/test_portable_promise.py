@@ -43,7 +43,8 @@ KEY_TESTS = {
 #: Every schema id that ``src/`` and ``docs/`` name.
 SCHEMAS = frozenset({
     "poisson-trace.changes/2", "poisson-trace.chart/1", "poisson-trace.compare/1", "poisson-trace.doctor/1",
-    "poisson-trace.fix-check/2", "poisson-trace.handover/1", "poisson-trace.import/1", "poisson-trace.init/1",
+    "poisson-trace.conversation/1", "poisson-trace.fix-check/2", "poisson-trace.handover/1",
+    "poisson-trace.import/1", "poisson-trace.init/1",
     "poisson-trace.runs/1", "poisson-trace.ui/1", "poisson-trace.where/1",
 })
 PROMISE = ("The same inputs give the same bytes on macOS and on Linux, on every Python Trace declares, and "
