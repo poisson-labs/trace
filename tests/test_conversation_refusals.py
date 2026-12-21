@@ -207,7 +207,8 @@ def _ls_no_status(folder: Path) -> Path:
     p = p_ls(folder, "no-status.jsonl")
     rows = [json.loads(line) for line in p.files[0].read_text(encoding="utf-8").splitlines()]
     for r in rows:
-        r["status"], r["error"] = "", None
+        r["status"] = ""
+        r.pop("error", None)
         if r["end_time"] is None:
             r["end_time"] = r["start_time"] or "2026-11-09T20:00:00.000000Z"
         if r["start_time"] is None:
