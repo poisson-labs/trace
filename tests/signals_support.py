@@ -116,6 +116,7 @@ NEW_FIELDS = (
     "working_time_s", "ttft_s", "input_chars", "output_chars", "input_tokens", "output_tokens",
     "cached_tokens", "reasoning_tokens", "total_tokens", "cost_usd", "steps", "horizon",
     "llm_calls", "tool_calls", "retries", "scores", "feedback", "signals", "span_records",
+    "source_id", "started_at", "ended",
 )
 OLD_FIELDS = ("case", "outcome", "error", "score", "spans", "detail")
 
