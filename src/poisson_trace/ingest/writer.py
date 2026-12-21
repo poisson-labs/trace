@@ -39,13 +39,14 @@ from pathlib import Path
 from typing import Any
 
 from poisson_prove.store import EpisodeRecord, RunManifest, Store, config_hash
-from poisson_prove.trace import CONTENT_KEYS, OBSERVATION_KEYS, Trace, from_otel
+from poisson_prove.trace import Trace, from_otel
 
 import poisson_trace
 from poisson_trace import saved
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.rows import STARTED_FROM, Refusal, Row, Run, zone_of
+from poisson_trace.ingest.rows import STARTED_FROM, Refusal, Row, Run, source_id, zone_of
 from poisson_trace.ingest.taxonomy import Budgets, Rule, classify, taxonomy_sha256
+from poisson_trace.kinds import without_content as _without_content
 from poisson_trace.look import why
 from poisson_trace.names import taken
 
@@ -81,6 +82,9 @@ RECORD_KEYS: tuple[str, ...] = (
     "scores",
     "feedback",
     "signals",
+    "source_id",
+    "started_at",
+    "ended",
 )
 #: The fields of the record copied from the row under their own name.
 _COPIED: tuple[str, ...] = (
@@ -118,47 +122,9 @@ class Written:
     no_outcome: Mapping[str, int]
 
 
-def _is_content(key: Any) -> bool:
-    return key in CONTENT_KEYS or key in OBSERVATION_KEYS
-
-
-def _without_content(span: Mapping[str, Any]) -> dict[str, Any]:
-    """The span with every attribute dropped whose key is one of Prove's content keys. The
-    list of content keys is Prove's and exists once."""
-    out = dict(span)
-    attributes = out.get("attributes")
-    if isinstance(attributes, Mapping):
-        out["attributes"] = {k: v for k, v in attributes.items() if not _is_content(k)}
-    elif isinstance(attributes, (list, tuple)):
-        out["attributes"] = [
-            item
-            for item in attributes
-            if not (isinstance(item, Mapping) and _is_content(item.get("key")))
-        ]
-    return out
-
-
 def _leaves(trace: Trace) -> int:
     parents = {span.parent_id for span in trace.spans}
     return sum(1 for span in trace.spans if span.span_id not in parents)
-
-
-def read_back(spans: Sequence[Mapping[str, Any]]) -> tuple[list[tuple[str, str | None, str]], int]:
-    """What Prove makes of the spans a reader hands the writer, before any is written: each
-    span Prove keeps, as its id, its parent's id and its kind, in the order kept, and how many
-    it dropped. A reader that counts model calls, tool calls and steps reads them from here,
-    so its counts and the stored trace are one reading of the spans; here so that this module
-    stays the one under ``ingest/`` that imports ``poisson_prove``."""
-    trace = from_otel([_without_content(span) for span in spans])
-    return [(span.span_id, span.parent_id, span.kind) for span in trace.spans], trace.dropped
-
-
-def stored_spans(spans: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """The spans a reader hands the writer as Prove stores them, each a mapping in the order
-    kept, and how many Prove dropped: what ``where`` later reads of the conversation, so that a
-    reader that tells whose a span is, or what it is, reads it as the clock will."""
-    trace = from_otel([_without_content(span) for span in spans])
-    return [dict(span) for span in trace.to_dict()["spans"]], trace.dropped
 
 
 def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
@@ -197,6 +163,9 @@ def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
     record["scores"] = dict(row.scores)
     record["feedback"] = dict(row.feedback)
     record["signals"] = list(row.signals)
+    record["source_id"] = None if row.source_id is None else source_id(row.source_id)
+    record["started_at"] = row.started_at
+    record["ended"] = row.ended
     return record
 
 

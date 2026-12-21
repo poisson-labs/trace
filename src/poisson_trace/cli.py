@@ -1,5 +1,6 @@
 """The console script: ``poisson-trace init``, ``runs``, ``name``, ``where``, ``compare``,
-``fix-check``, ``changes``, ``handover``, ``import``, ``doctor``, ``ui`` and ``report``.
+``fix-check``, ``changes``, ``handover``, ``import``, ``conversation``, ``doctor``, ``ui`` and
+``report``.
 
 A thin caller of the Python API: it reads the command line, calls the verb's one function in
 ``poisson_trace.api`` (``init``, ``doctor`` and ``report`` in
@@ -9,6 +10,8 @@ reads, writes and lists no file itself.
 
 ``import`` is the import's own command (``poisson_trace.ingest.cli``), handed every word of the
 command line but ``import`` itself, so that it prints what ``poisson-trace-import`` prints.
+``conversation`` is handed to the same module the same way: it takes each reader's own options,
+as the import does.
 
 The command line is read first, so ``--help`` and ``--version`` need nothing installed; the
 check that ``poisson_prove`` is present at the version this package reads is the API's, and
@@ -28,8 +31,11 @@ from typing import Any
 from poisson_trace import api, commands, look
 
 _NAMED = (
-    "init, runs, name, where, compare, fix-check, changes, import, doctor, handover, ui and report"
+    "init, runs, name, where, compare, fix-check, changes, import, conversation, doctor, "
+    "handover, ui and report"
 )
+# the verbs handed, with every other word of the command line, to the import's own module
+_HANDED = ("import", "conversation")
 # the column the top help's words start at; the bare command's two options are too long for it
 # and print their helps on the line under them
 _HELP_COLUMN = 15
@@ -481,6 +487,12 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         help="read in the results another tool wrote, as one new run of a store",
         add_help=False,
     )
+    # listed for the help alone, as import is: its command reads its own command line
+    verbs.add_parser(
+        "conversation",
+        help="print one conversation of your trace files as JSON, with its text; nothing is kept",
+        add_help=False,
+    )
     doctor = verbs.add_parser(
         "doctor",
         help="whether this environment is ready, and what to run when it is not",
@@ -817,21 +829,22 @@ def _init_parser(verbs: Any) -> look.Parser:
 def _import_at(
     args: Sequence[str], parsers: Sequence[argparse.ArgumentParser], verbs: Mapping[str, Any]
 ) -> int | None:
-    """Where ``import`` stands as the verb, or None. An option before it is read as the verbs
-    and the import read it, so that its value is never taken for the verb. After an option none
-    of them knows, what follows cannot be told for its value or the verb: the first verb's name
-    after it decides, so that the import refuses an option written before ``import`` as it
-    refuses one written before its tool."""
+    """Where ``import`` or ``conversation`` stands as the verb, or None. An option before it is
+    read as the verbs, the import and ``conversation`` read it, so that its value is never taken
+    for the verb. After an option none of them knows, what follows cannot be told for its value
+    or the verb: the first verb's name after it decides, so that the import refuses an option
+    written before ``import`` as it refuses one written before its tool."""
     from poisson_trace.ingest import cli as importer
 
     _, subs, _ = importer.parsers()
-    every = [*parsers, *subs.values()]
+    top, readers = importer.conversation_parsers()
+    every = [*parsers, *subs.values(), top, *readers.values()]
     known, valued = look.options(every), look.takes_value(every)
     i = 0
     while i < len(args) and args[i] != "--":
         word = args[i]
         if not word.startswith("-") or word == "-":
-            return i if word == "import" else None
+            return i if word in _HANDED else None
         name = word.split("=", 1)[0]
         if name not in known:
             return _first_verb(args[i + 1 :], i + 1, known, valued, verbs)
@@ -842,8 +855,8 @@ def _import_at(
 def _first_verb(
     rest: Sequence[str], at: int, known: Collection[str], valued: Collection[str], verbs: Any
 ) -> int | None:
-    """After an option nobody knows: the place of ``import`` when it is the first verb's name
-    among the words that are not options or their values, else None."""
+    """After an option nobody knows: the place of ``import`` or ``conversation`` when it is the
+    first verb's name among the words that are not options or their values, else None."""
     i = 0
     while i < len(rest) and rest[i] != "--":
         word = rest[i]
@@ -851,7 +864,7 @@ def _first_verb(
             name = word.split("=", 1)[0]
             i += 2 if "=" not in word and name in known and name in valued else 1
             continue
-        if word == "import":
+        if word in _HANDED:
             return at + i
         if word in verbs:
             return None
@@ -950,7 +963,10 @@ def _main(session: look.Session) -> int:
     if at is not None:
         from poisson_trace.ingest import cli as importer
 
-        return importer.main([*session.argv[:at], *session.argv[at + 1 :]])
+        rest = [*session.argv[:at], *session.argv[at + 1 :]]
+        if session.argv[at] == "conversation":
+            return importer.conversation(rest)
+        return importer.main(rest)
     valued = look.takes_value(parsers_)
     if look.asks(session.argv, valued, "--version"):
         look.out(look.version_line())

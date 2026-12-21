@@ -17,6 +17,15 @@ here for what imports them.
 A config's ``[signals]`` field mappings stand in for a reader's flags when the command line
 leaves them out: they are filled into the command line before it is parsed, so each reader's
 help and its refusal of a missing flag are as they were, and a flag given wins.
+
+``poisson-trace conversation READER FILE [FILE ...] --conversation ID --with-text --json`` is
+read here too (``conversation``), since it takes each reader's own options as the import does.
+It prints one conversation of the files as JSON and writes nothing; what it reads and prints
+is ``poisson_trace.ingest.conversation``, reached through ``api``. Its refusals are its own,
+checked in one order, and none holds a word from the files or the conversation's id: the id is
+taken off the command line before a parser sees it. ``--with-text`` is checked before the
+config or any file is opened. An unexpected failure prints the class of what was raised and
+writes no errors log, and there is no ``--debug``: a traceback can carry the text being read.
 """
 
 from __future__ import annotations
@@ -35,6 +44,7 @@ _Further = Callable[[argparse.Namespace], int]
 SCHEMA = "poisson-trace.import/1"
 
 PROG = "poisson-trace import"
+CONVERSATION = "poisson-trace conversation"
 
 # the command's own option, which stays where it is written
 _KEPT = ("--version",)
@@ -323,6 +333,246 @@ def _raised(e: api.Refusal) -> BaseException:
     if e.exit_code == look.FAILED:
         return look.Failed(e.message)
     return look.Refused(e.message, *e.next)
+
+
+# ---------- poisson-trace conversation ----------
+
+_CONVERSATION_ABOUT = """\
+Print one conversation of your trace files to standard output as one JSON document: the
+customer's turns, the tool calls with their arguments and results, whether it ended, and what
+the files did not hold. This is the one command that prints text from your traces. It prints to
+standard output and keeps nothing: no file is written, no store is made, nothing is sent.
+
+The files are read as poisson-trace import READER reads them, so the reader's own options are
+given as they were given to the import; poisson-trace conversation READER --help lists them.
+The conversation is named by its id in the files, which every imported row holds as source_id.
+"""
+_CONVERSATION_EXAMPLES = (
+    "poisson-trace conversation otel traces/new.jsonl --episode-from trace \\",
+    "    --case-from attr:case.id --outcome-from status --conversation ID --with-text --json",
+    "poisson-trace conversation --readers --json",
+)
+_WITH_TEXT = (
+    "conversation prints one conversation's customer text, tool arguments and tool results to "
+    "standard output and keeps none of it; give --with-text to print them"
+)
+_ONE_ID = (
+    "--conversation takes one conversation's source id, once; write --conversation=ID for an id "
+    "that begins with -"
+)
+
+
+def _conversation_options(parser: look.Parser) -> None:
+    """The command's own three options, shown as required in the usage line; the command
+    checks each itself, so that a missing one is its own refusal."""
+    for action in (
+        parser.add_argument(
+            "--conversation",
+            metavar="ID",
+            help="the conversation's id in the files, as an imported row holds it in source_id; "
+            "write --conversation=ID for an id that begins with - (no default)",
+        ),
+        parser.add_argument(
+            "--with-text",
+            action="store_true",
+            help="say that the customer's text, the tool arguments and the tool results are to "
+            "be printed; without it nothing is opened and nothing is printed (no default)",
+        ),
+        parser.add_argument(
+            "--json",
+            action="store_true",
+            help="print the conversation as JSON, the one form it is printed in (required)",
+        ),
+    ):
+        parser.show_required(action)
+
+
+def _build_conversation(readers: Sequence[str]) -> tuple[look.Parser, dict[str, look.Parser]]:
+    parser = look.Parser(
+        prog=CONVERSATION,
+        description=_CONVERSATION_ABOUT,
+        epilog=_examples(_CONVERSATION_EXAMPLES),
+    )
+    _conversation_options(parser)
+    parser.add_argument(
+        "--readers",
+        action="store_true",
+        help="print the readers that read conversations and read no file; given with --json "
+        "alone",
+    )
+    tools = parser.add_subparsers(dest="tool", metavar="READER", title="readers")
+    subs: dict[str, look.Parser] = {}
+    for name in readers:
+        module = reader(name)
+        about = (module.__doc__ or name).strip().splitlines()[0]
+        sub = tools.add_parser(
+            name,
+            help=about,
+            description=(
+                f"Print one conversation of these files as JSON, read as poisson-trace import "
+                f"{name} reads\nthem: give the options that import took. Nothing is written."
+            ),
+        )
+        sub.add_argument(
+            "files",
+            nargs="+",
+            metavar="FILE",
+            help="a trace file of the reader's, repeatable, or one folder of them: its files of "
+            "the reader's are read together",
+        )
+        sub.add_argument(
+            "--config",
+            metavar="PATH",
+            help="the config file whose [signals] stand in for the reader's options left out "
+            "(default: trace.toml in the current folder, if any)",
+        )
+        sub.add_argument(
+            "--started",
+            metavar="ISO-8601",
+            help="taken as the import takes it, and not read: no run is written",
+        )
+        sub.add_argument(
+            "--verdicts",
+            metavar="FILE",
+            help="taken as the import takes it, and never opened: no outcome is read",
+        )
+        _conversation_options(sub)
+        module.add_arguments(sub)
+        subs[name] = sub
+    return parser, subs
+
+
+@functools.cache
+def conversation_parsers() -> tuple[look.Parser, dict[str, look.Parser]]:
+    """The parser of ``conversation`` and each conversation reader's, for this install, built
+    once."""
+    return _build_conversation(api._conversation_readers())
+
+
+def conversation(argv: Sequence[str] | None = None) -> int:
+    """``poisson-trace conversation``, given every word of the command line but the verb."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    return look.run(CONVERSATION, args, _conversation, ())
+
+
+class _Line:
+    """A command line as its words alone say it, before any parser reads it: ``words`` are the
+    words that are no option and no option's value; ``given`` each option given; ``help`` whether
+    help is asked, and ``before_help`` the first word before it that is no option; ``ids`` the
+    values ``--conversation`` was given, and ``no_id`` whether it was given with none (a word
+    that begins with ``-`` after it is not its value); ``rest`` the line with ``--conversation``
+    and its value taken off, so that an id never reaches a parser, whose errors quote the
+    command line."""
+
+    def __init__(self, args: Sequence[str], valued: set[str]) -> None:
+        self.words: list[str] = []
+        self.given: list[str] = []
+        self.ids: list[str] = []
+        self.rest: list[str] = []
+        self.help = self.no_id = False
+        self.before_help: str | None = None
+        i = 0
+        while i < len(args):
+            word = args[i]
+            if word == "--":
+                self.words += args[i + 1 :]
+                self.rest += args[i:]
+                break
+            if not word.startswith("-") or word == "-":
+                self.words.append(word)
+                self.rest.append(word)
+                i += 1
+                continue
+            name, equals, value = word.partition("=")
+            self.given.append(name)
+            if name in ("-h", "--help") and not self.help:
+                self.help, self.before_help = True, self.words[0] if self.words else None
+            if name == "--conversation":
+                if equals:
+                    self.ids.append(value)
+                elif i + 1 < len(args) and not args[i + 1].startswith("-"):
+                    self.ids.append(args[i + 1])
+                    i += 1
+                else:
+                    self.no_id = True
+            else:
+                self.rest.append(word)
+                if not equals and name in valued and i + 1 < len(args):
+                    self.rest.append(args[i + 1])
+                    i += 1
+            i += 1
+
+
+def _conversation(session: look.Session) -> int:
+    # one JSON document is all this command prints, so Ctrl-C at any point prints its stop
+    # document; and nothing that goes wrong here is written anywhere but as one line
+    session.render = lambda line: api._conversation_stopped()
+    try:
+        return _converse(session)
+    except (look.Usage, look.Refused, look.Failed):
+        raise
+    except Exception as e:
+        raise look.Failed(api._conversation_failure(e)) from None
+
+
+def _converse(session: look.Session) -> int:
+    parser, subs = conversation_parsers()
+    _, imports, _ = parsers()
+    valued = look.takes_value([parser, *subs.values(), *imports.values()])
+    line = _Line(session.argv, valued)
+    takes = look.listed(list(subs)) if subs else "nothing"
+    if line.help:
+        asked = subs.get(line.before_help or "", parser)
+        look.out(asked.format_help())
+        return look.DONE
+    if "--readers" in line.given:
+        if line.words or set(line.given) - {"--readers", "--json"}:
+            raise look.Usage("--readers is given with --json alone")
+    if "--json" not in line.given:
+        raise look.Usage("conversation prints JSON alone: give --json")
+    if "--readers" in line.given:
+        look.out_utf8(api._conversation_listing())
+        return look.DONE
+    if not line.words:
+        raise look.Usage(f"no reader was given; conversation takes: {takes}")
+    tool = line.words[0]
+    if tool not in subs:
+        raise look.Refused(
+            f"{look.shown(tool)} reads no conversations; conversation takes: {takes}",
+            f"{CONVERSATION} --readers --json",
+        )
+    if "--store" in line.given or "--run" in line.given:
+        raise look.Usage("conversation writes no run: leave out --store and --run")
+    if line.given.count("--conversation") != 1 or line.no_id or line.ids[0] == "":
+        raise look.Usage(_ONE_ID)
+    if "--with-text" not in line.given:
+        raise look.Refused(_WITH_TEXT)
+    # from here the config and the files may be opened: the caller asked for the text
+    args = list(line.rest)
+    args.remove(tool)
+    word = _config_word(args)
+    try:
+        config = api.load_config(word) if word is not None else api._config_here()
+    except api.Refusal as e:
+        raise look.Usage(e.message, *e.next) from None
+    if config is not None:
+        filled = api._stand_ins(tool, config, args)
+        if filled:
+            args = _with_stand_ins(args, tool, filled)
+    sub = subs[tool]
+    ns, extra = sub.parse_known_args(args)
+    if extra:
+        sub.error(f"unrecognized arguments: {' '.join(extra)}")
+    folders = [f for f in ns.files if api._is_folder(f)]
+    if len(folders) > 1 or (folders and len(ns.files) > 1):
+        sub.error("a folder is given alone, in place of the files: give one folder, or files")
+    ns.tool = tool
+    said = api._import_usage(ns)
+    if said is not None:
+        sub.error(said)
+    ns.conversation = line.ids[0]
+    look.out_utf8(api._conversation(ns))
+    return look.DONE
 
 
 def _stopped_json(line: str) -> str:

@@ -72,13 +72,14 @@ import json
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from poisson_trace.ingest import conversation as conversations
 from poisson_trace.ingest import otel_files
 from poisson_trace.ingest.cut import MET, MISSED, Cut
 from poisson_trace.ingest.rows import (
@@ -92,6 +93,7 @@ from poisson_trace.ingest.rows import (
     finite,
     handoff_named,
     is_handoff,
+    source_id,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
 from poisson_trace.look import option, why, word
@@ -1503,6 +1505,19 @@ def _entity_tool(attrs: Mapping[str, Any]) -> str | None:
     return str(entity)
 
 
+def _tool_said(attrs: Mapping[str, Any], name: str) -> str | None:
+    """The name a tool span gives its tool, as written: the first that is not blank of its
+    ``gen_ai.tool.name``, its ``tool.name``, the name OpenLLMetry's older tool spans give, and
+    the name the span is stored under (its ``gen_ai.tool.name`` where that is not empty, one of
+    only spaces being not empty, else its own name ``name``). None when every one is blank."""
+    own_tool = attrs.get("gen_ai.tool.name")
+    under = own_tool if isinstance(own_tool, str) and own_tool else name
+    for said in (own_tool, attrs.get("tool.name"), _entity_tool(attrs), under):
+        if not _blank(said):
+            return str(said)
+    return None
+
+
 def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str, Any], str | None]:
     """The kept attributes with what Prove needs to read the span as its conventions mean it,
     and MLflow's own type where the span carries one."""
@@ -1722,15 +1737,8 @@ def _read_span(
     own_tool = attrs.get("gen_ai.tool.name")
     under = own_tool if isinstance(own_tool, str) and own_tool else name
     handoff_name = handoff_named(under)
-    # the tool's name: the first that is not blank, the name the span is stored under the last
-    tool = next(
-        (
-            stored_name(str(said))
-            for said in (own_tool, attrs.get("tool.name"), _entity_tool(attrs), under)
-            if not _blank(said)
-        ),
-        "tool",
-    )
+    said_tool = _tool_said(attrs, name)
+    tool = "tool" if said_tool is None else stored_name(said_tool)
     step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
     if step_kind is None and own_type is not None:
         step_kind = _STEP_KIND.get(own_type)
@@ -1890,8 +1898,8 @@ def _read_log_results(doc: Mapping[str, Any], reading: _Reading) -> None:
                     reading.by_response.append(((*result, when or 0), response))
 
 
-def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[str, str], ...]]:
-    reading = _Reading(
+def _new_reading(how: _How) -> _Reading:
+    return _Reading(
         how=how,
         spans={},
         seen=set(),
@@ -1907,6 +1915,10 @@ def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[
         carried=set(),
         ids={},
     )
+
+
+def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[str, str], ...]]:
+    reading = _new_reading(how)
     other = False
     for path in paths:
         if otel_files.form(path) is None:
@@ -1951,6 +1963,9 @@ class _Conversation:
     traces: list[_Trace]
     #: the spans left out because another span of the conversation holds their id
     dropped: int = 0
+    #: the value of the key its traces share, as spelt, where a conversation is the traces that
+    #: share one; None where it is one trace
+    episode: str | None = None
 
     @property
     def first(self) -> _Trace:
@@ -1975,6 +1990,12 @@ class _Conversation:
         if len(self.traces) == 1:
             return self.traces[0].spans
         return sorted((s for t in self.traces for s in t.spans), key=lambda s: (s.start, s.id))
+
+    @property
+    def source_id(self) -> str:
+        """The conversation's id in the files, in its one written form: its trace's id, or the
+        value its traces share."""
+        return source_id(self.first.id if self.episode is None else self.episode)
 
     def at_root(self, key: str) -> Any:
         """The value of ``key`` where the conversation started: on its first root, else on its
@@ -2047,10 +2068,11 @@ def _conversations(traces: Sequence[_Trace], reading: _Reading) -> list[_Convers
                 reading.counts["two episodes in one trace"] += 1
             else:
                 by_value.setdefault(values.pop(), []).append(trace)
-        found = [
-            _one_span_an_id(sorted(held, key=lambda t: (t.start, t.id)))
-            for held in by_value.values()
-        ]
+        found = []
+        for value, held in by_value.items():
+            made = _one_span_an_id(sorted(held, key=lambda t: (t.start, t.id)))
+            made.episode = value
+            found.append(made)
     return sorted(found, key=lambda c: (c.first.start, c.first.id))
 
 
@@ -2178,7 +2200,7 @@ class _Read:
 
 
 def _read_back(spans: Sequence[_Span]) -> _Read:
-    from poisson_trace.ingest.writer import stored_spans
+    from poisson_trace.kinds import stored_spans
 
     kept, dropped = stored_spans([span.stored() for span in spans])
     kind = {str(made["span_id"]): str(made["kind"]) for made in kept}
@@ -2340,6 +2362,17 @@ def _evaluated(
     return sorted(found, key=lambda r: (r[3], r[0], r[1] is None, r[1] or 0.0, r[2] or ""))
 
 
+def _case(conversation: _Conversation, how: _How, measured_in: _Measure) -> str | None:
+    """The conversation's case as ``--case-from`` says it, or None when it has none: the one
+    case every row shares, the key of its measured input, or the value where it started."""
+    if how.case_from == "none":
+        return UNPAIRED
+    if how.case_from == "input":
+        return None if measured_in is None else measured_in[1]
+    value = conversation.at_root(how.case_key or "")
+    return None if value is None else _own(_spelt(value)) or None
+
+
 def _row(
     conversation: _Conversation,
     reading: _Reading,
@@ -2365,13 +2398,7 @@ def _row(
     # a conversation that never ended gave no answer to measure: its output is not recorded,
     # which is not an empty answer
     measured_out = _text(conversation, read, output=True) if ended else None
-    if how.case_from == "none":
-        case: str | None = UNPAIRED
-    elif how.case_from == "input":
-        case = None if measured_in is None else measured_in[1]
-    else:
-        value = conversation.at_root(how.case_key or "")
-        case = None if value is None else _own(_spelt(value)) or None
+    case = _case(conversation, how, measured_in)
     if case is None:
         counts["no case"] += 1
         return None
@@ -2521,6 +2548,9 @@ def _row(
         retries=retries,
         scores=scores,
         feedback=feedback,
+        source_id=conversation.source_id,
+        started_at=_instant(conversation.first.start),
+        ended=ended,
         **signals,
     )
     return row, (limit_found, recovered), closing if ended else None
@@ -2546,7 +2576,7 @@ def _file_time(path: Path) -> str:
 def _disagreeing(spans: Iterable[_Span]) -> int:
     """How many spans carry two conventions whose words give different kinds: each word is
     read by Prove alone, as the one attribute of a span, and the kinds compared."""
-    from poisson_trace.ingest.writer import read_back
+    from poisson_trace.kinds import read_back
 
     known: dict[tuple[str, str], str] = {}
     found = 0
@@ -2582,7 +2612,9 @@ def _unused_id(reading: _Reading) -> tuple[str, int, int] | None:
     return None
 
 
-def read(ns: argparse.Namespace) -> Run:
+def _declared(ns: argparse.Namespace) -> _How:
+    """How the files are read, once the command line is one the reader takes and no key it
+    names holds content."""
     said = usage(ns)
     if said is not None:
         raise Refusal(said)
@@ -2594,6 +2626,31 @@ def read(ns: argparse.Namespace) -> Run:
                 "conversation, an outcome or a selection; --case-from input keys the case on the "
                 "input without keeping it"
             )
+    return how
+
+
+def _selected(conversations: Sequence[_Conversation], how: _How) -> list[_Conversation]:
+    """The conversations ``--select`` keeps: every one with none given. Refused when it is
+    given and keeps none."""
+    kept = [
+        c
+        for c in conversations
+        if all(
+            (value := c.at_root(name)) is not None and _selects(_spelt(value), wanted)
+            for name, wanted in how.selects
+        )
+    ]
+    if how.selects and not kept:
+        chosen = " and ".join(f"attr:{name}={wanted}" for name, wanted in how.selects)
+        raise Refusal(
+            f"no conversation's root holds {chosen}, so --select keeps none of the "
+            f"{len(conversations)} read"
+        )
+    return kept
+
+
+def read(ns: argparse.Namespace) -> Run:
+    how = _declared(ns)
     paths = [Path(str(f)) for f in ns.files]
     reading, recorded = _read_files(paths, how)
     counts = reading.counts
@@ -2626,21 +2683,8 @@ def read(ns: argparse.Namespace) -> Run:
                 f"no evaluation in the files is named {how.evaluation}, so --outcome-from "
                 f"evaluation:{how.evaluation} reads no outcome; {they}"
             )
-    kept = [
-        c
-        for c in conversations
-        if all(
-            (value := c.at_root(name)) is not None and _selects(_spelt(value), wanted)
-            for name, wanted in how.selects
-        )
-    ]
+    kept = _selected(conversations, how)
     counts["selected"] = len(kept)
-    if how.selects and not kept:
-        chosen = " and ".join(f"attr:{name}={wanted}" for name, wanted in how.selects)
-        raise Refusal(
-            f"no conversation's root holds {chosen}, so --select keeps none of the "
-            f"{len(conversations)} read"
-        )
     versions = sorted({_own(_spelt(v)) for c in kept if (v := c.at_root(VERSION)) is not None})
     if len(versions) > 1:
         raise _version_refusal(ns, versions)
@@ -2717,6 +2761,451 @@ def read(ns: argparse.Namespace) -> Run:
         inputs=inputs,
         noted=noted,
         found=tuple(found),
+    )
+
+
+# ---------- one conversation, with its text ----------
+
+#: Where a tool call's arguments, and its result, are read among its span's attributes: the
+#: first that holds a value. Then the span's own first event of the name, under the key.
+_ARGUMENTS: tuple[str, ...] = (
+    "gen_ai.tool.call.arguments",
+    "gen_ai.tool.args",
+    "tool_arguments",
+    "traceloop.entity.input",
+    "mlflow.spanInputs",
+    "input.value",
+)
+_RESULTS: tuple[str, ...] = (
+    "gen_ai.tool.call.result",
+    "tool_response",
+    "traceloop.entity.output",
+    "mlflow.spanOutputs",
+    "output.value",
+)
+_ARGUMENTS_EVENT = ("gen_ai.tool.message", "content")
+_RESULT_EVENT = ("gen_ai.choice", "message")
+#: The whole-request keys: read for turns only when they hold a list of messages with roles, and
+#: never printed otherwise, since no part of them says which words the customer wrote.
+_REQUESTS: tuple[str, ...] = ("mlflow.spanInputs", "traceloop.entity.input", "input.value")
+_DETAILS = "gen_ai.client.inference.operation.details"
+_USER_MESSAGE = "gen_ai.user.message"
+_PROMPT_ROLE = re.compile(r"gen_ai\.prompt\.(\d+)\.role")
+_INPUT_ROLE = re.compile(r"llm\.input_messages\.(\d+)\.message\.role")
+
+#: In place of a value that is there and is not read: one nested past ``_DEPTH``, or text that
+#: is not JSON.
+_NOT_READ: Any = object()
+
+
+def _held(items: Any) -> dict[str, Any]:
+    """Attributes as plain values, a value nested too deeply to read held as ``_NOT_READ``: it
+    is there, so nothing after it is read in its place, and it is not read."""
+    out: dict[str, Any] = {}
+    if not isinstance(items, (list, tuple)):
+        return out
+    for item in items:
+        if isinstance(item, Mapping) and isinstance(item.get("key"), str):
+            try:
+                out[item["key"]] = _any_value(item.get("value"))
+            except _TooDeep:
+                out[item["key"]] = _NOT_READ
+    return out
+
+
+def _json(text: str, *, strict: bool) -> Any:
+    """The value JSON text encodes, read to the reader's own depth, counted before it is decoded;
+    ``_NOT_READ`` for text that is not JSON or nests deeper. ``strict`` takes no ``NaN`` and no
+    ``Infinity``."""
+    try:
+        return otel_files.loads(text, _DEPTH, constants=not strict)
+    except (ValueError, RecursionError):
+        return _NOT_READ
+
+
+def _message_list(value: Any) -> list[Mapping[str, Any]] | None:
+    """A value as a list of messages with roles (JSON text, or a structured value), or None when
+    it is not one: the next place is then read."""
+    if isinstance(value, str):
+        value = _json(value, strict=True)
+    if value is None or value is _NOT_READ:
+        return None
+    return conversations.role_messages(value)
+
+
+def _message_text(value: Any) -> str | None:
+    """The text of one ``gen_ai.user.message``: its content as written, or the text of the parts
+    of the list (or the JSON text of a list) it is."""
+    if isinstance(value, list):
+        return conversations.turn(conversations.part_texts(value))
+    if not isinstance(value, str):
+        return None
+    if value.lstrip().startswith("["):
+        parts = _json(value, strict=False)
+        if isinstance(parts, list):
+            return conversations.turn(conversations.part_texts(parts))
+    return value if value.strip() else None
+
+
+def _numbered(attrs: Mapping[str, Any], pattern: re.Pattern[str]) -> list[tuple[int, str]]:
+    """The keys the pattern matches whole, each with its number, in the numbers' order."""
+    found = []
+    for key in attrs:
+        matched = pattern.fullmatch(key)
+        number = None if matched is None else _whole(matched.group(1))
+        if number is not None:
+            found.append((number, key))
+    return sorted(found)
+
+
+def _own_lists(
+    attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
+) -> list[conversations.Messages] | None:
+    """The list of messages a span itself holds, from the first place that holds one, or None:
+    ``gen_ai.input.messages``; the entries under ``gen_ai.prompt.N``; its ``gen_ai.user.message``
+    events, one message an event; OpenInference's entries under ``llm.input_messages.N``; an
+    operation-details event's ``gen_ai.input.messages``."""
+    if "gen_ai.input.messages" in attrs:
+        held = _message_list(attrs["gen_ai.input.messages"])
+        if held is not None:
+            return [conversations.user_turns(held)]
+    prompts = _numbered(attrs, _PROMPT_ROLE)
+    if prompts:
+        return [
+            conversations.user_turns(
+                [
+                    {"role": attrs[key], "content": attrs.get(key[: -len("role")] + "content")}
+                    for _, key in prompts
+                ]
+            )
+        ]
+    said = [event for name, event in events if name == _USER_MESSAGE]
+    if said:
+        texts = [_message_text(event.get("content")) for event in said]
+        return [conversations.Messages(tuple(t for t in texts if t is not None))]
+    inputs = _numbered(attrs, _INPUT_ROLE)
+    if inputs:
+        messages = []
+        for _, key in inputs:
+            under = key[: -len("role")]
+            content = attrs.get(under + "content")
+            if not isinstance(content, str):
+                parts = _numbered(
+                    attrs, re.compile(re.escape(under) + r"contents\.(\d+)\.message_content\.text")
+                )
+                content = [{"type": "text", "text": attrs[part]} for _, part in parts] or None
+            message: dict[str, Any] = {"role": attrs[key], "content": content}
+            if any(other.startswith(under + "tool_calls.") for other in attrs):
+                message["tool_calls"] = [True]
+            messages.append(message)
+        return [conversations.user_turns(messages)]
+    for name, event in events:
+        if name == _DETAILS and "gen_ai.input.messages" in event:
+            held = _message_list(event["gen_ai.input.messages"])
+            if held is not None:
+                return [conversations.user_turns(held)]
+    return None
+
+
+def _request_list(attrs: Mapping[str, Any]) -> conversations.Messages | None:
+    """A whole-request key's list of messages with roles, where it holds one."""
+    for key in _REQUESTS:
+        if key in attrs:
+            held = _message_list(attrs[key])
+            if held is not None:
+                return conversations.user_turns(held)
+    return None
+
+
+def _role_less(attrs: Mapping[str, Any]) -> bool:
+    """Whether a root holds a whole-request input that is not empty and was not read as
+    messages: one with no roles, which is never printed."""
+    for key in _REQUESTS:
+        value = attrs.get(key)
+        if value is None or value == "" or _message_list(value) is not None:
+            continue
+        decoded = _json(value, strict=False) if isinstance(value, str) else value
+        if decoded == {} or decoded == [] or decoded == {"messages": []}:
+            continue
+        return True
+    return False
+
+
+def _printed(value: Any) -> Any:
+    """A tool call's arguments or result as printed: JSON text of an object or a list as that
+    value, any other text as written, a structured value as it is, and None where the span
+    holds none or holds one nested too deeply to read."""
+    if value is None or value is _NOT_READ:
+        return None
+    if isinstance(value, str):
+        decoded = _json(value, strict=True)
+        return decoded if isinstance(decoded, (dict, list)) else value
+    return value
+
+
+def _first(
+    attrs: Mapping[str, Any],
+    keys: Sequence[str],
+    events: Sequence[tuple[str, Mapping[str, Any]]],
+    event: tuple[str, str],
+) -> Any:
+    """The first of the keys the span holds a value under; else what its own first event of the
+    name holds under the event's key."""
+    for key in keys:
+        if attrs.get(key) is not None:
+            return attrs[key]
+    name, key = event
+    for said, held in events:
+        if said == name:
+            return held.get(key)
+    return None
+
+
+@dataclass
+class _SpanText:
+    """What is taken of one span of the conversation asked for, and of no other span: the lists
+    of messages it holds itself and as a whole request, whether it holds an input with no roles,
+    and, of a tool span, its tool's name as written, its arguments and its result."""
+
+    own: list[conversations.Messages] | None = None
+    request: conversations.Messages | None = None
+    role_less: bool = False
+    tool: str | None = None
+    arguments: Any = None
+    result: Any = None
+
+
+def _span_text(raw: Mapping[str, Any], turns: bool, tool: bool) -> _SpanText:
+    """Read one span of the conversation asked for: its messages where it is read for turns,
+    its tool's text where it is a tool call. Everything else it carries goes no further."""
+    attrs = _held(raw.get("attributes"))
+    events = _events(raw, [0])
+    text = _SpanText()
+    if turns:
+        text.own = _own_lists(attrs, events)
+        text.request = _request_list(attrs)
+        text.role_less = _role_less(attrs)
+    if tool:
+        text.tool = _tool_said(attrs, str(raw.get("name") or ""))
+        text.arguments = _printed(_first(attrs, _ARGUMENTS, events, _ARGUMENTS_EVENT))
+        text.result = _printed(_first(attrs, _RESULTS, events, _RESULT_EVENT))
+    return text
+
+
+#: A log record read for turns: where it sorts (its time, its file's digest, its place in the
+#: file), and the list of messages an operation-details record holds, or the text of the one
+#: message a ``gen_ai.user.message`` record holds.
+_Record = tuple[tuple[int, str, int], conversations.Messages | None, str | None]
+
+
+def _record_text(
+    record: Mapping[str, Any],
+) -> tuple[conversations.Messages | None, str | None] | None:
+    """What a log record gives for turns, or None when it is neither kind of record read."""
+    attrs = _held(record.get("attributes"))
+    name = _get(record, "eventName", "event_name")
+    if not isinstance(name, str) or not name:
+        name = attrs.get("event.name")
+    if name == _DETAILS:
+        held = _message_list(attrs.get("gen_ai.input.messages"))
+        return None if held is None else (conversations.user_turns(held), None)
+    if name != _USER_MESSAGE:
+        return None
+    try:
+        body = _any_value(record.get("body"))
+    except _TooDeep:
+        body = None
+    said = None
+    if isinstance(body, Mapping) and "content" in body:
+        said = _message_text(body.get("content"))
+    elif isinstance(body, (str, list)):
+        said = _message_text(body)
+    if said is None and "content" in attrs:
+        said = _message_text(attrs.get("content"))
+    return None, said
+
+
+def _read_text(
+    paths: Sequence[Path],
+    how: _How,
+    turns: Collection[tuple[str, str]],
+    tools: Collection[tuple[str, str]],
+) -> tuple[dict[tuple[str, str], _SpanText], dict[tuple[str, str], list[_Record]]]:
+    """Read the files again and take text from the spans named, and from the log records of the
+    spans read for turns, alone. A span of any other conversation is passed over on its ids:
+    nothing else of it is looked at. The files are read in the order of their digests, so the
+    order they were given in changes nothing. Of the copies of one span, the one whose text is
+    taken is the one the reader keeps."""
+    wanted = {*turns, *tools}
+    texts: dict[tuple[str, str], _SpanText] = {}
+    records: dict[tuple[str, str], list[_Record]] = {}
+    again = _new_reading(how)
+
+    def take(raw: Mapping[str, Any], resource: Any, scope: Any) -> None:
+        trace = _hex_id(_get(raw, "traceId", "trace_id"), 32) or ""
+        span_id = _hex_id(_get(raw, "spanId", "span_id"), 16)
+        if span_id is None or (trace, span_id) not in wanted:
+            return
+        key = (trace, span_id)
+        before = again.spans.get(key)
+        _read_span(raw, _resource_attributes(resource), _scope_attributes(scope), again)
+        kept = again.spans.get(key)
+        if kept is not None and kept is not before:
+            texts[key] = _span_text(raw, key in turns, key in tools)
+
+    digests = {path: otel_files.sha256(path) for path in paths}
+    for path in sorted(paths, key=lambda p: (digests[p], str(p))):
+        place = 0
+        for doc in otel_files.documents(path):
+            if otel_files.phoenix(doc) and not any(key in doc for key in otel_files.SPANS):
+                for raw in doc.get("data") or ():
+                    if isinstance(raw, Mapping):
+                        take(raw, None, None)
+            for resource_spans in _get(doc, *otel_files.SPANS) or ():
+                if not isinstance(resource_spans, Mapping):
+                    continue
+                for scope_spans in _scope_spans(resource_spans):
+                    scope = _get(scope_spans, "scope", "instrumentationLibrary")
+                    for raw in scope_spans.get("spans") or ():
+                        if isinstance(raw, Mapping):
+                            take(raw, resource_spans.get("resource"), scope)
+            for resource_logs in _get(doc, *otel_files.LOGS) or ():
+                if not isinstance(resource_logs, Mapping):
+                    continue
+                for scope_logs in _get(resource_logs, "scopeLogs", "scope_logs") or ():
+                    if not isinstance(scope_logs, Mapping):
+                        continue
+                    for record in _get(scope_logs, "logRecords", "log_records") or ():
+                        at, place = place, place + 1
+                        if not isinstance(record, Mapping):
+                            continue
+                        trace = _hex_id(_get(record, "traceId", "trace_id"), 32)
+                        span_id = _hex_id(_get(record, "spanId", "span_id"), 16)
+                        if trace is None or span_id is None or (trace, span_id) not in turns:
+                            continue
+                        found = _record_text(record)
+                        if found is None:
+                            continue
+                        when = _nanos(_get(record, "timeUnixNano", "time_unix_nano"))
+                        if not when:
+                            when = _nanos(
+                                _get(record, "observedTimeUnixNano", "observed_time_unix_nano")
+                            )
+                        records.setdefault((trace, span_id), []).append(
+                            ((when or 0, digests[path], at), *found)
+                        )
+    return texts, records
+
+
+def _resource_attributes(resource: Any) -> dict[str, Any]:
+    return _attributes(resource.get("attributes"), [0]) if isinstance(resource, Mapping) else {}
+
+
+def _scope_attributes(scope: Any) -> dict[str, Any]:
+    return _attributes(scope.get("attributes"), [0]) if isinstance(scope, Mapping) else {}
+
+
+def _lists(
+    span: _Span,
+    texts: Mapping[tuple[str, str], _SpanText],
+    records: Mapping[tuple[str, str], list[_Record]],
+) -> list[conversations.Messages]:
+    """The lists of messages of one span read for turns, from the first place that holds one:
+    the span itself; its operation-details log records, each a list of its own, in the records'
+    order; its ``gen_ai.user.message`` log records, one message a record; a whole-request key
+    that holds messages with roles."""
+    text = texts.get(span.key)
+    if text is None:
+        return []
+    if text.own is not None:
+        return text.own
+    mine = sorted(records.get(span.key, ()), key=lambda record: record[0])
+    details = [held for _, held, _ in mine if held is not None]
+    if details:
+        return details
+    said = [words for _, held, words in mine if held is None]
+    if said:
+        return [conversations.Messages(tuple(words for words in said if words is not None))]
+    return [] if text.request is None else [text.request]
+
+
+def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
+    """The conversation whose id in the files, as it is written, is ``asked``: its case, its
+    customer's turns, its tool calls and whether it ended. ``conversation.NoSuch`` with the
+    count of conversations read when the files hold none of that id.
+
+    The files are read as the import reads them, up to the list of conversations ``--select``
+    keeps, with no text kept; what the import refuses after that (an outcome, a score, two
+    versions of the service, a case) is not asked. They are then read again for the text of
+    that conversation's spans alone.
+
+    Turns are read from each trace's root and its model calls that are not a simulated user's,
+    in the roles' own word: only a message whose role is ``user`` is a turn. Tool calls are the
+    row's: the ``tool`` spans that are neither a simulated user's nor a handoff between agents,
+    in start order."""
+    how = _declared(ns)
+    paths = [Path(str(f)) for f in ns.files]
+    reading, _ = _read_files(paths, how)
+    kept = _selected(_conversations(_traces(reading), reading), how)
+    found = [held for held in kept if held.source_id == asked]
+    if not found:
+        raise conversations.NoSuch(len(kept))
+    held = found[0]
+    read = _read_back(held.spans)
+    closing = held.agent_last(read.agent).root
+    ended = closing is not None and closing.end is not None
+    case = None
+    if ended or how.outcome_from != "verdicts":
+        # the import leaves out a conversation that never ended where a verdicts file says
+        # the outcomes: it writes no case for it
+        case = _case(held, how, _text(held, read, output=False))
+    own = {span.id for span in read.agent}
+    calls = [span for span in read.agent_of_kind("tool") if span.id not in read.handoffs]
+    roots = [t.root for t in held.traces if t.root is not None and t.root.id in own]
+    models = {span.id for span in read.agent_of_kind("llm")}
+    asked_for_turns = {span.key for span in held.spans if span.id in models}
+    asked_for_turns |= {root.key for root in roots}
+    texts, records = _read_text(paths, how, asked_for_turns, {span.key for span in calls})
+
+    turns: list[str] = []
+    left_out = 0
+    names_tools = False
+    for trace in held.traces:
+        lists: list[conversations.Messages] = []
+        root = trace.root if trace.root is not None and trace.root.id in own else None
+        root_first = False
+        if root is not None:
+            lists += _lists(root, texts, records)
+            root_first = bool(lists)
+        for span in trace.spans:
+            if span.id in models and span is not root:
+                lists += _lists(span, texts, records)
+        names_tools = names_tools or any(found.names_tools for found in lists)
+        joined, left = conversations.within([found.turns for found in lists], root_first)
+        left_out += left
+        turns = conversations.across(turns, joined) if turns else joined
+    printed = []
+    for span in calls:
+        text = texts.get(span.key) or _SpanText()
+        printed.append(
+            conversations.Call(
+                name=text.tool or "tool",
+                arguments=text.arguments,
+                result=text.result,
+                status="error" if span.status == 2 else "ok",
+                at=_instant(span.start),
+            )
+        )
+    return conversations.Read(
+        id=held.source_id,
+        case=case,
+        turns=tuple(turns),
+        calls=tuple(printed),
+        ended=ended,
+        setting=conversations.SETTING_OTEL,
+        left_out=left_out,
+        names_tools=names_tools,
+        role_less=any(root.key in texts and texts[root.key].role_less for root in roots),
     )
 
 

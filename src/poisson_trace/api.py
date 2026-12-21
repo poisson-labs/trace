@@ -1450,6 +1450,43 @@ def _import_usage(ns: argparse.Namespace) -> str | None:
     return importing.usage_fault(ns)
 
 
+def _conversation_readers() -> tuple[str, ...]:
+    """The readers that read conversations, in the order the import names its readers."""
+    from poisson_trace.ingest import conversation
+
+    return tuple(conversation.readers())
+
+
+def _conversation_listing() -> str:
+    """What ``poisson-trace conversation --readers --json`` prints."""
+    from poisson_trace.ingest import conversation
+
+    return conversation.printed(conversation.listing())
+
+
+def _conversation_stopped() -> str:
+    """What ``poisson-trace conversation`` prints when Ctrl-C stops it."""
+    from poisson_trace.ingest import conversation
+
+    return conversation.printed(conversation.stopped())
+
+
+def _conversation_failure(e: BaseException) -> str:
+    """The one line an unexpected failure of ``poisson-trace conversation`` is: the class of
+    what was raised and nothing of its message, which can hold the text being read."""
+    from poisson_trace.ingest import conversation
+
+    return conversation.UNEXPECTED.format(cls=type(e).__name__)
+
+
+def _conversation(ns: argparse.Namespace) -> str:
+    """The document ``poisson-trace conversation`` prints for the command line ``ns`` holds,
+    as it is printed. A refusal is ``look.Refused`` in the command's own words."""
+    from poisson_trace.ingest import conversation
+
+    return conversation.printed(conversation.document(ns))
+
+
 def _form_word(text: str) -> str:
     """``--names from=FORM`` read: the form, or a ``ValueError`` with the parser's words."""
     from poisson_trace.config import FORMS
