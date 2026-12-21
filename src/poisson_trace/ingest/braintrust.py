@@ -60,7 +60,15 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, Run, ToolCallRecord, case_id
+from poisson_trace.ingest.rows import (
+    FAILURE_KINDS,
+    Refusal,
+    Row,
+    Run,
+    ToolCallRecord,
+    case_id,
+    summed_tokens,
+)
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
 
@@ -860,12 +868,11 @@ def _from_spans(how: _How, root: _Item, held: Sequence[_Item]) -> _Read:
     calls, retries = _tool_calls([item for item in work if item.type == "tool"])
     signals: dict[str, Any] = dict.fromkeys(_SPAN_TOKENS)
     sources: dict[str, str] = {}
-    each = [llm.tokens() for llm in llms]
-    for name in _SPAN_TOKENS:
-        counted = [n for n in (tokens[name] for tokens in each) if n is not None]
-        if counted:
-            signals[name] = sum(counted)
-            sources["tokens_from"] = "llm spans"
+    # a count one model call that recorded counts left out is not recorded for the trace
+    summed = summed_tokens(llm.tokens() for llm in llms)
+    if summed is not None:
+        signals.update(summed)
+        sources["tokens_from"] = "llm spans"
     each_cost = (_number(llm.metrics.get(how.cost_metric)) for llm in llms)
     costs = [cost for cost in each_cost if cost is not None]
     signals["cost_usd"] = math.fsum(costs) if costs else None

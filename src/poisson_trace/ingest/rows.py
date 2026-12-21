@@ -132,6 +132,30 @@ def count(name: str, value: Any) -> int | None:
     return value
 
 
+#: A model call's tokens in, tokens out and tokens in all.
+TOKEN_SIDES: tuple[str, ...] = ("input_tokens", "output_tokens", "total_tokens")
+
+
+def summed_tokens(calls: Iterable[Mapping[str, int | None]]) -> dict[str, int | None] | None:
+    """Token counts summed over model calls, each call's counts by name; None when no call
+    records tokens in, out or in all. Only the calls that record one of those three are read, and
+    each of the three is known only when every such call records it: a count one call left out is
+    not recorded for the whole, never read as zero. Cached and reasoning tokens, which break a
+    side out and which some calls do not, are summed over the calls read that record them."""
+    held = [call for call in calls if any(call.get(side) is not None for side in TOKEN_SIDES)]
+    if not held:
+        return None
+    out: dict[str, int | None] = {}
+    for name in dict.fromkeys(name for call in held for name in call):
+        found = [call.get(name) for call in held]
+        if name in TOKEN_SIDES:
+            out[name] = None if None in found else sum(n for n in found if n is not None)
+        else:
+            counted = [n for n in found if n is not None]
+            out[name] = sum(counted) if counted else None
+    return out
+
+
 def finite(value: Any) -> float | None:
     """A number as a finite float; None for anything else: text, true or false, a number that
     is not finite, and an integer too large to be a float (``2**1024`` and up)."""
