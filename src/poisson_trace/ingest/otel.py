@@ -656,7 +656,9 @@ def holds_content(key: str) -> bool:
 # ---------- text and numbers that cannot be taken as written ----------
 
 #: The deepest an attribute value is read: an array or a list of keys inside a value is one
-#: level more than the value. A value nested deeper is not read, and is counted.
+#: level more than the value. A value nested deeper is not read, and is counted. JSON text in an
+#: attribute is read to as many levels of arrays and objects, counted before it is decoded, so
+#: no Python's own decoder decides how deep it goes.
 _DEPTH = 64
 #: The most digits of a number written as text that are read as a number: Python converts no
 #: more by default, and the reader converts no more whatever the interpreter is set to.
@@ -883,11 +885,11 @@ def _float(value: Any) -> float | None:
 
 def _decoded(value: Any) -> Any:
     """A value that may be JSON text, as the value it encodes; None when it is text that is
-    not JSON. JSON nested too deeply to decode is text that is not JSON, and is noted for the
-    count of values not read."""
+    not JSON. JSON nested more than ``_DEPTH`` levels deep, counted before it is decoded, is text
+    that is not JSON, and is noted for the count of values not read."""
     if isinstance(value, str):
         try:
-            return otel_files.loads(value)
+            return otel_files.loads(value, _DEPTH)
         except ValueError:
             return None
         except RecursionError:
@@ -1072,14 +1074,14 @@ def _text_of(value: Any) -> tuple[int, str] | None:
 def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
     the JSON of any other value. Text that is not JSON (plain text, an empty text, text cut
-    short) is measured as it was written, and so is JSON nested too deeply to decode, which is
-    also noted for the count of values not read."""
+    short) is measured as it was written, and so is JSON nested more than ``_DEPTH`` levels
+    deep, counted before it is decoded, which is also noted for the count of values not read."""
     if key not in attrs:
         return None
     value = attrs[key]
     if isinstance(value, str):
         try:
-            value = otel_files.loads(value)
+            value = otel_files.loads(value, _DEPTH)
         except ValueError:
             return _measured(value)
         except RecursionError:
