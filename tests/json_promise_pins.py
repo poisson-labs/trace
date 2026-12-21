@@ -55,6 +55,9 @@ SCHEMA: dict[str, str] = {
     'import table --json': 'poisson-trace.import/1',
     'import junit --json': 'poisson-trace.import/1',
     'ui --json': 'poisson-trace.ui/1',
+    'conversation otel --json': 'poisson-trace.conversation/1',
+    'conversation langsmith --json': 'poisson-trace.conversation/1',
+    'conversation --readers --json': 'poisson-trace.conversation/1',
 }
 
 #: The public keys every case of a document holds, by the document: its schema id, and
@@ -927,6 +930,10 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/store',
         '/verdict',
     ),
+    'poisson-trace.conversation/1': (
+        '/readers',
+        '/schema',
+    ),
     'poisson-trace.ui/1': (
         '/location',
         '/next',
@@ -1041,6 +1048,16 @@ COMMON: dict[str, tuple[str, ...]] = {
 
 #: The public keys a case holds beyond those its document's every case holds.
 EXTRA: dict[str, tuple[str, ...]] = {
+    'conversation otel --json': (
+        '/capture_setting', '/case', '/ended', '/id', '/not_held', '/note', '/reader', '/tool_calls',
+        '/tool_calls/*/arguments', '/tool_calls/*/at', '/tool_calls/*/name', '/tool_calls/*/result',
+        '/tool_calls/*/status', '/turns', '/versions', '/versions/prove', '/versions/trace',
+    ),
+    'conversation langsmith --json': (
+        '/capture_setting', '/case', '/ended', '/id', '/not_held', '/note', '/reader', '/tool_calls',
+        '/tool_calls/*/arguments', '/tool_calls/*/at', '/tool_calls/*/name', '/tool_calls/*/result',
+        '/tool_calls/*/status', '/turns', '/versions', '/versions/prove', '/versions/trace',
+    ),
     'where --json': (
         '/at/*/hi',
         '/at/*/lo',
