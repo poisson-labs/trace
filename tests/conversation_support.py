@@ -373,6 +373,15 @@ class Span:
     scope: dict[str, Any]
     resource: dict[str, Any]
     events: list[tuple[str, dict[str, Any]]]
+    flags: int | None = None
+
+    @property
+    def remote_parent(self) -> bool | None:
+        """Whether the span's flags say its parent is in another process; None when they say
+        nothing either way."""
+        if self.flags is None or not self.flags & 0x100:
+            return None
+        return bool(self.flags & 0x200)
 
 
 @dataclass
@@ -534,7 +543,8 @@ def _span(raw: Mapping[str, Any], scope: dict[str, Any], resource: dict[str, Any
     return Span(_hex(_get(raw, "traceId", "trace_id"), 32) or "", sid,
                 _hex(_get(raw, "parentSpanId", "parent_span_id"), 16), str(raw.get("name") or ""), start,
                 _nanos(_get(raw, "endTimeUnixNano", "end_time_unix_nano")), int(code or 0), attrs, scope,
-                resource, [(str(e.get("name")), _attrs(e.get("attributes"))) for e in raw.get("events") or []])
+                resource, [(str(e.get("name")), _attrs(e.get("attributes"))) for e in raw.get("events") or []],
+                flags if isinstance(flags := raw.get("flags"), int) and not isinstance(flags, bool) else None)
 
 
 #: MLflow's own span types as the GenAI operations they are.
@@ -1040,8 +1050,13 @@ def _traces(spans: Sequence[Span]) -> list[_Trace]:
         ids = {s.id for s in held}
         root = parentless[0] if parentless else None
         if root is None:
+            # the top span whose flags say its parent is in another process; else, where no
+            # flags say anything, the one top span that ended
             tops = [s for s in held if s.parent not in ids]
-            if len(tops) == 1 and tops[0].end is not None:
+            remote = [s for s in tops if s.remote_parent]
+            if len(remote) == 1:
+                root = remote[0]
+            elif not remote and len(tops) == 1 and tops[0].remote_parent is None and tops[0].end is not None:
                 root = tops[0]
         out.append(_Trace(trace_id, held, root))
     return out
