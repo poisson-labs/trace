@@ -187,9 +187,9 @@ def _planted(tmp_path: Path, reader: str):  # type: ignore[no-untyped-def]
     return p, next(iter(p.conversations))
 
 
-SIGNALS = {"otel": '[signals]\ncase_field = "attr:case.id"\noutcome_field = "status"\n',
-           "langsmith": '[signals]\ncase_field = "metadata:ls_example_case"\noutcome_field = "status"\n'}
-WRONG = '[signals]\ncase_field = "attr:no.such.key"\noutcome_field = "attr:no.such.outcome"\n'
+SIGNALS = {"otel": 'version = 1\n[signals]\ncase_field = "attr:case.id"\noutcome_field = "status"\n',
+           "langsmith": 'version = 1\n[signals]\ncase_field = "metadata:ls_example_case"\noutcome_field = "status"\n'}
+WRONG = 'version = 1\n[signals]\ncase_field = "attr:no.such.key"\noutcome_field = "attr:no.such.outcome"\n'
 
 
 def _left_off(argv: list[str]) -> list[str]:
