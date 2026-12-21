@@ -240,6 +240,7 @@ jobs:
           path: dist/
       - name: TestPyPI serves these files, and they install and run
         run: |
+          set -o pipefail
           version="${GITHUB_REF_NAME#v}"
           python .github/release/release_check.py index testpypi dist "$version" | tee -a "$GITHUB_STEP_SUMMARY"
           # Trace from TestPyPI alone; what it requires from PyPI
@@ -330,6 +331,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: PyPI serves these files, and they install and run
         run: |
+          set -o pipefail
           version="${GITHUB_REF_NAME#v}"
           python .github/release/release_check.py index pypi dist "$version" | tee -a "$GITHUB_STEP_SUMMARY"
           python -m venv "$RUNNER_TEMP/clean"
