@@ -110,6 +110,11 @@
   kind is not one of Prove's, whose id is empty, that ends before it starts or whose time is
   stored as text stopped both with exit code 3. Such a span is now left out of the span records,
   and a tool call whose time is not a number has no duration.
+- **An import stopped by Ctrl-C at its very end logs what it left.** Stopped once the run was
+  complete, its `events.jsonl` ended with `interrupted` and the status `partial` while the
+  manifest said `complete`; it now ends with `finished`. Stopped earlier, the closing lines
+  counted every stored row as kept; a row with no outcome is now counted as errored there, as
+  on every other `progress` line.
 
 ## 0.5.3 — 2026-12-17
 
