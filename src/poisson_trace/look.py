@@ -1110,6 +1110,27 @@ def options(parsers: Sequence[argparse.ArgumentParser]) -> set[str]:
     return {o for parser in parsers for action in parser._actions for o in action.option_strings}
 
 
+def version_asked(args: Sequence[str], valued: Collection[str], command: str) -> bool:
+    """Whether the command line asks for the version line. With ``--json`` it is refused as a
+    wrong command line: the version is one line of text, and ``--json`` promises that stdout is
+    one JSON document."""
+    if not asks(args, valued, "--version"):
+        return False
+    if asks(args, valued, "--json"):
+        raise Usage(
+            "--version prints one line of text and --json one JSON document; give --version "
+            "alone",
+            f"{command} --version",
+        )
+    return True
+
+
+def json_asked(argv: Sequence[str]) -> bool:
+    """Whether the words give ``--json``, read before any parser is built: a value that spells
+    ``--json`` counts until a parser says which words are values."""
+    return _asked_json(argv)
+
+
 def asks(args: Sequence[str], valued: Collection[str], option: str) -> bool:
     """Whether the command line gives ``option`` anywhere as an option, not as a value."""
     i = 0

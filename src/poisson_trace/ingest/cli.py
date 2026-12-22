@@ -224,16 +224,18 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _main(session: look.Session) -> int:
+    if look.json_asked(session.argv):
+        # known from the words alone, before the parsers are built: Ctrl-C at any point after
+        # this prints the import's stop document, and stdout stays one document
+        session.render = _stopped_json
     parser, subs, further = parsers()
     every = [parser, *subs.values()]
     valued = look.takes_value(every)
-    if look.asks(session.argv, valued, "--version"):
+    # with the parsers built, a word that is an option's value is no longer read as --json
+    session.render = _stopped_json if look.asks(session.argv, valued, "--json") else None
+    if look.version_asked(session.argv, valued, PROG):
         look.out(look.version_line())
         return look.DONE
-    if look.asks(session.argv, valued, "--json"):
-        # known from the words, before the folder or the config is read: Ctrl-C at any point
-        # after this prints the import's stop document, and stdout stays one document
-        session.render = _stopped_json
     args, at = look.verb_first(session.argv, valued, _KEPT, look.options(every), PROG)
     try:
         return _read(session, parser, subs, further, args, at)

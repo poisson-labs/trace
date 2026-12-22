@@ -114,7 +114,14 @@ def _spans(meta: Any) -> list[dict[str, Any]]:
     if not isinstance(spans, list):
         return []
     held = [dict(s) for s in spans if isinstance(s, Mapping)]
-    return sorted(held, key=lambda s: (s.get("start_ns") or 0, str(s.get("span_id"))))
+    return sorted(held, key=lambda s: (_ns(s.get("start_ns")) or 0, str(s.get("span_id"))))
+
+
+def _ns(x: Any) -> float | None:
+    """A stored time, in nanoseconds; None for one that is not a number, such as text."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+        return None
+    return x
 
 
 def _tokens(span: Mapping[str, Any], side: str) -> int | None:
@@ -273,7 +280,21 @@ def _ending(spans: Sequence[Mapping[str, Any]]) -> set[str]:
     return out
 
 
-def _span_record(span: Mapping[str, Any]) -> SpanRecord:
+def _span_records(spans: Sequence[Mapping[str, Any]]) -> tuple[SpanRecord, ...]:
+    """The stored spans as records, but for a span a record cannot hold: one whose kind is not
+    one of Prove's, whose id is empty, whose times are not numbers or that ends before it
+    starts. Such a span is still counted wherever the row's own signals count it."""
+    return tuple(record for record in map(_span_record, spans) if record is not None)
+
+
+def _span_record(span: Mapping[str, Any]) -> SpanRecord | None:
+    try:
+        return _checked_span_record(span)
+    except (TypeError, ValueError):
+        return None
+
+
+def _checked_span_record(span: Mapping[str, Any]) -> SpanRecord:
     ins, outs = _tokens(span, "in"), _tokens(span, "out")
     total = None if ins is None and outs is None else (ins or 0) + (outs or 0)
     return SpanRecord(
@@ -304,7 +325,7 @@ def _str(x: Any) -> str | None:
 
 
 def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
-    start, end = span.get("start_ns"), span.get("end_ns")
+    start, end = _ns(span.get("start_ns")), _ns(span.get("end_ns"))
     duration = None if end is None or start is None else max(0.0, (end - start) / 1e9)
     failed = bool(span.get("error"))
     name = tool_name(span)
@@ -411,7 +432,7 @@ def _swept(
         else None,
         retries=sum(a - 1 for a in attempts) if attempts else None,
         # every stored span, a simulated user's among them: the records mirror the trace
-        span_records=tuple(_span_record(s) for s in every) if every else None,
+        span_records=_span_records(every) if every else None,
     )
     return row, recovered
 

@@ -457,7 +457,10 @@ from the saved results and can be made again at any time.
   `poisson.run-event/1`. Every line has `schema`, `at`, `kind` and `detail`. The kinds are
   `planned` (its detail: `run_id`, `reader`, `files` and `rows`), `started`, `progress` (its
   detail: `done`, `kept`, `errored` and `total`, in rows) and `finished` (its detail: `status`
-  and `kept`). An import stopped with Ctrl-C ends with `interrupted` in place of `finished`.
+  and `kept`). An import stopped with Ctrl-C before its run is complete ends with
+  `interrupted` in place of `finished` (its detail: `kept` and the `status` `partial`), after a
+  `progress` line that counts the rows the store holds; one stopped once the run is complete
+  ends with `finished`.
 
 An import stopped with Ctrl-C keeps the run it began, with its log. An import that is refused
 once it has begun to write, such as on a full disk, takes back what it wrote: the run's folder,

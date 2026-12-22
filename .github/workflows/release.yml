@@ -70,6 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           if [ "$GITHUB_REF_TYPE" != tag ]; then
             echo "::error::run this workflow on a tag v*, not on $GITHUB_REF_TYPE $GITHUB_REF_NAME"; exit 1
           fi
@@ -109,6 +110,7 @@ jobs:
           python-version: "3.12"
       - name: Build the sdist and the wheel from the tagged tree
         run: |
+          set -o pipefail
           python -m pip install --quiet "build==$BUILD_VERSION" "twine==$TWINE_VERSION"
           mkdir "$RUNNER_TEMP/tree"
           git archive --format=tar HEAD | tar -x -C "$RUNNER_TEMP/tree"
@@ -117,7 +119,10 @@ jobs:
           ls -l dist
           sha256sum dist/* | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Requirements an index can serve; nothing in the files that should not be
-        run: python .github/release/release_check.py dist dist | tee -a "$GITHUB_STEP_SUMMARY"
+        # without pipefail the step's status is tee's, and a failed check would pass
+        run: |
+          set -o pipefail
+          python .github/release/release_check.py dist dist | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
@@ -183,6 +188,7 @@ jobs:
           path: dist/
       - name: The built wheel, installed alone into a clean environment, brings its Prove and reads a store
         run: |
+          set -o pipefail
           python -m venv "$RUNNER_TEMP/clean"
           "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet dist/*.whl
           "$RUNNER_TEMP/clean/bin/python" -m pip check
@@ -272,6 +278,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
           if [ -z "$id" ]; then
             echo "::error::no successful release run on the push of $GITHUB_REF_NAME ($GITHUB_SHA); PyPI waits for one"; exit 1
@@ -285,7 +292,10 @@ jobs:
           run-id: ${{ steps.run.outputs.id }}
           github-token: ${{ github.token }}
       - name: That run's files are the ones TestPyPI serves
-        run: python .github/release/release_check.py index testpypi dist "${GITHUB_REF_NAME#v}" | tee -a "$GITHUB_STEP_SUMMARY"
+        # without pipefail the step's status is tee's, and a failed check would let PyPI go on
+        run: |
+          set -o pipefail
+          python .github/release/release_check.py index testpypi dist "${GITHUB_REF_NAME#v}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   pypi:
     if: github.event_name == 'workflow_dispatch'

@@ -88,6 +88,43 @@
   gives, and says which whole numbers are too large to be read: those above about `1.8e308`, and
   not every one of 309 digits. **The Python API page** says that a folder read makes a temporary
   store and removes it.
+- **A token count one model left out is not recorded by `import weave`.** It summed each of
+  tokens in, out and in all over the models of a call that recorded it, so a call whose second
+  model recorded no output count was given the first model's output and total alone. Each is
+  now known only when every model that recorded counts recorded it, and is not recorded
+  otherwise, as the other readers count them.
+- **Deep JSON is read to 512 levels, the same on every Python.** A line or a document of an
+  OpenTelemetry file nested 1,000 to 10,000 levels deep was read on Python 3.12 to 3.14 and
+  refused on 3.11. `import table`, `import ragas` and a `--verdicts` file had no limit of their
+  own: a row nested 1,100 levels deep was refused on 3.11 and read on 3.14. Each now reads 512
+  levels, counted before the text is decoded, and refuses a line or a document nested deeper as
+  "nested too deeply to read". JSON text inside an attribute is read to 64 levels, as before.
+- **The release stops when a check of its files fails.** Two steps sent their check's output to
+  the run's summary through a pipe and passed when the check failed: the check of the built
+  files, and the check before PyPI that TestPyPI serves those files. Every step of the release
+  that pipes now fails when any command of the pipe does.
+- **`where` on a folder read with `--outcome-from verdicts` says what to do.** It asked for
+  `--verdicts FILE`, an option it does not take. It now says that it takes no verdicts file:
+  import the folder with `--verdicts FILE`, then give `where` the run.
+- **`fix-check` and `changes` read a Prove run that holds an unexpected span.** A span whose
+  kind is not one of Prove's, whose id is empty, that ends before it starts or whose time is
+  stored as text stopped both with exit code 3. Such a span is now left out of the span records,
+  and a tool call whose time is not a number has no duration.
+- **An import stopped by Ctrl-C at its very end logs what it left.** Stopped once the run was
+  complete, its `events.jsonl` ended with `interrupted` and the status `partial` while the
+  manifest said `complete`; it now ends with `finished`. Stopped earlier, the closing lines
+  counted every stored row as kept; a row with no outcome is now counted as errored there, as
+  on every other `progress` line.
+- **`--version` with `--json` is refused.** `poisson-trace --version --json` and
+  `poisson-trace import --version --json` printed the version line, which is not JSON, and
+  exited 0. They now exit 2 and say to give `--version` alone.
+- **Ctrl-C under `--json` prints the stop document from the first moment.** A stop while the
+  command was still setting up its options printed the plain `stopped` line; it now prints the
+  JSON stop document, as a later stop does.
+- **A tool or step name that holds a lone surrogate is written as its digest.** A Prove run
+  whose tool or step name held half of a surrogate pair stopped `fix-check`, `changes` and
+  `where --by step` with exit code 3. The name is now written as `sha256:` and 16 hex digits,
+  taken over the bytes the surrogate would be written as, as a conversation's id is.
 
 ## 0.5.3 — 2026-12-17
 

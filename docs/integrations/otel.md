@@ -272,8 +272,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   token of that size is not read. An attribute value nested more than 64 levels deep is not
   read, and JSON text inside an attribute is read to the same 64 levels: its arrays and objects
   are counted before it is decoded, so text nested deeper is read as text that is not JSON on
-  every Python. JSON nested too deeply to decode is refused when it is a line or a document of
-  the file.
+  every Python. A line or a document of the file is read to 512 levels of arrays and objects,
+  counted the same way, and refused when it nests deeper, on every Python; a line of a
+  `--verdicts` file is held to the same 512 levels.
 - **The summary's counts.** Two of them count more than their names say. "spans Prove
   dropped" is the spans left out because the store holds one span an id in a conversation:
   it includes a span whose id another trace of the same conversation already holds. Of two
