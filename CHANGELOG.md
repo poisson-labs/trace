@@ -99,6 +99,10 @@
   own: a row nested 1,100 levels deep was refused on 3.11 and read on 3.14. Each now reads 512
   levels, counted before the text is decoded, and refuses a line or a document nested deeper as
   "nested too deeply to read". JSON text inside an attribute is read to 64 levels, as before.
+- **The release stops when a check of its files fails.** Two steps sent their check's output to
+  the run's summary through a pipe and passed when the check failed: the check of the built
+  files, and the check before PyPI that TestPyPI serves those files. Every step of the release
+  that pipes now fails when any command of the pipe does.
 
 ## 0.5.3 — 2026-12-17
 
