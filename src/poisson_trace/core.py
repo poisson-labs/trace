@@ -458,6 +458,14 @@ def _read_tool_folders(
     module = importer.reader(tool)
     # the verdicts file is the verb's own flag, and what a reader asks about its flags holds it
     flags.verdicts = ns.verdicts
+    if ns.verb == "where" and getattr(flags, "outcome_from", None) == "verdicts":
+        # where takes no verdicts file, so the reader's own advice (give --verdicts FILE) could
+        # not be followed here
+        raise look.Usage(
+            "where takes no verdicts file, so it cannot read a folder with --outcome-from "
+            "verdicts; import the folder with --verdicts FILE, then give where the run",
+            f"poisson-trace import {tool} --help",
+        )
     wrong = getattr(module, "usage", None)
     said = wrong(flags) if wrong is not None else None
     if said is not None:

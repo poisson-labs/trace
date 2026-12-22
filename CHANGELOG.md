@@ -103,6 +103,9 @@
   the run's summary through a pipe and passed when the check failed: the check of the built
   files, and the check before PyPI that TestPyPI serves those files. Every step of the release
   that pipes now fails when any command of the pipe does.
+- **`where` on a folder read with `--outcome-from verdicts` says what to do.** It asked for
+  `--verdicts FILE`, an option it does not take. It now says that it takes no verdicts file:
+  import the folder with `--verdicts FILE`, then give `where` the run.
 
 ## 0.5.3 — 2026-12-17
 
