@@ -63,6 +63,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import (
     Refusal,
     Row,
@@ -73,6 +74,11 @@ from poisson_trace.ingest.rows import (
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
+#: The most levels JSON text inside a value is read to; deeper text is read as text.
+_TEXT_LEVELS = 64
 
 DESCRIPTION = """\
 Read a W&B Weave evaluation and write it as one new run: the calls Weave's service answers
@@ -423,8 +429,8 @@ def exception_of(value: Any) -> tuple[str | None, str | None]:
     an exception written as plain text names its class at the start of its last line."""
     if isinstance(value, str) and value.strip():
         try:
-            value = json.loads(value)
-        except ValueError:
+            value = loads(value, _TEXT_LEVELS)
+        except (ValueError, RecursionError):
             found = _CLASS.match(value.strip().splitlines()[-1])
             return (found.group(1) if found else None), value
     if isinstance(value, Mapping):
@@ -603,7 +609,9 @@ def _load(path: Path) -> _File:
             if not line.strip():
                 continue
             try:
-                doc = json.loads(line)
+                doc = loads(line)
+            except RecursionError:
+                raise _not_an_export(path, f"line {number} is {_TOO_DEEP}") from None
             except ValueError:
                 raise _not_an_export(path, f"line {number} is not JSON") from None
             _take(held, doc, f"line {number}")
@@ -612,7 +620,9 @@ def _load(path: Path) -> _File:
         raise _not_an_export(path, "it is empty")
     if name.endswith(".json"):
         try:
-            doc = json.loads(text)
+            doc = loads(text)
+        except RecursionError:
+            raise _not_an_export(path, f"it is {_TOO_DEEP}") from None
         except ValueError:
             raise _not_an_export(path, "it is not JSON") from None
         if not isinstance(doc, list):
@@ -1481,11 +1491,11 @@ def _first_row(found: Path) -> Any:
         with open(found, "rb") as f:
             for line in f:
                 if line.strip():
-                    return json.loads(line.decode("utf-8-sig"))
+                    return loads(line.decode("utf-8-sig"))
         return None
     if found.stat().st_size > _WHOLE_FILE_MAX:
         return None
-    doc = json.loads(found.read_bytes().decode("utf-8-sig"))
+    doc = loads(found.read_bytes().decode("utf-8-sig"))
     return doc[0] if isinstance(doc, list) and doc else None
 
 

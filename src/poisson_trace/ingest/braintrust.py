@@ -60,6 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import (
     FAILURE_KINDS,
     Refusal,
@@ -71,6 +72,11 @@ from poisson_trace.ingest.rows import (
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
+#: The most levels JSON text inside a value is read to; deeper text is read as text.
+_TEXT_LEVELS = 64
 
 DESCRIPTION = """\
 Read a Braintrust experiment and write it as one new run: the answers of the experiment fetch
@@ -525,13 +531,17 @@ def _load(path: Path) -> _File:
             if not line.strip():
                 continue
             try:
-                doc = json.loads(line)
+                doc = loads(line)
+            except RecursionError:
+                raise _not_an_export(path, f"line {number} is {_TOO_DEEP}") from None
             except ValueError:
                 raise _not_an_export(path, f"line {number} is not JSON") from None
             _take(held, doc, f"line {number}")
     else:
         try:
-            doc = json.loads(text)
+            doc = loads(text)
+        except RecursionError:
+            raise _not_an_export(path, f"it is {_TOO_DEEP}") from None
         except ValueError:
             raise _not_an_export(path, "it is not JSON") from None
         for number, item in enumerate(_listed(path, doc), start=1):
@@ -607,7 +617,9 @@ def _cell(path: Path, line: int, column: str, cell: Any) -> Any:
     if not isinstance(cell, str) or not cell.strip():
         return None
     try:
-        return json.loads(cell)
+        return loads(cell)
+    except RecursionError:
+        raise Refusal(f"{path} line {line}: the {column} cell is {_TOO_DEEP}") from None
     except ValueError:
         raise Refusal(
             f"{path} line {line}: the {column} cell is not the JSON the page writes"
@@ -637,8 +649,8 @@ def _classified(docs: Iterable[Mapping[str, Any]]) -> dict[str, str]:
         for key, items in _mapping(doc.get("classifications")).items():
             if isinstance(items, str):
                 try:
-                    items = json.loads(items)
-                except ValueError:
+                    items = loads(items, _TEXT_LEVELS)
+                except (ValueError, RecursionError):
                     continue
             if not isinstance(items, list):
                 continue
@@ -1191,11 +1203,11 @@ def _first_row(found: Path) -> Any:
         with open(found, "rb") as f:
             for line in f:
                 if line.strip():
-                    return json.loads(line.decode("utf-8-sig"))
+                    return loads(line.decode("utf-8-sig"))
         return None
     if found.stat().st_size > _WHOLE_FILE_MAX:
         return None
-    doc = json.loads(found.read_bytes().decode("utf-8-sig"))
+    doc = loads(found.read_bytes().decode("utf-8-sig"))
     if isinstance(doc, Mapping):
         doc = next((doc[k] for k in ("events", "data") if isinstance(doc.get(k), list)), None)
     return doc[0] if isinstance(doc, list) and doc else None

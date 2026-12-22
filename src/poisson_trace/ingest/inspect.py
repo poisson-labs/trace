@@ -41,9 +41,13 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT, retry_storm
 from poisson_trace.look import why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
 
 DESCRIPTION = """\
 Read an Inspect AI log (a .eval file, a .json file, or a .eval unpacked into a folder) and
@@ -200,7 +204,9 @@ def _load(path: Path) -> _Log:
 
 def _decoded(path: Path, raw: bytes, what: str) -> Any:
     try:
-        return json.loads(raw.decode("utf-8"))
+        return loads(raw.decode("utf-8"))
+    except RecursionError:
+        raise Refusal(f"{path} is damaged: {what} is {_TOO_DEEP}") from None
     except (UnicodeDecodeError, ValueError):
         raise Refusal(f"{path} is damaged: {what} is not JSON that can be read") from None
 
@@ -209,7 +215,9 @@ def _json_log(path: Path, raw: bytes) -> tuple[Mapping[str, Any], list[Mapping[s
     if not raw.strip():
         raise _not_a_log(path, "it is empty")
     try:
-        doc = json.loads(raw.decode("utf-8"))
+        doc = loads(raw.decode("utf-8"))
+    except RecursionError:
+        raise _not_a_log(path, f"it is {_TOO_DEEP}") from None
     except (UnicodeDecodeError, ValueError):
         raise _not_a_log(path, "it is not JSON that can be read") from None
     if not isinstance(doc, Mapping) or not isinstance(doc.get("eval"), Mapping):
@@ -666,7 +674,7 @@ def looks_like(path: Path | str) -> str | None:
             if "header.json" not in names:
                 return None
             return f"an Inspect .eval log, {len(samples)} samples"
-        doc = json.loads(found.read_bytes().decode("utf-8"))
+        doc = loads(found.read_bytes().decode("utf-8"))
         if not isinstance(doc, Mapping):
             return None
         block = doc.get("eval")

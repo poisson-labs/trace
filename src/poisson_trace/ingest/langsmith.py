@@ -54,6 +54,7 @@ from typing import Any
 
 from poisson_trace.ingest import conversation as conversations
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import (
     Refusal,
     Row,
@@ -65,6 +66,11 @@ from poisson_trace.ingest.rows import (
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
+#: The most levels JSON text inside a value is read to; deeper text is read as text.
+_TEXT_LEVELS = 64
 
 DESCRIPTION = """\
 Read LangSmith runs and write them as one new run: the answers of the runs query (v1 or v2)
@@ -546,13 +552,17 @@ def _load(path: Path) -> _File:
             if not line.strip():
                 continue
             try:
-                doc = json.loads(line)
+                doc = loads(line)
+            except RecursionError:
+                raise _not_an_export(path, f"line {number} is {_TOO_DEEP}") from None
             except ValueError:
                 raise _not_an_export(path, f"line {number} is not JSON") from None
             _take(held, doc, f"line {number}")
     else:
         try:
-            doc = json.loads(text)
+            doc = loads(text)
+        except RecursionError:
+            raise _not_an_export(path, f"it is {_TOO_DEEP}") from None
         except ValueError:
             raise _not_an_export(path, "it is not JSON") from None
         for number, item in enumerate(_listed(path, doc), start=1):
@@ -619,7 +629,9 @@ def _cell(path: Path, line: int, row: Mapping[str, str], column: str) -> Any:
     if not text.strip():
         return None
     try:
-        return json.loads(text)
+        return loads(text)
+    except RecursionError:
+        raise Refusal(f"{path} line {line}: the {column} cell is {_TOO_DEEP}") from None
     except ValueError:
         raise Refusal(
             f"{path} line {line}: the {column} cell is not the JSON the page writes"
@@ -651,8 +663,8 @@ def _from_statistics(root: _Item) -> _Held:
         types = set()
         for source in held.get("sources") or ():
             try:
-                doc = json.loads(source) if isinstance(source, str) else source
-            except ValueError:
+                doc = loads(source, _TEXT_LEVELS) if isinstance(source, str) else source
+            except (ValueError, RecursionError):
                 continue
             if isinstance(doc, Mapping) and isinstance(doc.get("type"), str):
                 types.add(doc["type"])
@@ -1484,11 +1496,11 @@ def _first_row(found: Path) -> Any:
         with open(found, "rb") as f:
             for line in f:
                 if line.strip():
-                    return json.loads(line.decode("utf-8-sig"))
+                    return loads(line.decode("utf-8-sig"))
         return None
     if found.stat().st_size > _WHOLE_FILE_MAX:
         return None
-    doc = json.loads(found.read_bytes().decode("utf-8-sig"))
+    doc = loads(found.read_bytes().decode("utf-8-sig"))
     if isinstance(doc, Mapping):
         doc = next((doc[k] for k in ("runs", "items") if isinstance(doc.get(k), list)), None)
     return doc[0] if isinstance(doc, list) and doc else None

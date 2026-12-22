@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import math
 from collections import Counter
 from collections.abc import Mapping
@@ -28,8 +27,12 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id
 from poisson_trace.look import why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
 
 DESCRIPTION = """\
 Read OpenAI Evals records (oaieval's --record_path file) and write them as one new run. Each
@@ -82,7 +85,9 @@ def _load(path: Path) -> _Record:
         if not line.strip():
             continue
         try:
-            doc = json.loads(line)
+            doc = loads(line)
+        except RecursionError:
+            raise _not_a_record(path, f"line {number} is {_TOO_DEEP}") from None
         except ValueError:
             raise _not_a_record(path, f"line {number} is not JSON") from None
         if not isinstance(doc, Mapping):
@@ -225,7 +230,7 @@ def looks_like(path: Path | str) -> str | None:
                 if line.strip():
                     first = line
                     break
-        doc = json.loads(first.decode("utf-8"))
+        doc = loads(first.decode("utf-8"))
         spec = doc.get("spec") if isinstance(doc, Mapping) else None
         if not isinstance(spec, Mapping) or not isinstance(spec.get("eval_name"), str):
             return None

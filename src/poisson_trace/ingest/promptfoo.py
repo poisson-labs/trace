@@ -38,9 +38,13 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
 
 DESCRIPTION = """\
 Read promptfoo's results (promptfoo eval -o results.json, or results.jsonl) and write one
@@ -199,7 +203,9 @@ def _load(path: Path) -> _File:
 
 def _json_file(path: Path, digest: str, text: str) -> _File:
     try:
-        doc = json.loads(text)
+        doc = loads(text)
+    except RecursionError:
+        raise _not_promptfoo(path, f"it is {_TOO_DEEP}") from None
     except ValueError:
         raise _not_promptfoo(path, "it is not JSON that can be read") from None
     held = doc.get("results") if isinstance(doc, Mapping) else None
@@ -225,7 +231,9 @@ def _jsonl_file(path: Path, digest: str, text: str) -> _File:
         if not line.strip():
             continue
         try:
-            result = json.loads(line)
+            result = loads(line)
+        except RecursionError:
+            raise _not_promptfoo(path, f"line {number} is {_TOO_DEEP}") from None
         except ValueError:
             raise _not_promptfoo(path, f"line {number} is not JSON") from None
         _check_result(path, result, f"line {number}")
@@ -549,11 +557,11 @@ def looks_like(path: Path | str) -> str | None:
                     if line.strip():
                         first = line
                         break
-            result = json.loads(first.decode("utf-8"))
+            result = loads(first.decode("utf-8"))
             if not _is_result(result):
                 return None
             return "promptfoo results, one result per line"
-        doc = json.loads(found.read_bytes().decode("utf-8"))
+        doc = loads(found.read_bytes().decode("utf-8"))
         held = doc.get("results") if isinstance(doc, Mapping) else None
         results = held.get("results") if isinstance(held, Mapping) else None
         if not isinstance(results, list) or not results or not _is_result(results[0]):
