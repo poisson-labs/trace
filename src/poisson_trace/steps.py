@@ -81,10 +81,11 @@ def steps_of(
 def written_id(span_id: str) -> str:
     """A span id as it is written: as stored when it is printable and at most 80 characters,
     else ``sha256:`` and the first 16 hex of its digest. A span's own id and a child's link to
-    it go through this one rule, so the two are equal as text."""
+    it go through this one rule, so the two are equal as text. An id holding a lone surrogate
+    is digested as the bytes the surrogate would be written as."""
     if len(span_id) <= _LONGEST_ID and span_id.isprintable():
         return span_id
-    return "sha256:" + hashlib.sha256(span_id.encode("utf-8")).hexdigest()[:16]
+    return "sha256:" + hashlib.sha256(span_id.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def _is_whole(value: Any) -> bool:

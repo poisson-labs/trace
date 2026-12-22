@@ -476,8 +476,10 @@ class Run:
 
 def digest_id(text: str) -> str:
     """``sha256:`` and the first 16 hex characters of the SHA-256 of the text's UTF-8 bytes:
-    an identity that holds nothing of the text."""
-    return "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+    an identity that holds nothing of the text. A text that cannot be encoded as UTF-8 (it
+    holds a lone surrogate) is digested over the bytes the surrogate would be written as, which
+    leaves every text that can be encoded with the digest it had."""
+    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def source_id(text: str) -> str:

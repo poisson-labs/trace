@@ -51,12 +51,13 @@ _WORD = {"pass": MET, "fail": MISSED}
 def input_case(value: Any) -> str:
     """The case key of an input: ``input:`` and the first 12 hex characters of the SHA-256 of
     its canonical form, a string's UTF-8 bytes exactly as written (no trimming, no case
-    folding, no normalisation), anything else as compact JSON with sorted keys."""
+    folding, no normalisation), anything else as compact JSON with sorted keys. A lone
+    surrogate is digested as the bytes it would be written as."""
     if isinstance(value, str):
         text = value
     else:
         text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    return INPUT_PREFIX + hashlib.sha256(text.encode("utf-8")).hexdigest()[:_HEX]
+    return INPUT_PREFIX + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:_HEX]
 
 
 @dataclass(frozen=True)
