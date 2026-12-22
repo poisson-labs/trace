@@ -43,7 +43,9 @@ gives the result, and what counts as a failure.
 
 - `FILE` is `.csv`, `.jsonl`, `.json` (a list of objects) or `.parquet`, told by its
   extension; `.gz` is read on the first three. Any other extension is refused, and so is a
-  file that is not what its extension says.
+  file that is not what its extension says. A line of a `.jsonl` file or a `.json` document
+  is read to 512 levels of arrays and objects and refused when it nests deeper, on every
+  Python; so is a line of a verdicts file.
 - `--outcome-column` reads the result as words. A cell equal to a `--failed` value is
   `missed`; any other cell is `met`. Equal means the same text: `FAIL` is not `fail`, and
   neither is ` fail` with a space. A true, false or number in a JSON or Parquet table is
