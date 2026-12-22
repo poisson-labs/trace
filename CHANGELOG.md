@@ -121,6 +121,10 @@
 - **Ctrl-C under `--json` prints the stop document from the first moment.** A stop while the
   command was still setting up its options printed the plain `stopped` line; it now prints the
   JSON stop document, as a later stop does.
+- **A tool or step name that holds a lone surrogate is written as its digest.** A Prove run
+  whose tool or step name held half of a surrogate pair stopped `fix-check`, `changes` and
+  `where --by step` with exit code 3. The name is now written as `sha256:` and 16 hex digits,
+  taken over the bytes the surrogate would be written as, as a conversation's id is.
 
 ## 0.5.3 — 2026-12-17
 

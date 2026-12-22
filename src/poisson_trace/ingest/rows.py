@@ -577,12 +577,15 @@ def is_handoff(span: Mapping[str, Any], *, named: bool | None = None) -> bool:
 def written_name(value: Any) -> str | None:
     """A name as it is printed: text that is printable, at most 80 characters and has no space
     at either end, as written; any other text as its digest. None for a value that is not text
-    or is blank, a value a sweep cut among them."""
+    or is blank, a value a sweep cut among them. A name that cannot be encoded as UTF-8 (it
+    holds a lone surrogate) is not printable, and its digest is taken over the bytes the
+    surrogate would be written as, as ``source_id`` takes it: for any other name those are its
+    UTF-8 bytes."""
     if not isinstance(value, str) or not value.strip():
         return None
     if value.isprintable() and len(value) <= _NAME_MAX and value == value.strip():
         return value
-    return digest_id(value)
+    return "sha256:" + hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def tool_name(span: Mapping[str, Any]) -> str | None:
