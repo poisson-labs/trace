@@ -88,6 +88,11 @@
   gives, and says which whole numbers are too large to be read: those above about `1.8e308`, and
   not every one of 309 digits. **The Python API page** says that a folder read makes a temporary
   store and removes it.
+- **A token count one model left out is not recorded by `import weave`.** It summed each of
+  tokens in, out and in all over the models of a call that recorded it, so a call whose second
+  model recorded no output count was given the first model's output and total alone. Each is
+  now known only when every model that recorded counts recorded it, and is not recorded
+  otherwise, as the other readers count them.
 
 ## 0.5.3 — 2026-12-17
 

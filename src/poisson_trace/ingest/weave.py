@@ -63,7 +63,14 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, case_id
+from poisson_trace.ingest.rows import (
+    Refusal,
+    Row,
+    Run,
+    ToolCallRecord,
+    case_id,
+    summed_tokens,
+)
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import option, why
 
@@ -926,28 +933,31 @@ def _loops(calls: Sequence[ToolCallRecord]) -> bool:
 
 def _usage(call: _Call) -> tuple[dict[str, int | None], int | None, list[str]]:
     """The call's token counts, summed over the models its summary names; the requests it
-    counts; and the models' names. A count no model gives is None, not zero."""
+    counts; and the models' names. A count no model gives is None, not zero, and so is a count
+    of tokens in, out or in all that one of the models recording such counts left out: the sum
+    of the others would be a part read as the whole."""
     held = _mapping(_mapping(call.doc.get("summary")).get("usage"))
     tokens: dict[str, int | None] = dict.fromkeys((*_TOKENS, *_TOKEN_DETAILS))
     requests: int | None = None
     models: list[str] = []
-
-    def add(signal: str, found: int | None) -> None:
-        if found is not None:
-            tokens[signal] = (tokens[signal] or 0) + found
-
+    sides: list[dict[str, int | None]] = []
     for model, used in held.items():
         if not isinstance(used, Mapping):
             continue
         models.append(str(model))
-        for signal, keys in _TOKENS.items():
-            named = (_count(used.get(key)) for key in keys)
-            add(signal, next((n for n in named if n is not None), None))
+        named = {
+            signal: next((n for n in map(_count, map(used.get, keys)) if n is not None), None)
+            for signal, keys in _TOKENS.items()
+        }
+        sides.append(named)
         for signal, (outer, inner) in _TOKEN_DETAILS.items():
-            add(signal, _count(_mapping(used.get(outer)).get(inner)))
+            found = _count(_mapping(used.get(outer)).get(inner))
+            if found is not None:
+                tokens[signal] = (tokens[signal] or 0) + found
         asked = _count(used.get("requests"))
         if asked is not None:
             requests = (requests or 0) + asked
+    tokens.update(summed_tokens(sides) or {})
     return tokens, requests, models
 
 
