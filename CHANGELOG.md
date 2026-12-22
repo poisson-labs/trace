@@ -106,6 +106,10 @@
 - **`where` on a folder read with `--outcome-from verdicts` says what to do.** It asked for
   `--verdicts FILE`, an option it does not take. It now says that it takes no verdicts file:
   import the folder with `--verdicts FILE`, then give `where` the run.
+- **`fix-check` and `changes` read a Prove run that holds an unexpected span.** A span whose
+  kind is not one of Prove's, whose id is empty, that ends before it starts or whose time is
+  stored as text stopped both with exit code 3. Such a span is now left out of the span records,
+  and a tool call whose time is not a number has no duration.
 
 ## 0.5.3 — 2026-12-17
 
