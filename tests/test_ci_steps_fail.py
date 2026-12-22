@@ -82,10 +82,13 @@ def _step(job: str, words: str) -> str:
 def _stand_in(path: Path) -> None:
     """A program that prints ``PROBLEM`` (on both streams: a pipe may swallow the first) and
     fails when called as ``$FAILS``, and otherwise
-    prints a line the step's filters let through and succeeds. It reads no input."""
+    prints a line the step's filters let through and succeeds. It reads its input to the end
+    first, as ``tar -x`` does on the right of a pipe, so that the program on the left is never
+    stopped by a closed pipe."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "#!/bin/sh\n"
+        "cat > /dev/null\n"
         'if [ "$(basename "$0") $*" = "$FAILS" ]; then echo "' + PROBLEM + '"; echo "' + PROBLEM + '" >&2; exit 1; fi\n'
         'echo "numpy==0.0 ok"\n',
         encoding="utf-8",
@@ -119,7 +122,8 @@ def _run(tmp: Path, job: str, words: str, fails: str) -> tuple[subprocess.Comple
            "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_WORKSPACE": str(work), "RUNNER_TEMP": str(temp),
            "HOME": str(home)}
     env.pop("PROVE_FLOOR", None)
-    done = subprocess.run([bash, "-e", str(step)], cwd=work, env=env, capture_output=True, text=True, check=False)
+    done = subprocess.run([bash, "-e", str(step)], cwd=work, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, check=False)
     return done, summary
 
 
