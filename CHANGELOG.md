@@ -93,6 +93,12 @@
   model recorded no output count was given the first model's output and total alone. Each is
   now known only when every model that recorded counts recorded it, and is not recorded
   otherwise, as the other readers count them.
+- **Deep JSON is read to 512 levels, the same on every Python.** A line or a document of an
+  OpenTelemetry file nested 1,000 to 10,000 levels deep was read on Python 3.12 to 3.14 and
+  refused on 3.11. `import table`, `import ragas` and a `--verdicts` file had no limit of their
+  own: a row nested 1,100 levels deep was refused on 3.11 and read on 3.14. Each now reads 512
+  levels, counted before the text is decoded, and refuses a line or a document nested deeper as
+  "nested too deeply to read". JSON text inside an attribute is read to 64 levels, as before.
 
 ## 0.5.3 — 2026-12-17
 

@@ -25,6 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import (
     AMOUNT_SIGNALS,
     COUNT_SIGNALS,
@@ -95,6 +96,10 @@ def read_bytes(path: Path) -> tuple[bytes, float]:
         return path.read_bytes(), path.stat().st_mtime
     except OSError as e:
         raise Refusal(f"{path} could not be read: {why(e)}") from e
+
+
+#: A row of JSON nested past ``otel_files.LEVELS``, which is the same depth on every Python.
+_TOO_DEEP = "nested too deeply to read"
 
 
 def _not_a_table(path: Path, fmt: str, reason: str) -> Refusal:
@@ -181,9 +186,11 @@ def _jsonl(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
         if not line.strip():
             continue
         try:
-            row = json.loads(line)
-        except (ValueError, RecursionError):
+            row = loads(line)
+        except ValueError:
             raise _not_a_table(path, "jsonl", f"line {n} is not JSON") from None
+        except RecursionError:
+            raise _not_a_table(path, "jsonl", f"line {n} is {_TOO_DEEP}") from None
         if not isinstance(row, Mapping):
             raise _not_a_table(path, "jsonl", f"line {n} is not an object")
         rows.append(row)
@@ -192,9 +199,11 @@ def _jsonl(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
 
 def _json(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
     try:
-        rows = json.loads(_text(path, "json", body))
-    except (ValueError, RecursionError):
+        rows = loads(_text(path, "json", body))
+    except ValueError:
         raise _not_a_table(path, "json", "it is not one JSON value") from None
+    except RecursionError:
+        raise _not_a_table(path, "json", f"it is {_TOO_DEEP}") from None
     if not isinstance(rows, list) or not all(isinstance(row, Mapping) for row in rows):
         raise _not_a_table(path, "json", "it is not a list of objects")
     return _objects(path, rows, wanted)

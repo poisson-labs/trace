@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite
 
 #: The columns of a ``.csv`` verdicts file, and the keys of a ``.jsonl`` one.
@@ -228,9 +229,12 @@ def _jsonl(path: Path) -> list[Verdict]:
         if not text.strip():
             continue
         try:
-            doc = json.loads(text)
-        except (ValueError, RecursionError):
+            doc = loads(text)
+        except ValueError:
             raise _bad(path, line, "is not JSON") from None
+        except RecursionError:
+            # past otel_files.LEVELS, which is the same depth on every Python
+            raise _bad(path, line, "is nested too deeply to read") from None
         if not isinstance(doc, Mapping):
             raise _bad(path, line, "is not a JSON object")
         unknown = [k for k in doc if k not in KEYS]

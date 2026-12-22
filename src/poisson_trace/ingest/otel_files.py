@@ -207,11 +207,13 @@ def _stream_documents(
 
 # ---------- how deep JSON is read ----------
 
-#: The most levels of arrays and objects a line or a document of a file is decoded to. Python's
-#: decoder stops at about this many on 3.12 and 3.13, and at about 1,000 on 3.11; on 3.14 it counts
-#: no levels and reads until the C stack runs out, which is another depth on every platform. JSON
-#: text inside an attribute is read to the reader's own, lower limit (``loads``'s ``levels``).
-LEVELS = 10_000
+#: The most levels of arrays and objects a line or a document of a file is decoded to, and a row
+#: of a table or a line of a verdicts file. It is below every decoder's own depth: Python's stops
+#: at about 1,000 levels on 3.11 and about 10,000 on 3.12 and 3.13, and on 3.14 it counts no
+#: levels and reads until the C stack runs out, which is another depth on every platform. An
+#: attribute value 64 levels deep, the reader's limit for one, sits about 200 levels into its
+#: document. JSON text inside an attribute is read to that lower limit (``loads``'s ``levels``).
+LEVELS = 512
 _STRING = re.compile(r'"[^"\\]*+(?:\\.[^"\\]*+)*+"', re.DOTALL)
 _STEP = {ord("["): 1, ord("{"): 1, ord("]"): -1, ord("}"): -1}
 _NO_BRACKET = bytes(set(range(256)) - set(_STEP))
@@ -229,9 +231,9 @@ def _no_constant(word: str) -> Any:
 
 def loads(text: str, levels: int = LEVELS, *, constants: bool = True) -> Any:
     """The value a JSON text encodes. JSON nested more than ``levels`` deep raises
-    ``RecursionError`` before it is decoded, as the decoder itself does where it stops sooner;
-    where ``levels`` is below every decoder's own depth, what is too deep to read does not depend
-    on how deep the running Python's decoder goes. With ``constants`` false, text that holds
+    ``RecursionError`` before it is decoded; ``levels`` is below every decoder's own depth, so
+    what is too deep to read does not depend on how deep the running Python's decoder goes.
+    With ``constants`` false, text that holds
     ``NaN`` or ``Infinity``, which JSON has no number for, is not JSON (``ValueError``)."""
     # text with no more opening brackets than that cannot nest deeper, and is not measured
     if text.count("[") + text.count("{") > levels and _levels(text) > levels:
