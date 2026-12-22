@@ -208,13 +208,7 @@ def _case(path: Path, form: str, classname: str | None, name: str | None) -> str
     if not name:
         raise Refusal(f"{path} holds a test case with no name, so nothing identifies it")
     text = name if form == "name" or not classname else f"{classname}{_JOIN}{name}"
-    try:
-        return case_id(text)
-    except UnicodeEncodeError:
-        raise Refusal(
-            f"{path} holds a test case whose name is not valid Unicode, so it cannot identify a "
-            "case"
-        ) from None
+    return case_id(text)
 
 
 def _instant(path: Path, stamp: str) -> tuple[datetime, bool]:

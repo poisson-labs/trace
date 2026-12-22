@@ -366,13 +366,7 @@ def case(path: Path, n: int, column: str, cell: Any) -> str:
             f"row {n} of {path} has no value in the column {column}, so nothing identifies its case"
         )
     if isinstance(cell, str):
-        try:
-            return case_id(cell)
-        except UnicodeEncodeError:
-            raise Refusal(
-                f"row {n} of {path} holds text in the column {column} that is not valid "
-                "Unicode (half of a surrogate pair), so it cannot identify a case"
-            ) from None
+        return case_id(cell)
     if isinstance(cell, bool) or not isinstance(cell, (int, float, Decimal)):
         raise Refusal(
             f"row {n} of {path} holds a value in the column {column} that is neither text "

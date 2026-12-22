@@ -212,3 +212,16 @@ def test_where_timings_writes_such_a_span_id_as_its_digest(tmp_path: Path, span_
     assert "UnicodeEncodeError" not in ran.text and "unexpected failure" not in ran.text
     want = span_id if span_id.isprintable() else "sha256:" + _surrogatepass(span_id)
     assert f'"span_id": "{want}"' in ran.out
+
+
+# --- a table's case cell, read as every other reader reads it -----------------------------------
+
+
+@pytest.mark.parametrize("text", LONE, ids=ascii)
+def test_a_table_s_case_cell_holding_one_is_stored_as_its_digest(tmp_path: Path, text: str) -> None:
+    table = _dump(tmp_path / "table.json", [{"case": text, "outcome": "fail"}, {"case": "b", "outcome": "pass"}])
+    store = tmp_path / "store"
+    ran = trace_import(["table", table, "--case-column", "case", "--outcome-column", "outcome", "--failed", "fail",
+                        "--store", store, "--run", "r"])
+    assert ran.code == 0, ran.text
+    assert {row.case for row in read_rows(store, "r", failed=("missed",))} == {"sha256:" + _surrogatepass(text), "b"}
