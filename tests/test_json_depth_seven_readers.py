@@ -337,3 +337,72 @@ def test_json_text_inside_a_value_is_read_to_64_levels_and_as_text_past_them(lev
     assert braintrust._classified([{"classifications": {"label": items}}]) == ({"label": "a"} if read else {})
     exception = _nested_in('{"type":"ValueError","message":"m","deep":', "}", 1, levels)
     assert weave.exception_of(exception) == (("ValueError", "m") if read else (None, exception))
+
+
+# ---------- the pull's reading of a service's answer ----------
+
+
+def _service(monkeypatch: pytest.MonkeyPatch, raw: bytes) -> Any:
+    from poisson_trace.ingest import pulling
+
+    service = pulling._Service("https://api.example.test", "k", name="LangSmith")
+    monkeypatch.setattr(service, "_answer", lambda method, path, body, sent: (f"{method} {path}", raw))
+    return service
+
+
+@pytest.mark.parametrize("levels", [LIMIT, *OVER])
+def test_the_pull_reads_an_answer_to_the_limit_and_fails_past_it(monkeypatch: pytest.MonkeyPatch, levels: int, uncounted: None) -> None:
+    from poisson_trace import look
+
+    deep = ("[" * levels + "]" * levels).encode("ascii")
+    for ask in ("ask", "ask_lines"):
+        service = _service(monkeypatch, deep + b"\n" if ask == "ask_lines" else deep)
+
+        def call(service: Any = service, ask: str = ask) -> Any:
+            return service.ask_lines("POST", "/runs/query", {}) if ask == "ask_lines" else service.ask("GET", "/runs")
+
+        if levels <= LIMIT:
+            assert call() is not None
+            continue
+        with pytest.raises(look.Failed) as failed:
+            call()
+        assert f"LangSmith's answer to {'POST /runs/query' if ask == 'ask_lines' else 'GET /runs'} is {TOO_DEEP}" in str(failed.value)
+        assert str(failed.value).endswith("nothing was saved")
+
+
+# ---------- the characters of a value read to the limit ----------
+
+
+@pytest.mark.parametrize("levels", [LIMIT, 490, 491, 20_000])
+def test_the_characters_of_a_value_are_counted_at_any_depth(levels: int) -> None:
+    value: Any = ["ab", 1, None, {"k": "cde", "t": True}]
+    for _ in range(levels - 2):
+        value = [value]
+    for count in (langsmith.chars, braintrust.chars, weave.chars):
+        assert count(value) == 2 + 1 + 3 + 4  # "ab", 1, "cde", true; null is nothing
+
+
+@pytest.mark.parametrize("value", ["", "abc", 0, 1.5, False, {}, [], {"a": [1, "xy", None, {"b": 2.25}]}, [[["deep"]], "x"]], ids=repr)
+def test_the_characters_of_a_value_are_what_they_were(value: Any) -> None:
+    def counted(v: Any) -> int:
+        if v is None:
+            return 0
+        if isinstance(v, str):
+            return len(v)
+        if isinstance(v, dict):
+            return sum(counted(x) for x in v.values())
+        if isinstance(v, list):
+            return sum(counted(x) for x in v)
+        return len(json.dumps(v))
+
+    for count in (langsmith.chars, braintrust.chars, weave.chars):
+        assert count(value) == counted(value)
+
+
+@pytest.mark.parametrize("cell", [("langsmith", "inputs"), ("langsmith", "outputs"), ("braintrust", "input"), ("braintrust", "output")])
+def test_a_csv_s_input_or_output_cell_is_read_to_the_limit(tmp_path: Path, cell: tuple[str, str]) -> None:
+    reader, column = cell
+    command, source, _, options = CSVS[reader]
+    path = _csv(source, tmp_path / "export.csv", column, LIMIT)
+    ran = trace_import([command, path, *options, "--store", tmp_path / "store", "--run", "r"])
+    assert ran.code == 0, ran.text

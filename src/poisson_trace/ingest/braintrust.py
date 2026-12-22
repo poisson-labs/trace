@@ -323,15 +323,22 @@ def chars(value: Any) -> int | None:
 
 
 def _characters(value: Any) -> int:
-    if value is None:
-        return 0
-    if isinstance(value, str):
-        return len(value)
-    if isinstance(value, Mapping):
-        return sum(_characters(v) for v in value.values())
-    if isinstance(value, (list, tuple)):
-        return sum(_characters(v) for v in value)
-    return len(json.dumps(value))
+    # counted from a list of what is left to count, not by calling itself, so that a value as
+    # deep as a file may nest is counted
+    total, left = 0, [value]
+    while left:
+        held = left.pop()
+        if held is None:
+            continue
+        if isinstance(held, str):
+            total += len(held)
+        elif isinstance(held, Mapping):
+            left.extend(held.values())
+        elif isinstance(held, (list, tuple)):
+            left.extend(held)
+        else:
+            total += len(json.dumps(held))
+    return total
 
 
 def input_key(value: Any) -> str:
