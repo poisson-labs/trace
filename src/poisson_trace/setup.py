@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import json
 import math
 import os
 import re
@@ -968,12 +967,14 @@ def _promptfoo_guess(path: Path) -> dict[str, Any]:
     """A promptfoo file's prompt (PROMPT when it holds several: one import is one of them) and
     its case: a test variable named as a case column is, in every result, else the test's
     position."""
+    from poisson_trace.ingest.otel_files import loads
+
     try:
         if path.name.lower().endswith(".jsonl"):
             text = path.read_bytes().decode("utf-8")
-            results = [json.loads(line) for line in text.splitlines() if line.strip()]
+            results = [loads(line) for line in text.splitlines() if line.strip()]
         else:
-            results = json.loads(path.read_bytes().decode("utf-8"))["results"]["results"]
+            results = loads(path.read_bytes().decode("utf-8"))["results"]["results"]
         prompts = {r.get("promptIdx") for r in results}
         named = [
             c
@@ -1017,11 +1018,12 @@ def _deepeval_guess(path: Path) -> dict[str, Any]:
     """A DeepEval test run's one metric, read at DeepEval's own decision, its cases by name
     where each has a name of its own."""
     from poisson_trace.ingest import deepeval
+    from poisson_trace.ingest.otel_files import loads
 
     metrics: list[str] = []
     case = "CASE"
     try:
-        _, test_run = deepeval._test_run(path, json.loads(path.read_bytes().decode("utf-8")))
+        _, test_run = deepeval._test_run(path, loads(path.read_bytes().decode("utf-8")))
         entries = deepeval._entries(path, test_run)
         for _, test_case in entries:
             metrics += [str(m.get("name")) for m in deepeval._metrics(path, test_case)]

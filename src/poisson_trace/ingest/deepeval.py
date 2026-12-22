@@ -25,9 +25,13 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
+from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, digest_id
 from poisson_trace.ingest.verdicts import input_case
 from poisson_trace.look import why
+
+#: How a line or a document past the depth JSON is read to is refused, as every reader says it.
+_TOO_DEEP = "nested too deeply to read"
 
 ENVELOPES: tuple[str, ...] = ("test run", "wrapped test run")
 
@@ -118,7 +122,9 @@ def _load(path: Path) -> tuple[bytes, Any]:
                 f"{path} is a gzip file that cannot be read: it is damaged or cut short"
             ) from None
     try:
-        return raw, json.loads(body.decode("utf-8"))
+        return raw, loads(body.decode("utf-8"))
+    except RecursionError:
+        raise Refusal(f"{path} is not a DeepEval test run: it is {_TOO_DEEP}") from None
     except ValueError:
         raise Refusal(f"{path} is not a DeepEval test run: it is not JSON") from None
 
@@ -262,7 +268,7 @@ def looks_like(path: Path | str) -> str | None:
             return None
         if not found.is_file():
             return None
-        doc = json.loads(found.read_bytes().decode("utf-8"))
+        doc = loads(found.read_bytes().decode("utf-8"))
         _, test_run = _test_run(found, doc)
         entries = _entries(found, test_run)
         metrics: dict[str, None] = {}

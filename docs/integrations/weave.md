@@ -153,6 +153,9 @@ poisson-trace import weave FILE [FILE ...] --store ROOT --run NAME
   failure came from. The scorers' calls are not counted as steps. What an export does not
   hold is recorded as not recorded, never as zero. Weave records no time to first token.
 - The start is the first row's start.
+- A line of a `.jsonl` file and a `.json` document are read to 512 levels of arrays and
+  objects and refused when they nest deeper, on every Python. An exception written as JSON
+  text is read to 64 levels, and is text past them.
 
 In a `trace.toml`, `[signals]` can stand in for the flags: `case_field` for `--case-from`,
 `outcome_field` for `--outcome-from`, `score_field` for a score's key (`KEY`, `score:KEY`,

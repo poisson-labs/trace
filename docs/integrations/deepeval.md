@@ -75,6 +75,8 @@ identifies a test case.
 - `.json` and `.json.gz` are read: the file in the results folder,
   `.deepeval/.latest_run_full.json`, and `.deepeval/.latest_test_run.json` when it holds
   results.
+- The test run is read to 512 levels of arrays and objects and refused when it nests
+  deeper, on every Python.
 - `--store` may be left out when a `trace.toml` in the current folder (or the file `--config
   PATH` names) names a store: the import writes into it. `--store NAME` takes the store that
   file names so.

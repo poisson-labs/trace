@@ -47,6 +47,8 @@ Nothing needs declaring: the record says what was right.
 - Other events (`sampling`, `metrics` and the rest) are counted in the summary and are not
   rows. A record with no `spec` line or no `match` event is refused, and so is a line that is
   not JSON or a `match` whose `correct` is not true or false, naming the file and the line.
+- Each line of the record is read to 512 levels of arrays and objects and refused when it
+  nests deeper, on every Python, naming the line.
 - The start is the spec's `created_at`. `oaieval` writes it with no zone, so it is read as
   UTC, and the summary says so. `--started` gives it instead, with its zone.
 - `--verdicts FILE` joins outcomes given outside the record onto the rows: a `.csv` with the
