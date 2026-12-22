@@ -115,6 +115,12 @@
   manifest said `complete`; it now ends with `finished`. Stopped earlier, the closing lines
   counted every stored row as kept; a row with no outcome is now counted as errored there, as
   on every other `progress` line.
+- **`--version` with `--json` is refused.** `poisson-trace --version --json` and
+  `poisson-trace import --version --json` printed the version line, which is not JSON, and
+  exited 0. They now exit 2 and say to give `--version` alone.
+- **Ctrl-C under `--json` prints the stop document from the first moment.** A stop while the
+  command was still setting up its options printed the plain `stopped` line; it now prints the
+  JSON stop document, as a later stop does.
 
 ## 0.5.3 — 2026-12-17
 

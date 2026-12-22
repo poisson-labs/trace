@@ -953,7 +953,33 @@ def _open_app(config: str | None, store: str | None) -> int:
     return code
 
 
+def _import_stopped(line: str) -> str:
+    from poisson_trace.ingest import cli as importer
+
+    return importer._stopped_json(line)
+
+
+def _stop_document(argv: Sequence[str]) -> Callable[[str], str] | None:
+    """What renders the stopped line as the JSON document of the command the words name, or
+    None where they ask for no JSON. It is read from the words alone, so that Ctrl-C while the
+    parsers are still being built prints the document too: the first word that spells a verb
+    is taken for the verb, and the parsers, once built, say which it is."""
+    words = list(argv[: argv.index("--")] if "--" in argv else argv)
+    asked = "--json" in words
+    for word in words:
+        if word == "conversation":
+            # one JSON document is all that command prints, with or without --json
+            return lambda line: api._conversation_stopped()
+        if asked and word == "import":
+            return _import_stopped
+        if asked and word in _SCHEMAS:
+            schema = _SCHEMAS[word]
+            return lambda line: _stopped_json(schema(), line)
+    return None
+
+
 def _main(session: look.Session) -> int:
+    session.render = _stop_document(session.argv)
     bare = _bare_options(session.argv)
     if bare is not None and not session.plain and look.opens_app():
         return _open_app(*bare)
@@ -968,7 +994,7 @@ def _main(session: look.Session) -> int:
             return importer.conversation(rest)
         return importer.main(rest)
     valued = look.takes_value(parsers_)
-    if look.asks(session.argv, valued, "--version"):
+    if look.version_asked(session.argv, valued, "poisson-trace"):
         look.out(look.version_line())
         return look.DONE
     args, at = look.verb_first(session.argv, valued, _KEPT, look.options(parsers_), "poisson-trace")
@@ -989,6 +1015,7 @@ def _main(session: look.Session) -> int:
     if ns.verb == "name":
         _name_line(ns)
     session.debug = ns.debug
+    session.render = None
     if getattr(ns, "json", False):
         schema = _SCHEMAS[ns.verb]
         session.render = lambda line: _stopped_json(schema(), line)
