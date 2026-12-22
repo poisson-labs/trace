@@ -96,13 +96,27 @@
 - **Deep JSON is read to 512 levels, the same on every Python.** A line or a document of an
   OpenTelemetry file nested 1,000 to 10,000 levels deep was read on Python 3.12 to 3.14 and
   refused on 3.11. `import table`, `import ragas` and a `--verdicts` file had no limit of their
-  own: a row nested 1,100 levels deep was refused on 3.11 and read on 3.14. Each now reads 512
-  levels, counted before the text is decoded, and refuses a line or a document nested deeper as
-  "nested too deeply to read". JSON text inside an attribute is read to 64 levels, as before.
+  own: a row nested 1,100 levels deep was refused on 3.11 and read on 3.14. Nor had `import
+  langsmith`, `braintrust`, `weave`, `inspect`, `promptfoo`, `openai-evals` and `deepeval`: a
+  file nested 1,100 levels deep stopped them with exit code 3 on 3.11 and was read on 3.14.
+  Each now reads 512 levels, counted before the text is decoded, and refuses a line, a document
+  or a CSV cell nested deeper as "nested too deeply to read"; a pull fails on a service's answer
+  nested deeper with the same words, and saves nothing. JSON text inside an attribute is read to
+  64 levels, as before, and so is JSON text inside a LangSmith feedback source, a Braintrust
+  classification or a Weave exception.
+- **A LangSmith or Braintrust CSV cell is read to 512 levels.** An `inputs` or `outputs` cell
+  (`input` or `output` in Braintrust's) nested past about 490 levels stopped the import with exit
+  code 3 on every Python, in the count of its characters. The count no longer has a depth of its
+  own, and is the same number for every value.
 - **The release stops when a check of its files fails.** Two steps sent their check's output to
   the run's summary through a pipe and passed when the check failed: the check of the built
   files, and the check before PyPI that TestPyPI serves those files. Every step of the release
   that pipes now fails when any command of the pipe does.
+- **CI fails a step when the command before its pipe fails.** Ten steps of CI piped a command
+  into `tee`, `head`, `grep` or `tar` and passed when that command failed, among them the
+  version lines, the source tree the clean install builds from and the check that the
+  Collector's files agree. Every step of CI that pipes now fails when any command of the pipe
+  does.
 - **`where` on a folder read with `--outcome-from verdicts` says what to do.** It asked for
   `--verdicts FILE`, an option it does not take. It now says that it takes no verdicts file:
   import the folder with `--verdicts FILE`, then give `where` the run.
@@ -125,6 +139,18 @@
   whose tool or step name held half of a surrogate pair stopped `fix-check`, `changes` and
   `where --by step` with exit code 3. The name is now written as `sha256:` and 16 hex digits,
   taken over the bytes the surrogate would be written as, as a conversation's id is.
+- **A case id, an input or a span id that holds a lone surrogate is written as its digest.**
+  An import whose case held half of a surrogate pair (`openai-evals`, `promptfoo`, `deepeval`,
+  and `langsmith`, `braintrust` and `weave` with `--case-from` a metadata or example key or
+  `input`), a `--verdicts` line whose input held one, and `where --timings` on a Prove run whose
+  span id held one stopped with exit code 3, and `import table` refused such a case. Each is now
+  written as `sha256:` and 16 hex digits (`input:` and 12 for an input), taken over the bytes the
+  surrogate would be written as; every other case, input and span id keeps the digest it had.
+- **A verdict on a Prove run whose input holds a lone surrogate is saved.** `fix-check --save`
+  and `changes --save` stopped with exit code 3 when an input of the run held half of a surrogate
+  pair. The saved result, report, charts and the store's pages now write it as `--json` and the
+  printed report do, `\ud800`, and the ids taken over such an input are digests of the bytes the
+  surrogate would be written as; every other saved file and id is as it was.
 
 ## 0.5.3 — 2026-12-17
 
