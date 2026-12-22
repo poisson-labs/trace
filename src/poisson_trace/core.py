@@ -4082,7 +4082,7 @@ def build_store_pages(
     import shutil
     import tempfile
 
-    from poisson_trace import pages
+    from poisson_trace import pages, saved
 
     # a Prove installed without its bundle is refused before the store is touched
     pages.check_bundle()
@@ -4101,7 +4101,8 @@ def build_store_pages(
         for address, view in views.items():
             page = staging / address.removeprefix(f"{PAGES}/")
             page.parent.mkdir(parents=True, exist_ok=True)
-            page.write_text(pages.render(view.document, name), encoding="utf-8")
+            text = saved.escape_surrogates(pages.render(view.document, name))
+            page.write_text(text, encoding="utf-8")
         for file_name, data in pages.bundle_files().items():
             (staging / file_name).write_bytes(data)
         if target.exists():

@@ -86,6 +86,8 @@ REPORT_PAGE = "report.html"
 #: The elements the HTML report never holds.
 _FORBIDDEN = frozenset({"script", "link", "iframe", "object", "embed"})
 _SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:")
+#: Half of a surrogate pair, which text read from JSON can hold and UTF-8 has no bytes for.
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
 
 
 class Invalid(Exception):
@@ -124,9 +126,19 @@ def canonical(value: Any) -> str:
     )
 
 
+def escape_surrogates(text: str) -> str:
+    """The text with each half of a surrogate pair written as its escape (``\\ud800``), as
+    ``--json`` and the printed report write it; text holding none is returned as it is. In JSON
+    text a surrogate stands only inside a string, where its escape reads back as the same
+    character."""
+    return _LONE_SURROGATE.sub(lambda m: f"\\u{ord(m.group()):04x}", text)
+
+
 def document(value: Any) -> str:
-    """A JSON file as the format writes it: two-space indent, UTF-8 as it is, one newline."""
-    return json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    """A JSON file as the format writes it: two-space indent, UTF-8 as it is, one newline. Half
+    of a surrogate pair, which has no UTF-8 bytes, is written as its JSON escape."""
+    text = json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False)
+    return escape_surrogates(text) + "\n"
 
 
 def sha256_of(path: Path) -> str:
@@ -134,8 +146,9 @@ def sha256_of(path: Path) -> str:
 
 
 def condition_hash(condition: Any) -> str:
-    """The 16-hex digest of a condition's canonical JSON."""
-    return hashlib.sha256(canonical(condition).encode("utf-8")).hexdigest()[:16]
+    """The 16-hex digest of a condition's canonical JSON, over the bytes half of a surrogate
+    pair would be written as, so that every condition that can be encoded keeps its digest."""
+    return hashlib.sha256(canonical(condition).encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def artifact_id(kind: str, inputs: Mapping[str, Any], settings: Mapping[str, Any]) -> str:
@@ -148,7 +161,7 @@ def artifact_id(kind: str, inputs: Mapping[str, Any], settings: Mapping[str, Any
         "inputs": dict(inputs),
         "settings": {k: v for k, v in settings.items() if k not in HOW_ASKED},
     }
-    return hashlib.sha256(canonical(payload).encode("utf-8")).hexdigest()[:16]
+    return hashlib.sha256(canonical(payload).encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
 def saved_path(kind: str, identity: str) -> str:
@@ -241,7 +254,7 @@ def _write_artifact_table(path: Path, artifact: Artifact) -> None:
         condition = {} if row.condition is None else row.condition
         columns["artifact_id"].append(identity)
         columns["event"].append(event)
-        columns["condition"].append(canonical(condition))
+        columns["condition"].append(escape_surrogates(canonical(condition)))
         columns["condition_hash"].append(
             row.condition_hash if row.condition_hash is not None else condition_hash(condition)
         )
@@ -272,7 +285,8 @@ def build_artifact(staging: Path, artifact: Artifact) -> str:
             "schema": SCHEMAS[artifact.kind],
         }
     )
-    (staging / "report.md").write_text(artifact.report, encoding="utf-8")
+    # half of a surrogate pair is written as the printed report spells it, ``\\ud800``
+    (staging / "report.md").write_text(escape_surrogates(artifact.report), encoding="utf-8")
     files.append({"path": "report.md", "role": "report", "media_type": "text/markdown"})
     _write_artifact_table(staging / "table.parquet", artifact)
     files.append(
@@ -287,7 +301,7 @@ def build_artifact(staging: Path, artifact: Artifact) -> str:
         path = f"charts/{name}.svg"
         data_path = f"charts/{name}.json"
         (staging / "charts").mkdir(exist_ok=True)
-        (staging / path).write_text(svg, encoding="utf-8")
+        (staging / path).write_text(escape_surrogates(svg), encoding="utf-8")
         (staging / data_path).write_text(
             document({"schema": CHART_FORMAT, **data}), encoding="utf-8"
         )
