@@ -148,6 +148,7 @@ jobs:
       - name: strace, for the system-call check of poisson-trace conversation
         if: runner.os == 'Linux'
         run: |
+          set -o pipefail
           sudo apt-get update --quiet --quiet
           sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
           strace -V | head -n 1
@@ -209,6 +210,7 @@ jobs:
           python-version: "3.11"
       - name: Environment
         run: |
+          set -o pipefail
           python -m venv .venv
           .venv/bin/python -m pip install --quiet -c .github/release/lanes-3.11.txt -e ".[dev]"
           .venv/bin/python -m pip freeze | grep -i -E "^(numpy|scipy|pandas|lifelines)=="
@@ -267,6 +269,7 @@ jobs:
       - name: strace, for the system-call check of poisson-trace conversation
         if: runner.os == 'Linux'
         run: |
+          set -o pipefail
           sudo apt-get update --quiet --quiet
           sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
           strace -V | head -n 1
@@ -314,6 +317,7 @@ jobs:
           .venv/bin/python --version
       - name: Every package with a floor is installed at it, and imports
         run: |
+          set -o pipefail
           .venv/bin/python .github/lanes/floors.py check --summary "$GITHUB_STEP_SUMMARY"
           .venv/bin/poisson-trace --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
@@ -354,6 +358,7 @@ jobs:
       # version named and no constraints, and the version line says which Prove that is.
       - name: The newest Prove on the package index, over the floor
         run: |
+          set -o pipefail
           .venv/bin/python -m pip install --quiet --upgrade poisson-prove
           .venv/bin/poisson-trace --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
@@ -384,6 +389,7 @@ jobs:
       # the version line says which Tasks that is.
       - name: The newest Tasks on the package index, over the lanes' one
         run: |
+          set -o pipefail
           .venv/bin/python -m pip install --quiet --upgrade "poisson-tasks"
           .venv/bin/poisson-tasks --version | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tasks' tokenizer file, which the three-tools recipe the lanes run needs
@@ -394,6 +400,7 @@ jobs:
       - name: strace, for the system-call check of poisson-trace conversation
         if: runner.os == 'Linux'
         run: |
+          set -o pipefail
           sudo apt-get update --quiet --quiet
           sudo apt-get install --yes --quiet --quiet --no-install-recommends strace
           strace -V | head -n 1
@@ -451,6 +458,7 @@ jobs:
           python-version: "3.11"
       - name: Build the source archive and the wheel from the commit
         run: |
+          set -o pipefail
           python -m pip install --quiet "build==$BUILD_VERSION"
           mkdir "$RUNNER_TEMP/tree"
           git archive --format=tar HEAD | tar -x -C "$RUNNER_TEMP/tree"
@@ -486,6 +494,7 @@ jobs:
           "$RUNNER_TEMP/clean/bin/poisson-tasks" doctor --fix --yes
       - name: An empty folder, a home of its own, and the package that was installed
         run: |
+          set -o pipefail
           mkdir "$RUNNER_TEMP/empty" "$RUNNER_TEMP/home"
           cd "$RUNNER_TEMP/empty"
           export HOME="$RUNNER_TEMP/home"
@@ -514,6 +523,7 @@ jobs:
       - name: With the otel extra, the Collector's protobuf and Zstandard files are read
         if: matrix.extra == 'otel'
         run: |
+          set -o pipefail
           cd "$RUNNER_TEMP/empty"
           export HOME="$RUNNER_TEMP/home"
           collector="$GITHUB_WORKSPACE/tests/fixtures/ingest/otel/collector"
