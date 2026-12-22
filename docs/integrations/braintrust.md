@@ -131,6 +131,9 @@ poisson-trace import braintrust FILE [FILE ...] --store ROOT --run NAME
   the case.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root span holds that value.
 - The start is the earliest span's start.
+- A line of a `.jsonl` file, a `.json` document and each JSON cell of the CSV are read to 512
+  levels of arrays and objects and refused when they nest deeper, on every Python. JSON text
+  held inside a value, a classification's, is read to 64 levels, and is text past them.
 
 In a `trace.toml`, `[signals]` can stand in for the flags: `case_field` for `--case-from`,
 `outcome_field` for `--outcome-from`, `score_field` for a score's key (`KEY`, `score:KEY` or

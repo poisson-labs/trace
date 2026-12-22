@@ -69,6 +69,8 @@ poisson-trace import promptfoo FILE [FILE ...] --store ROOT --run NAME
   what the files recorded refuses the import, naming the case, and nothing is written.
 - The summary counts the file's results per prompt and per provider, so a version picked by
   mistake shows.
+- A `.json` export and each line of a `.jsonl` one are read to 512 levels of arrays and
+  objects and refused when they nest deeper, on every Python, naming the line.
 
 ## The worked example
 

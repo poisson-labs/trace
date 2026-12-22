@@ -135,6 +135,9 @@ poisson-trace import langsmith FILE [FILE ...] --store ROOT --run NAME
 - `--select metadata:KEY=VALUE` keeps only the traces whose root run holds that value, for a
   file that holds more than one version.
 - The start is the earliest run's start. LangSmith's times with no zone are UTC.
+- A line of a `.jsonl` file, a `.json` document and each JSON cell of the CSV are read to 512
+  levels of arrays and objects and refused when they nest deeper, on every Python. JSON text
+  held inside a value, a feedback source's, is read to 64 levels, and is text past them.
 
 In a `trace.toml`, `[signals]` can stand in for the flags: `case_field` for `--case-from`,
 `outcome_field` for `--outcome-from`, `score_field` for a feedback key, and `cut` for `--cut`,

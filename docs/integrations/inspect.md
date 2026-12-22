@@ -73,6 +73,8 @@ poisson-trace import inspect FILE [FILE ...] --store ROOT --run NAME
   what the files recorded refuses the import, naming the case, and nothing is written.
 - The file is a `.eval` or a `.json` log, told by its extension. A folder holding
   `header.json` beside `samples/`, as a `.eval` unpacked, is read as that log.
+- A `.json` log and each member of a `.eval` file are read to 512 levels of arrays and
+  objects and refused when they nest deeper, on every Python.
 
 ## The worked example
 
