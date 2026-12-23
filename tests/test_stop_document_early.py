@@ -65,9 +65,11 @@ def test_stopped_while_the_import_s_parsers_are_built_prints_the_stop_document(
     _is_stop_document(ran, "poisson-trace.import/1")
 
 
-def test_the_conversation_command_prints_its_stop_document_with_no_json_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_conversation_command_prints_its_stop_document_under_json_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     _stopped_in(monkeypatch, "poisson_trace.cli", "_build_parser")
     ran = trace(["conversation", "otel", "traces", "abc"])
+    assert ran.code == 130 and ran.out.startswith(PLAIN), ran.text
+    ran = trace(["conversation", "otel", "traces", "abc", "--json"])
     assert ran.code == 130, ran.text
     held = json.loads(ran.out)
     assert held["schema"] == "poisson-trace.conversation/1" and held["verdict"] == "stopped", held
