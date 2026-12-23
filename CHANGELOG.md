@@ -10,8 +10,9 @@
   their arguments and results, whether the conversation ended, and what the files did not
   hold, with the setting that would make the source hold it. `READER` is `otel` or
   `langsmith`, and the files are read with the options their import took.
-  `poisson-trace conversation --readers --json` lists the readers. It is the one command that
-  prints text from your traces, and it does so only with `--with-text` on the command line.
+  `poisson-trace conversation --readers --json` lists the readers. `ID` is the word after
+  `--conversation`, whatever it begins with. It is the one command that prints text from your
+  traces, and it does so only with `--with-text` on the command line.
 - **It writes nothing.** No store, run, cache, temporary file or errors log is made, no
   connection is opened and no other program is started. It opens only the files you gave and
   the config, for reading. Its error lines hold no word from the files and never the
@@ -19,7 +20,10 @@
 - **Every imported row says where it came from.** The row's `poisson.trace-signals/1` record
   gains three keys at its end: `source_id`, the conversation's id in the files, which is the
   word `--conversation` takes; `started_at`, when it started; and `ended`, whether it ended.
-  `import otel` and `import langsmith` fill them; every other reader writes them as null.
+  `import otel` fills them, and so does `import langsmith` from a pull, the API's answers and the
+  `langsmith` command's run and trace exports. The CSV an experiment's page downloads from
+  LangSmith holds no start or end, so its rows hold null in all three, `source_id` among them,
+  and so do the rows of every other reader.
 - **`poisson-trace.conversation/1` and the imported row's record are named stable** in
   `docs/handover.md`, beside `poisson-trace.import/1`: within one number their keys are only
   added. The page now lists the keys of all three.
@@ -78,8 +82,10 @@
 - **A token count one model call left out is not recorded.** `import langsmith` and
   `import braintrust` summed each of tokens in, out and in all over the model calls that recorded
   it, so a trace whose second call recorded no output count was given the first call's output
-  and total alone. Each is now known only when every call that recorded counts recorded it, and
-  is not recorded otherwise, as `import otel` counts them.
+  and total alone. Each is now known only when every call that recorded any of the three has it,
+  and is not recorded otherwise. A call's total is the one it recorded, else its own tokens in
+  and out added, so a total is known where one call recorded it and another only its two sides.
+  `import otel` counts them the same way.
 - **The release installs from PyPI only once PyPI's index lists the version.** Its checks waited
   for PyPI's JSON page to list the new files and then installed at once, and the install could
   find no such version for a minute after. They now also wait for the simple index `pip` reads,
@@ -88,11 +94,12 @@
   gives, and says which whole numbers are too large to be read: those above about `1.8e308`, and
   not every one of 309 digits. **The Python API page** says that a folder read makes a temporary
   store and removes it.
-- **A token count one model left out is not recorded by `import weave`.** It summed each of
-  tokens in, out and in all over the models of a call that recorded it, so a call whose second
-  model recorded no output count was given the first model's output and total alone. Each is
-  now known only when every model that recorded counts recorded it, and is not recorded
-  otherwise, as the other readers count them.
+- **A token count one model left out is not recorded by `import weave` and `import inspect`.**
+  They summed each of tokens in, out and in all over the models of a call, or of a sample, that
+  recorded it, so one whose second model recorded no output count was given the first model's
+  output and total alone. Each is now known only when every model that recorded any of the three
+  has it, a model's total being the one it recorded, else its own tokens in and out added, and
+  is not recorded otherwise. Cached and reasoning tokens are read from those models alone.
 - **Deep JSON is read to 512 levels, the same on every Python.** A line or a document of an
   OpenTelemetry file nested 1,000 to 10,000 levels deep was read on Python 3.12 to 3.14 and
   refused on 3.11. `import table`, `import ragas` and a `--verdicts` file had no limit of their
@@ -134,21 +141,35 @@
   exited 0. They now exit 2 and say to give `--version` alone.
 - **Ctrl-C under `--json` prints the stop document from the first moment.** A stop while the
   command was still setting up its options printed the plain `stopped` line; it now prints the
-  JSON stop document, as a later stop does.
+  JSON stop document of the verb given, as a later stop does. Without `--json` a stop prints the
+  plain line at every moment, `conversation` included.
+- **After `--` every word is a file.** `import` read a word after `--` as the option it spells: it
+  opened the file `--config=NAME` names as its config, took `--run=NAME` for the run's name and
+  left out a flag `[signals]` stands in for; the flags `[signals]` gave were put after the `--`
+  and read as files; and with `--` before the reader's name it found no reader. `import` and
+  `conversation` now read every word after `--` as a file, and the reader's name from the first
+  of them where none stands before it.
 - **A tool or step name that holds a lone surrogate is written as its digest.** A Prove run
-  whose tool or step name held half of a surrogate pair stopped `fix-check`, `changes` and
-  `where --by step` with exit code 3. The name is now written as `sha256:` and 16 hex digits,
+  whose tool or step name held half of a surrogate pair stopped `fix-check`, `changes`,
+  `where --by step` and `compare --by step` with exit code 3. The name is now written as `sha256:` and 16 hex digits,
   taken over the bytes the surrogate would be written as, as a conversation's id is.
 - **A case id, an input or a span id that holds a lone surrogate is written as its digest.**
   An import whose case held half of a surrogate pair (`openai-evals`, `promptfoo`, `deepeval`,
   and `langsmith`, `braintrust` and `weave` with `--case-from` a metadata or example key or
-  `input`), a `--verdicts` line whose input held one, and `where --timings` on a Prove run whose
-  span id held one stopped with exit code 3, and `import table` refused such a case. Each is now
-  written as `sha256:` and 16 hex digits (`input:` and 12 for an input), taken over the bytes the
-  surrogate would be written as; every other case, input and span id keeps the digest it had.
-- **A verdict on a Prove run whose input holds a lone surrogate is saved.** `fix-check --save`
-  and `changes --save` stopped with exit code 3 when an input of the run held half of a surrogate
-  pair. The saved result, report, charts and the store's pages now write it as `--json` and the
+  `input`), `import ragas` where the input held one, a `--verdicts` line whose input held one,
+  and `where` and `compare` with `--timings` or `--timings-of` on a Prove run whose span id held
+  one stopped with exit code 3, and `import table` and `import ragas` refused such a case. Each
+  is now written as `sha256:` and 16 hex digits (`input:` and 12 for an input), taken over the
+  bytes the surrogate would be written as; every other case, input and span id keeps the digest
+  it had.
+- **A pull whose runs hold a lone surrogate is saved.** `import langsmith`, `import braintrust`
+  and `import weave` stopped a pull with exit code 3 where text its raw copy keeps held half of a
+  surrogate pair, with `--keep-raw-text` or without. The raw copy now holds it as its JSON
+  escape, `\ud800`, and reads back as it was; a raw copy that holds none is as it was.
+- **A verdict on a Prove run whose input holds a lone surrogate is saved.** `fix-check` and
+  `changes` stopped with exit code 3 under `--save` or `--out` when an input of the run held half
+  of a surrogate pair. The saved result, report, charts, the bundle `--out` writes, the page
+  `report DIR` and `to_html()` make of it and the store's pages now write it as `--json` and the
   printed report do, `\ud800`, and the ids taken over such an input are digests of the bytes the
   surrogate would be written as; every other saved file and id is as it was.
 
