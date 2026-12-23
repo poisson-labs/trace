@@ -97,8 +97,7 @@ REFUSALS: dict[int, Refusal] = {
     3: Refusal(3, 2, "no reader was given; conversation takes: langsmith and otel"),
     4: Refusal(4, 1, "{reader} reads no conversations; conversation takes: langsmith and otel", (READERS_LINE,)),
     5: Refusal(5, 2, "conversation writes no run: leave out --store and --run"),
-    6: Refusal(6, 2, "--conversation takes one conversation's source id, once; write --conversation=ID for an id "
-                     "that begins with -"),
+    6: Refusal(6, 2, "--conversation takes one conversation's source id, once"),
     7: Refusal(7, 1, "conversation prints one conversation's customer text, tool arguments and tool results to "
                      "standard output and keeps none of it; give --with-text to print them"),
     8: Refusal(8, 2, ""),
@@ -2604,7 +2603,7 @@ def refusal_cases(folder: Path) -> list[RefusalCase]:
     add("conversation twice", 6, [*otel_line, f"--conversation={a}", *TAIL], given=[pf], expected=refusal(6))
     add("conversation empty", 6, ["otel", pf, *p.declarations, "--conversation=", *TAIL], given=[pf],
         expected=refusal(6))
-    add("conversation then a dash word", 6, ["otel", pf, *p.declarations, "--conversation", "-x", *TAIL], given=[pf],
+    add("conversation with no word after it", 6, ["otel", pf, *p.declarations, *TAIL, "--conversation"], given=[pf],
         expected=refusal(6))
     add("no with-text", 7, [*otel_line, "--json"], given=[pf], expected=refusal(7))
     bad = folder / "bad-config"
