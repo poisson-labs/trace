@@ -1148,18 +1148,23 @@ def verb_first(
     kept: Collection[str],
     known: Collection[str],
     prog: str,
+    *,
+    past_end: bool = False,
 ) -> tuple[list[str], int | None]:
     """The command line with the options written before the verb moved after it, and the
     verb's place, or None when there is no verb. An option's value is never taken for the
     verb; the options in ``kept`` (the command's own, such as ``--version``) stay before it. An
     option before the verb that none of the parsers knows, an abbreviation among them, is a
-    wrong command line: what follows it cannot be told for its value or the verb."""
+    wrong command line: what follows it cannot be told for its value or the verb. With
+    ``past_end`` the first word after ``--`` is the verb where none stands before it."""
     head: list[str] = []
     moved: list[str] = []
     i = 0
     while i < len(args):
         word = args[i]
         if word == "--":
+            if past_end and i + 1 < len(args):
+                return [*head, args[i + 1], *moved, word, *args[i + 2 :]], len(head)
             break
         if word.startswith("-") and word != "-":
             name = word.split("=", 1)[0]
