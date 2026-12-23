@@ -16,29 +16,29 @@ import pytest
 from signals_support import IMPORTS, do_import, json_without_store, verb_view
 
 # (verb view, import --json) per import, as the pinned main wrote them; the verb views pinned at
-# 0.5.3: the version the import records is their one change
+# 0.6.0: the version the import records is their one change
 MAIN = {
-    "deepeval-a": ("06fa2d0db16bcf74af2bf0220e0758258c5e63b3983d09afdb5308e0cb9e378d",
+    "deepeval-a": ("eab8665796126ed3b00bc91959200b77ff8b4184442e990f2e4b1e9a6139574b",
                    "6be6a1b07a7ef172808e2f6336abf5e7d8586799dd90955c3590021b70cb34c4"),
-    "deepeval-b": ("5de65ac73c73ae57e792358acedf170f57f69977bab63e85ed0a3157495e1cb4",
+    "deepeval-b": ("841446bb7476c072e86da4a805cc3ec8cebbd75d643c5108a49e7e82d8a42afd",
                    "54333567690813ee0aed8f0cb52be6421322bff25af2f59e94cdc591259d27f8"),
-    "junit-a": ("035901b738c41b6bafefcdd5338f0e1550cb1bb5ed172c13715def469f275a7d",
+    "junit-a": ("3b79f5a235fd8a96fbaef4142af2172dd30a4c0172a8816fcd6371c2ab7ad05c",
                 "1b5a845c8f2951fe04c7c6ad520e97bda431c231da90a140e04641161f5b1fbe"),
-    "junit-b": ("47bdc57100c4da3bbd8345ae009600d6a1097c35c1dc25c3bbd738ce663a8650",
+    "junit-b": ("db30151cbf5669865635b2a92808042c844decf50527364dc27a7b8a3f24fe67",
                 "4ddb2f827575e1ccda857e07c7be8018e9263fd23a2e46827334c337667938c1"),
-    "junit-suite": ("f331c815acb01a796e1b5b31fa0afb7635e1f4ed7a2d2b983c6f36fd11fe9e27",
+    "junit-suite": ("f3888eca2ecfbeeb0199ac4301ffc521da59ee1bfff33aa79f7ea13067d866e6",
                     "8b9dc4c1acb02984465b2656076d11a04dc9455cc031211a999fefa2a9142daa"),
-    "ragas-base": ("3f208b5a9791392fd751f086beaf16ecaffc0156ae29ea6c8b27111db8134a27",
+    "ragas-base": ("2b251bbbb26d343c4938f1430a3ad0dc556443b3bba521f703bb2ed1f62ac08d",
                    "90301d338d112fa1fcf31c6f127dd0d9ea4bcb49822a551df6291ec205aae4e5"),
-    "ragas-raft": ("251a73ffd0eebc89e71e9310a4107458aed83800959d0cb9539eed3f5b4cac8a",
+    "ragas-raft": ("56c616df40da902537ebaef982323195ab60b8f19302e6ad49ce7ca2834dd1de",
                    "bd52ead150045c610dce8f62713ebd048bfbe677e78f882404d7678a3245cb0e"),
-    "ragas-causal": ("ce13eb17d232885eebfa282f83b92cd96149115f5ef016c2bb30e297d729406a",
+    "ragas-causal": ("b3682e8f0e05d25cf1d2ee065ebc463a8bcfa5053f5cdf5f4998f22e5dc00552",
                      "07e919dd58c664f23b653013a86d9c5e5b9e0e67f87640793ae1f93affa3b805"),
-    "ragas-strong": ("9c52dcb133859a1e15d73cd5e3d61afb0c10d70588c12e8bb1afd30d89497ddc",
+    "ragas-strong": ("f1d2c18e0830b0061b42f9195b1ac199ea71fec23af0e0d00a31b9b0ee7208bf",
                      "f55598496888bf67921fc903fba57fc7ad23d79e0c2c20b651d0756cdaab4f2e"),
-    "table-a": ("c5a5afe6ba9091c938c945db08c1d857a51dc13da4b52f2227591d3aaed8b55a",
+    "table-a": ("1a160397851bd7f0dfa81c4adfcd87efbe6a195e5b92783c7ad35d3a67fd30fc",
                 "ace3b96ac51458591fc266c3632ed0bd696947f3187204bf3196b1396837b180"),
-    "table-b": ("1f97eb11da0f797bd38d28378084fb96cd1c7c84885a9034e71042456f15334c",
+    "table-b": ("1ab68a2995bf62c371c2d46d4369413ebdf2d9ad554e545299bd1c5033ec2b75",
                 "b918293b05b0464b75b22984c35abb34cb30fe1471d3151158c53f8b0cb1798a"),
 }
 
