@@ -245,17 +245,34 @@ def across(turns: Sequence[str], following: Sequence[str]) -> list[str]:
 
 
 def finite(value: Any) -> Any:
-    """A value as JSON can hold it: a number that is not finite as the word for it."""
-    if isinstance(value, float):
-        if value != value:
-            return "NaN"
-        if value in (_INFINITY, -_INFINITY):
-            return "Infinity" if value > 0 else "-Infinity"
-        return value
-    if isinstance(value, Mapping):
-        return {str(key): finite(held) for key, held in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [finite(held) for held in value]
+    """A value as JSON can hold it: a number that is not finite as the word for it. It does not
+    call itself: a file is read to 512 levels, more than half of what a Python may recurse."""
+    top: list[Any] = [value]
+    # each list or object still to be filled, and what it is filled from: its place is set to
+    # the new one, whose own values are then walked in their turn
+    todo: list[tuple[Any, Iterable[tuple[Any, Any]]]] = [(top, [(0, value)])]
+    while todo:
+        out, items = todo.pop()
+        for key, held in items:
+            if isinstance(held, float):
+                out[key] = _finite_number(held)
+            elif isinstance(held, Mapping):
+                # the keys are set now, so that they stand in the order given
+                out[key] = {str(name): None for name in held}
+                todo.append((out[key], [(str(name), v) for name, v in held.items()]))
+            elif isinstance(held, (list, tuple)):
+                out[key] = [None] * len(held)
+                todo.append((out[key], enumerate(held)))
+            else:
+                out[key] = held
+    return top[0]
+
+
+def _finite_number(value: float) -> float | str:
+    if value != value:
+        return "NaN"
+    if value in (_INFINITY, -_INFINITY):
+        return "Infinity" if value > 0 else "-Infinity"
     return value
 
 

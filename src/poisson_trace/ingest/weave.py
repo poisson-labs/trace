@@ -778,12 +778,15 @@ def _table_call(row: Mapping[str | None, Any]) -> dict[str, Any]:
 
 
 def leaves(value: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], Any]]:
-    """Every value that is no object under ``value``, with the keys that lead to it."""
-    if isinstance(value, Mapping):
-        for key, held in value.items():
-            yield from leaves(held, (*path, str(key)))
-    else:
-        yield path, value
+    """Every value that is no object under ``value``, with the keys that lead to it, in the
+    order written. It does not call itself: a file is read to 512 levels."""
+    todo: list[tuple[tuple[str, ...], Any]] = [(path, value)]
+    while todo:
+        path, value = todo.pop()
+        if isinstance(value, Mapping):
+            todo += reversed([((*path, str(key)), held) for key, held in value.items()])
+        else:
+            yield path, value
 
 
 def is_score(value: Any) -> bool:
