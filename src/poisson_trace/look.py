@@ -190,8 +190,9 @@ def out(text: str) -> None:
 def out_utf8(text: str) -> None:
     """A piece of stdout written as UTF-8 whatever encoding the stream has: a JSON document
     that holds text as it was written, which a stream in another encoding would spell in
-    escapes JSON does not have. A stream with no bytes under it (one a caller put in stdout's
-    place) is written as text."""
+    escapes JSON does not have. Half of a surrogate pair, which has no UTF-8 bytes, is written
+    as its JSON escape (``\\ud800``). A stream with no bytes under it (one a caller put in
+    stdout's place) is written as text."""
     stream = sys.stdout
     under = getattr(stream, "buffer", None)
     if _rendering is not None or under is None:
@@ -199,7 +200,7 @@ def out_utf8(text: str) -> None:
         return
     try:
         stream.flush()
-        under.write(text.encode("utf-8"))
+        under.write(text.encode("utf-8", "backslashreplace"))
         under.flush()
     except BrokenPipeError:
         with contextlib.suppress(AttributeError, OSError, ValueError):
