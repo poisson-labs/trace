@@ -359,7 +359,8 @@ standard output and keeps nothing: no file is written, no store is made, nothing
 
 The files are read as poisson-trace import READER reads them, so the reader's own options are
 given as they were given to the import; poisson-trace conversation READER --help lists them.
-The conversation is named by its id in the files, which every imported row holds as source_id.
+The conversation is named by its id in the files, which the rows imported from them hold as
+source_id.
 """
 _CONVERSATION_EXAMPLES = (
     "poisson-trace conversation otel traces/new.jsonl --episode-from trace \\",
