@@ -35,6 +35,10 @@
   import the files again with this version.
 - **Saved verdict ids change.** Saved verdict ids carry Trace's major.minor version, so every
   id saved by 0.5.3 has a new one when the verdict is saved again by this version.
+- **The three-tools recipe installs Tasks 0.5.0**, and the `dev` extra needs it or later, where it
+  allowed 0.4.6. Tasks 0.5.0 gives every task a new id, so the recipe's 20 tasks are written
+  again; their requests, tools and answers are the same. The example agent draws each
+  try from the task's id, so the counts `where` prints on the recipe's page moved with them.
 
 ### Fixed
 
