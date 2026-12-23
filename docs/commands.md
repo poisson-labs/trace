@@ -834,8 +834,8 @@ The conversation is named by its id in the files, which every imported row holds
 options:
   -h, --help         show this help message and exit
   --conversation ID  the conversation's id in the files, as an imported row
-                     holds it in source_id; write --conversation=ID for an id
-                     that begins with - (no default)
+                     holds it in source_id: the next word, whatever it begins
+                     with (no default)
   --with-text        say that the customer's text, the tool arguments and the
                      tool results are to be printed; without it nothing is
                      opened and nothing is printed (no default)

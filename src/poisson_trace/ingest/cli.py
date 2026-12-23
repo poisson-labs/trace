@@ -370,10 +370,7 @@ _WITH_TEXT = (
     "conversation prints one conversation's customer text, tool arguments and tool results to "
     "standard output and keeps none of it; give --with-text to print them"
 )
-_ONE_ID = (
-    "--conversation takes one conversation's source id, once; write --conversation=ID for an id "
-    "that begins with -"
-)
+_ONE_ID = "--conversation takes one conversation's source id, once"
 
 
 def _conversation_options(parser: look.Parser) -> None:
@@ -383,8 +380,8 @@ def _conversation_options(parser: look.Parser) -> None:
         parser.add_argument(
             "--conversation",
             metavar="ID",
-            help="the conversation's id in the files, as an imported row holds it in source_id; "
-            "write --conversation=ID for an id that begins with - (no default)",
+            help="the conversation's id in the files, as an imported row holds it in source_id: "
+            "the next word, whatever it begins with (no default)",
         ),
         parser.add_argument(
             "--with-text",
@@ -473,10 +470,11 @@ class _Line:
     """A command line as its words alone say it, before any parser reads it: ``words`` are the
     words that are no option and no option's value; ``given`` each option given; ``help`` whether
     help is asked, and ``before_help`` the first word before it that is no option; ``ids`` the
-    values ``--conversation`` was given, and ``no_id`` whether it was given with none (a word
-    that begins with ``-`` after it is not its value); ``rest`` the line with ``--conversation``
-    and its value taken off, so that an id never reaches a parser, whose errors quote the
-    command line, and ``first_at`` where the first of ``words`` stands in it."""
+    values ``--conversation`` was given (the word after it, whatever that begins with), and
+    ``no_id`` whether it ends the line, given with none; ``rest`` the line with
+    ``--conversation`` and its value taken off, so that an id never reaches a parser, whose
+    errors quote the command line, and ``first_at`` where the first of ``words`` stands in it.
+    After ``--`` every word is one of ``words``."""
 
     def __init__(self, args: Sequence[str], valued: set[str]) -> None:
         self.words: list[str] = []
@@ -509,7 +507,7 @@ class _Line:
             if name == "--conversation":
                 if equals:
                     self.ids.append(value)
-                elif i + 1 < len(args) and not args[i + 1].startswith("-"):
+                elif i + 1 < len(args):
                     self.ids.append(args[i + 1])
                     i += 1
                 else:

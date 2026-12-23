@@ -573,17 +573,24 @@ def _holds_command(line: str, continued: bool) -> bool:
 
 
 def _take_plain(argv: Sequence[str]) -> tuple[list[str], bool]:
-    """The command line without ``--plain``, and whether it was given, anywhere before ``--``."""
+    """The command line without ``--plain``, and whether it was given, anywhere before ``--``.
+    The word after ``--conversation`` is an id, whatever it spells, and is kept."""
     kept: list[str] = []
     plain = False
-    for i, word in enumerate(argv):
+    i = 0
+    while i < len(argv):
+        word = argv[i]
         if word == "--":
             kept += argv[i:]
             break
         if word == "--plain":
             plain = True
+        elif word == "--conversation":
+            kept += argv[i : i + 2]
+            i += 1
         else:
             kept.append(word)
+        i += 1
     return kept, plain
 
 
