@@ -152,6 +152,9 @@ poisson-trace import weave FILE [FILE ...] --store ROOT --run NAME
   calls; a reaction, as feedback; and the class of the exception and the kind of step a
   failure came from. The scorers' calls are not counted as steps. What an export does not
   hold is recorded as not recorded, never as zero. Weave records no time to first token.
+  Tokens in, tokens out and tokens in all are each summed over the models in the call's summary
+  that recorded any of the three, and are known only when every one of them has it, a model's
+  total being the one it recorded, else its own tokens in and out added.
 - The start is the first row's start.
 - A line of a `.jsonl` file and a `.json` document are read to 512 levels of arrays and
   objects and refused when they nest deeper, on every Python. An exception written as JSON
