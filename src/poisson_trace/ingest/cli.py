@@ -523,9 +523,10 @@ class _Line:
 
 
 def _conversation(session: look.Session) -> int:
-    # one JSON document is all this command prints, so Ctrl-C at any point prints its stop
-    # document; and nothing that goes wrong here is written anywhere but as one line
-    session.render = lambda line: api._conversation_stopped()
+    # under --json stdout is one JSON document, so Ctrl-C at any point prints the stop document;
+    # and nothing that goes wrong here is written anywhere but as one line
+    if look.json_asked(session.argv):
+        session.render = lambda line: api._conversation_stopped()
     try:
         return _converse(session)
     except (look.Usage, look.Refused, look.Failed):

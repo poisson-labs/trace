@@ -587,15 +587,6 @@ def _take_plain(argv: Sequence[str]) -> tuple[list[str], bool]:
     return kept, plain
 
 
-def _asked_json(argv: Sequence[str]) -> bool:
-    for word in argv:
-        if word == "--":
-            return False
-        if word == "--json":
-            return True
-    return False
-
-
 def _is_terminal(stream: Any) -> bool:
     try:
         return bool(stream is not None and stream.isatty())
@@ -891,7 +882,7 @@ def run(
     plain = False
     if outer:
         argv, plain = _take_plain(argv)
-        _rendering = _choose(plain, _asked_json(argv))
+        _rendering = _choose(plain, json_asked(argv))
     session = Session(tool, list(argv), plain=plain)
     _depth += 1
     try:
@@ -1126,10 +1117,39 @@ def version_asked(args: Sequence[str], valued: Collection[str], command: str) ->
     return True
 
 
+#: Every option of every verb, reader and command that takes a value: what the words of a command
+#: line are read by before a parser is built. It is written down because building the parsers is
+#: the stretch it serves; no option takes a value in one parser and none in another.
+VALUED: frozenset[str] = frozenset(
+    (
+        "--add-store --alpha --at --boot --by --case --case-column --case-from --check --config "
+        "--conversation --cut --episode-from --evaluation --event --fail-on --failed "
+        "--failing-from --inputs --max-change --max-mde --max-mde-hr --metric --min-failures "
+        "--names --never-ended --out --outcome --outcome-column --outcome-from --page-size "
+        "--prompt --provider --repo --run --scenario --score-column --scorer --seed --select "
+        "--started --store --svg --timings-of --top --verdicts"
+    ).split()
+)
+
+
 def json_asked(argv: Sequence[str]) -> bool:
-    """Whether the words give ``--json``, read before any parser is built: a value that spells
-    ``--json`` counts until a parser says which words are values."""
-    return _asked_json(argv)
+    """Whether the words give ``--json`` as an option, read before any parser is built."""
+    return asks(argv, VALUED, "--json")
+
+
+def verb_word(argv: Sequence[str], verbs: Collection[str]) -> str | None:
+    """The verb the words give, read before any parser is built: the first of ``verbs`` among the
+    words before ``--`` that are no option and no option's value."""
+    i = 0
+    while i < len(argv) and argv[i] != "--":
+        word = argv[i]
+        if word.startswith("-") and word != "-":
+            i += 2 if word in VALUED else 1
+            continue
+        if word in verbs:
+            return word
+        i += 1
+    return None
 
 
 def asks(args: Sequence[str], valued: Collection[str], option: str) -> bool:
