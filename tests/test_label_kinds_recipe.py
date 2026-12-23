@@ -36,8 +36,8 @@ FROZEN = [
     "",
     "| kind | old | old share | new | new share | change |",
     "|---|---|---|---|---|---|",
-    "| wrong_answer | 1,346 | 25.4% | 0 | 0.0% | -25.4 points |",
-    "| all failures | 1,346 | 25.4% | 0 | 0.0% | -25.4 points |",
+    "| wrong_answer | 1,367 | 25.8% | 0 | 0.0% | -25.8 points |",
+    "| all failures | 1,367 | 25.8% | 0 | 0.0% | -25.8 points |",
     "",
     "of 5,300 tries of the old version and 5,300 of the new; a try has one kind",
 ]

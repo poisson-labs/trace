@@ -829,13 +829,14 @@ standard output and keeps nothing: no file is written, no store is made, nothing
 
 The files are read as poisson-trace import READER reads them, so the reader's own options are
 given as they were given to the import; poisson-trace conversation READER --help lists them.
-The conversation is named by its id in the files, which every imported row holds as source_id.
+The conversation is named by its id in the files, which the rows imported from them hold as
+source_id.
 
 options:
   -h, --help         show this help message and exit
   --conversation ID  the conversation's id in the files, as an imported row
-                     holds it in source_id; write --conversation=ID for an id
-                     that begins with - (no default)
+                     holds it in source_id: the next word, whatever it begins
+                     with (no default)
   --with-text        say that the customer's text, the tool arguments and the
                      tool results are to be printed; without it nothing is
                      opened and nothing is printed (no default)
@@ -874,8 +875,9 @@ poisson-trace conversation READER FILE [FILE ...] THE-READER-OPTIONS \
   no run is written.
 - `--conversation ID` names the conversation by its id in the files: the trace's id, the value
   the traces share under `--episode-from attr:KEY`, or the root run's id. An imported row
-  holds it as `source_id` in its `meta["trace_signals"]` record. Write `--conversation=ID` for
-  an id that begins with `-`.
+  holds it as `source_id` in its `meta["trace_signals"]` record; a row imported from the CSV an
+  experiment's page downloads from LangSmith, which holds no runs, holds null there. The id is
+  the word after `--conversation`, whatever it begins with.
 - `--with-text` says you want the text printed. Without it the command refuses before it
   opens any file, the config included. It is read from the command line alone, never from a
   config or the environment.
@@ -962,8 +964,8 @@ It writes nothing: no store, no run, no cache, no temporary file and no errors l
 only the files you gave and the config, for reading, opens no connection and starts no other
 program. An unexpected failure prints one line that names the kind of failure and nothing
 else, and exits 3; there is no `--debug` here, since a traceback can carry the text being
-read. Ctrl-C prints a document holding `schema`, the verdict `stopped`, `sentence` and `next`,
-and exits 130.
+read. Ctrl-C under `--json` prints a document holding `schema`, the verdict `stopped`,
+`sentence` and `next`, and without `--json` the plain `stopped` line; it exits 130.
 
 A refusal is one `error:` line on standard error and nothing on standard output. The line
 never holds a word from the files or the conversation's id. They are checked in this order:
@@ -975,7 +977,7 @@ never holds a word from the files or the conversation's id. They are checked in 
 | no reader | 2 | no reader was given, and which it takes |
 | a reader that reads no conversations | 1 | which readers it takes, and the `--readers` command to run next |
 | `--store` or `--run` | 2 | conversation writes no run |
-| `--conversation` left out, given twice, empty, or followed by a word that begins with `-` | 2 | it takes one id, once |
+| `--conversation` left out, given twice, empty, or given with no word after it | 2 | it takes one id, once |
 | no `--with-text` | 1 | what would be printed, and that `--with-text` prints it |
 | a config that cannot be read, a required option left out, a wrong value, an option it does not have | 2 | the parser's own words, as on `import` |
 | an address such as `langsmith:NAME` in the files' place | 1 | it reads files and never pulls |

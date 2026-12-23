@@ -588,7 +588,7 @@ def pull_langsmith(
     feedback = _feedback(service, session, page_size)
     rows = [run_ if keep_raw_text else strip_run(run_) for run_ in runs]
     rows += [record if keep_raw_text else strip_feedback(record) for record in feedback]
-    raw = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+    raw = _raw_copy(rows)
     record = {
         "schema": PULL_SCHEMA,
         "tool": "langsmith",
@@ -610,6 +610,15 @@ def pull_langsmith(
             "raw_text_stripped": not keep_raw_text,
         },
     )
+
+
+def _raw_copy(rows: Sequence[Mapping[str, Any]]) -> bytes:
+    """The rows as the raw copy holds them, one JSON object a line: UTF-8 as it is, with half of a
+    surrogate pair, which has no UTF-8 bytes, as its JSON escape (``\\ud800``)."""
+    from poisson_trace.saved import escape_surrogates
+
+    text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+    return escape_surrogates(text).encode("utf-8")
 
 
 def _save(folder: Path, raw: bytes, record: Mapping[str, Any]) -> None:
@@ -824,7 +833,7 @@ def pull_braintrust(
     if not events:
         raise Refusal(f"the experiment {experiment} holds no event; {_NOTHING_SAVED}")
     rows = [event if keep_raw_text else strip_event(event) for event in events]
-    raw = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+    raw = _raw_copy(rows)
     record = {
         "schema": PULL_SCHEMA,
         "tool": "braintrust",
@@ -1113,7 +1122,7 @@ def pull_weave(
     if not calls:
         raise Refusal(f"the evaluation {evaluation} holds no call; {_NOTHING_SAVED}")
     rows = [call if keep_raw_text else strip_call(call) for call in calls]
-    raw = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows).encode("utf-8")
+    raw = _raw_copy(rows)
     record = {
         "schema": PULL_SCHEMA,
         "tool": "weave",

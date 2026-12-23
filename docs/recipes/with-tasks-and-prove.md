@@ -10,7 +10,7 @@ no model and no key. The install's second line fetches a file Tasks needs.
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```
-pip install poisson-trace poisson-tasks==0.4.6 'pytest>=9.2.0'
+pip install poisson-trace poisson-tasks==0.5.0 'pytest>=9.2.0'
 poisson-tasks doctor --fix --yes
 ```
 
@@ -115,8 +115,8 @@ cd examples/three-tools && poisson-trace where "agent before"
 ```
 | step | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
-| 2 | 2,650 | 794 | 0.850 | 0.787 – 0.912 |
-| 3 | 1,856 | 552 | 0.746 | 0.642 – 0.851 |
+| 2 | 2,650 | 774 | 0.854 | 0.792 – 0.915 |
+| 3 | 1,876 | 593 | 0.742 | 0.634 – 0.849 |
 ```
 
 The new version fails less. `where` places each failed try of the old version at the step it

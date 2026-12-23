@@ -176,10 +176,16 @@ def parsers() -> tuple[look.Parser, dict[str, look.Parser], dict[str, _Further]]
 _OWN = ("files", "store", "config", "run", "started", "verdicts", "json", "debug", "help")
 
 
+def _end(args: Sequence[str]) -> int:
+    """Where the options of the command line end: at ``--``, after which every word is a file."""
+    words = list(args)
+    return words.index("--") if "--" in words else len(words)
+
+
 def _config_word(args: Sequence[str]) -> str | None:
     """The value ``--config`` carries on the command line, the last when it is given twice."""
     found = None
-    words = list(args)
+    words = list(args[: _end(args)])
     for i, word in enumerate(words):
         if word == "--config" and i + 1 < len(words):
             found = words[i + 1]
@@ -190,11 +196,13 @@ def _config_word(args: Sequence[str]) -> str | None:
 
 def _with_stand_ins(args: Sequence[str], tool: str, filled: Mapping[str, Any]) -> list[str]:
     """The command line with the flags ``[signals]`` stands in for (``filled``, by dest)
-    filled in where the line leaves them out. A cut from the config with no side on the line
-    reads below. For a table, the form the line reads (its outcome column, or its score
-    column) is the one filled, and the outcome form when the line says neither and the config
-    gives both."""
-    given = {w.split("=", 1)[0] for w in args if w.startswith("--")}
+    filled in where the line leaves them out, before the ``--`` that ends its options. A cut
+    from the config with no side on the line reads below. For a table, the form the line reads
+    (its outcome column, or its score column) is the one filled, and the outcome form when the
+    line says neither and the config gives both."""
+    end = _end(args)
+    out, files = list(args[:end]), list(args[end:])
+    given = {w.split("=", 1)[0] for w in out if w.startswith("--")}
     held = dict(filled)
     if tool == "table":
         by_outcome = bool({"--outcome-column", "--failed"} & given)
@@ -204,7 +212,6 @@ def _with_stand_ins(args: Sequence[str], tool: str, filled: Mapping[str, Any]) -
             held.pop("cut", None)
         if by_score:
             held.pop("outcome_column", None)
-    out = list(args)
     for dest, value in held.items():
         flag = "--" + dest.replace("_", "-")
         if flag in given:
@@ -215,7 +222,7 @@ def _with_stand_ins(args: Sequence[str], tool: str, filled: Mapping[str, Any]) -
                 out.append("--below")
         else:
             out += [flag, str(value)]
-    return out
+    return out + files
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -236,7 +243,8 @@ def _main(session: look.Session) -> int:
     if look.version_asked(session.argv, valued, PROG):
         look.out(look.version_line())
         return look.DONE
-    args, at = look.verb_first(session.argv, valued, _KEPT, look.options(every), PROG)
+    known = look.options(every)
+    args, at = look.verb_first(session.argv, valued, _KEPT, known, PROG, past_end=True)
     try:
         return _read(session, parser, subs, further, args, at)
     except api.Refusal as e:
@@ -252,8 +260,11 @@ def _read(
     at: int | None,
 ) -> int:
     if at is not None and args[at] not in subs and api._is_folder(args[at]):
-        # a folder in the tool's place: the tool is the one whose files it holds
-        args = [*args[:at], api._import_folder_tool(args[at]), *args[at:]]
+        # a folder in the tool's place: the tool is the one whose files it holds, and the folder
+        # is a file of the line, after the -- that ends the options where there is one
+        folder, rest = args[at], args[at + 1 :]
+        end = _end(rest) + 1 if "--" in rest else 0
+        args = [*args[:at], api._import_folder_tool(folder), *rest[:end], folder, *rest[end:]]
     if at is not None and args[at] not in subs:
         raise look.Refused(
             f"unknown tool {look.shown(args[at])}; this install reads: "
@@ -294,7 +305,8 @@ def _read(
     session.debug = bool(getattr(ns, "debug", False))
     if ns.tool in further:
         return further[ns.tool](ns)
-    typed = {w.split("=", 1)[0] for w in args if w.startswith("--")}
+    options = args[: _end(args)]
+    typed = {w.split("=", 1)[0] for w in options if w.startswith("--")}
     kwargs: dict[str, Any] = {}
     for action in subs[ns.tool]._actions:
         if not action.option_strings or action.dest not in ("run", "started", "verdicts"):
@@ -303,7 +315,7 @@ def _read(
             kwargs[action.dest] = getattr(ns, action.dest)
     if config is not None:
         kwargs["config"] = config
-    kwargs.update(_reader_flags(subs[ns.tool], ns, args))
+    kwargs.update(_reader_flags(subs[ns.tool], ns, options))
     result = api.import_run(ns.store, ns.tool, list(ns.files), **kwargs)
     look.out(result.to_json() if ns.json else result.to_markdown())
     return int(result.exit_code)
@@ -347,7 +359,8 @@ standard output and keeps nothing: no file is written, no store is made, nothing
 
 The files are read as poisson-trace import READER reads them, so the reader's own options are
 given as they were given to the import; poisson-trace conversation READER --help lists them.
-The conversation is named by its id in the files, which every imported row holds as source_id.
+The conversation is named by its id in the files, which the rows imported from them hold as
+source_id.
 """
 _CONVERSATION_EXAMPLES = (
     "poisson-trace conversation otel traces/new.jsonl --episode-from trace \\",
@@ -358,10 +371,7 @@ _WITH_TEXT = (
     "conversation prints one conversation's customer text, tool arguments and tool results to "
     "standard output and keeps none of it; give --with-text to print them"
 )
-_ONE_ID = (
-    "--conversation takes one conversation's source id, once; write --conversation=ID for an id "
-    "that begins with -"
-)
+_ONE_ID = "--conversation takes one conversation's source id, once"
 
 
 def _conversation_options(parser: look.Parser) -> None:
@@ -371,8 +381,8 @@ def _conversation_options(parser: look.Parser) -> None:
         parser.add_argument(
             "--conversation",
             metavar="ID",
-            help="the conversation's id in the files, as an imported row holds it in source_id; "
-            "write --conversation=ID for an id that begins with - (no default)",
+            help="the conversation's id in the files, as an imported row holds it in source_id: "
+            "the next word, whatever it begins with (no default)",
         ),
         parser.add_argument(
             "--with-text",
@@ -461,10 +471,11 @@ class _Line:
     """A command line as its words alone say it, before any parser reads it: ``words`` are the
     words that are no option and no option's value; ``given`` each option given; ``help`` whether
     help is asked, and ``before_help`` the first word before it that is no option; ``ids`` the
-    values ``--conversation`` was given, and ``no_id`` whether it was given with none (a word
-    that begins with ``-`` after it is not its value); ``rest`` the line with ``--conversation``
-    and its value taken off, so that an id never reaches a parser, whose errors quote the
-    command line, and ``first_at`` where the first of ``words`` stands in it."""
+    values ``--conversation`` was given (the word after it, whatever that begins with), and
+    ``no_id`` whether it ends the line, given with none; ``rest`` the line with
+    ``--conversation`` and its value taken off, so that an id never reaches a parser, whose
+    errors quote the command line, and ``first_at`` where the first of ``words`` stands in it.
+    After ``--`` every word is one of ``words``."""
 
     def __init__(self, args: Sequence[str], valued: set[str]) -> None:
         self.words: list[str] = []
@@ -478,6 +489,8 @@ class _Line:
         while i < len(args):
             word = args[i]
             if word == "--":
+                if self.first_at is None and i + 1 < len(args):
+                    self.first_at = len(self.rest) + 1
                 self.words += args[i + 1 :]
                 self.rest += args[i:]
                 break
@@ -495,7 +508,7 @@ class _Line:
             if name == "--conversation":
                 if equals:
                     self.ids.append(value)
-                elif i + 1 < len(args) and not args[i + 1].startswith("-"):
+                elif i + 1 < len(args):
                     self.ids.append(args[i + 1])
                     i += 1
                 else:
@@ -509,9 +522,10 @@ class _Line:
 
 
 def _conversation(session: look.Session) -> int:
-    # one JSON document is all this command prints, so Ctrl-C at any point prints its stop
-    # document; and nothing that goes wrong here is written anywhere but as one line
-    session.render = lambda line: api._conversation_stopped()
+    # under --json stdout is one JSON document, so Ctrl-C at any point prints the stop document;
+    # and nothing that goes wrong here is written anywhere but as one line
+    if look.json_asked(session.argv):
+        session.render = lambda line: api._conversation_stopped()
     try:
         return _converse(session)
     except (look.Usage, look.Refused, look.Failed):

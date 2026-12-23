@@ -778,12 +778,15 @@ def _table_call(row: Mapping[str | None, Any]) -> dict[str, Any]:
 
 
 def leaves(value: Any, path: tuple[str, ...] = ()) -> Iterator[tuple[tuple[str, ...], Any]]:
-    """Every value that is no object under ``value``, with the keys that lead to it."""
-    if isinstance(value, Mapping):
-        for key, held in value.items():
-            yield from leaves(held, (*path, str(key)))
-    else:
-        yield path, value
+    """Every value that is no object under ``value``, with the keys that lead to it, in the
+    order written. It does not call itself: a file is read to 512 levels."""
+    todo: list[tuple[tuple[str, ...], Any]] = [(path, value)]
+    while todo:
+        path, value = todo.pop()
+        if isinstance(value, Mapping):
+            todo += reversed([((*path, str(key)), held) for key, held in value.items()])
+        else:
+            yield path, value
 
 
 def is_score(value: Any) -> bool:
@@ -949,15 +952,14 @@ def _loops(calls: Sequence[ToolCallRecord]) -> bool:
 
 
 def _usage(call: _Call) -> tuple[dict[str, int | None], int | None, list[str]]:
-    """The call's token counts, summed over the models its summary names; the requests it
-    counts; and the models' names. A count no model gives is None, not zero, and so is a count
-    of tokens in, out or in all that one of the models recording such counts left out: the sum
-    of the others would be a part read as the whole."""
+    """The call's token counts, summed over the models its summary names (``summed_tokens``);
+    the requests it counts; and the models' names. A count no model gives is None, not zero, and
+    so is a count of tokens in, out or in all that one of the models recording such counts left
+    out: the sum of the others would be a part read as the whole."""
     held = _mapping(_mapping(call.doc.get("summary")).get("usage"))
-    tokens: dict[str, int | None] = dict.fromkeys((*_TOKENS, *_TOKEN_DETAILS))
     requests: int | None = None
     models: list[str] = []
-    sides: list[dict[str, int | None]] = []
+    counted: list[dict[str, int | None]] = []
     for model, used in held.items():
         if not isinstance(used, Mapping):
             continue
@@ -966,15 +968,13 @@ def _usage(call: _Call) -> tuple[dict[str, int | None], int | None, list[str]]:
             signal: next((n for n in map(_count, map(used.get, keys)) if n is not None), None)
             for signal, keys in _TOKENS.items()
         }
-        sides.append(named)
         for signal, (outer, inner) in _TOKEN_DETAILS.items():
-            found = _count(_mapping(used.get(outer)).get(inner))
-            if found is not None:
-                tokens[signal] = (tokens[signal] or 0) + found
+            named[signal] = _count(_mapping(used.get(outer)).get(inner))
+        counted.append(named)
         asked = _count(used.get("requests"))
         if asked is not None:
             requests = (requests or 0) + asked
-    tokens.update(summed_tokens(sides) or {})
+    tokens = summed_tokens(counted) or dict.fromkeys((*_TOKENS, *_TOKEN_DETAILS))
     return tokens, requests, models
 
 

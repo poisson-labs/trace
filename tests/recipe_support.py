@@ -68,14 +68,14 @@ SPECS = {"before": EXAMPLE / "prove-before.toml", "after": EXAMPLE / "prove-afte
 TARGETS = {"before": "prove_rollout:before", "after": "prove_rollout:after"}
 RUNS = {"before": "agent before", "after": "agent after"}
 
-#: The versions the recipe uses: Tasks pinned here (Tasks 0.4.6 from PyPI), the one the lanes,
+#: The versions the recipe uses: Tasks pinned here (Tasks 0.5.0 from PyPI), the one the lanes,
 #: the page and the clean install hold; Prove at the floor Trace declares or above it.
-TASKS_VERSION = "0.4.6"
+TASKS_VERSION = "0.5.0"
 PROVE_VERSION = "0.7.1"
 TASKS_PIN = f"poisson-tasks=={TASKS_VERSION}"
 #: The oldest Tasks the dev extra declares: the one the lanes hold, which keeps the model calls a
 #: Tasks run allows beside its task lines (from 0.4.5), so no test needs its verifiers extra.
-TASKS_FLOOR = "0.4.6"
+TASKS_FLOOR = "0.5.0"
 TASKS_DEV = f"poisson-tasks>={TASKS_FLOOR}"
 HORIZON = 32  # the model calls a Tasks run allows: poisson_tasks.task_lines.MAX_MODEL_CALLS at the pin
 #: The page's ``generate`` command, word for word.

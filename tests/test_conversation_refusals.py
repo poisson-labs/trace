@@ -57,7 +57,7 @@ def _cases(tmp_path: Path) -> dict[str, RefusalCase]:
 CASE_NAMES = (
     "readers with a reader", "readers with a file", "readers with another option", "no json", "no reader",
     "a reader of results", "no such reader", "store", "run", "conversation left out", "conversation twice",
-    "conversation empty", "conversation then a dash word", "no with-text", "config not read",
+    "conversation empty", "conversation with no word after it", "no with-text", "config not read",
     "a declaration missing", "a wrong value", "an option it does not have", "debug", "a folder with other files",
     "an address", "prove absent", "prove too old", "a file not there", "the page's csv",
     "the page's csv beside a run export", "reader: not-export", "reader: ls-twice", "reader: no-key",

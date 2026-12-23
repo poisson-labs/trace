@@ -303,9 +303,7 @@ def test_cv_10_an_id_that_begins_with_a_dash(tmp_path: Path) -> None:
     path, decl = p_otel_ids(tmp_path / "files", VALUES)
     base = ["otel", str(path), *decl, "--with-text", "--json"]
     assert _doc(tmp_path, [*base, f"--conversation={DASH}"])["id"] == DASH
-    two = conversation(tmp_path, *base, "--conversation", DASH)
-    assert (two.code, two.out, two.err) == (2, "", refusal(6))
-    assert DASH not in two.err
+    assert _doc(tmp_path, [*base, "--conversation", DASH])["id"] == DASH
 
 
 # ---------- CV.11, CV.12, CV.13 ----------

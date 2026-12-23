@@ -190,8 +190,9 @@ def out(text: str) -> None:
 def out_utf8(text: str) -> None:
     """A piece of stdout written as UTF-8 whatever encoding the stream has: a JSON document
     that holds text as it was written, which a stream in another encoding would spell in
-    escapes JSON does not have. A stream with no bytes under it (one a caller put in stdout's
-    place) is written as text."""
+    escapes JSON does not have. Half of a surrogate pair, which has no UTF-8 bytes, is written
+    as its JSON escape (``\\ud800``). A stream with no bytes under it (one a caller put in
+    stdout's place) is written as text."""
     stream = sys.stdout
     under = getattr(stream, "buffer", None)
     if _rendering is not None or under is None:
@@ -199,7 +200,7 @@ def out_utf8(text: str) -> None:
         return
     try:
         stream.flush()
-        under.write(text.encode("utf-8"))
+        under.write(text.encode("utf-8", "backslashreplace"))
         under.flush()
     except BrokenPipeError:
         with contextlib.suppress(AttributeError, OSError, ValueError):
@@ -572,27 +573,25 @@ def _holds_command(line: str, continued: bool) -> bool:
 
 
 def _take_plain(argv: Sequence[str]) -> tuple[list[str], bool]:
-    """The command line without ``--plain``, and whether it was given, anywhere before ``--``."""
+    """The command line without ``--plain``, and whether it was given, anywhere before ``--``.
+    The word after ``--conversation`` is an id, whatever it spells, and is kept."""
     kept: list[str] = []
     plain = False
-    for i, word in enumerate(argv):
+    i = 0
+    while i < len(argv):
+        word = argv[i]
         if word == "--":
             kept += argv[i:]
             break
         if word == "--plain":
             plain = True
+        elif word == "--conversation":
+            kept += argv[i : i + 2]
+            i += 1
         else:
             kept.append(word)
+        i += 1
     return kept, plain
-
-
-def _asked_json(argv: Sequence[str]) -> bool:
-    for word in argv:
-        if word == "--":
-            return False
-        if word == "--json":
-            return True
-    return False
 
 
 def _is_terminal(stream: Any) -> bool:
@@ -890,7 +889,7 @@ def run(
     plain = False
     if outer:
         argv, plain = _take_plain(argv)
-        _rendering = _choose(plain, _asked_json(argv))
+        _rendering = _choose(plain, json_asked(argv))
     session = Session(tool, list(argv), plain=plain)
     _depth += 1
     try:
@@ -1125,10 +1124,39 @@ def version_asked(args: Sequence[str], valued: Collection[str], command: str) ->
     return True
 
 
+#: Every option of every verb, reader and command that takes a value: what the words of a command
+#: line are read by before a parser is built. It is written down because building the parsers is
+#: the stretch it serves; no option takes a value in one parser and none in another.
+VALUED: frozenset[str] = frozenset(
+    (
+        "--add-store --alpha --at --boot --by --case --case-column --case-from --check --config "
+        "--conversation --cut --episode-from --evaluation --event --fail-on --failed "
+        "--failing-from --inputs --max-change --max-mde --max-mde-hr --metric --min-failures "
+        "--names --never-ended --out --outcome --outcome-column --outcome-from --page-size "
+        "--prompt --provider --repo --run --scenario --score-column --scorer --seed --select "
+        "--started --store --svg --timings-of --top --verdicts"
+    ).split()
+)
+
+
 def json_asked(argv: Sequence[str]) -> bool:
-    """Whether the words give ``--json``, read before any parser is built: a value that spells
-    ``--json`` counts until a parser says which words are values."""
-    return _asked_json(argv)
+    """Whether the words give ``--json`` as an option, read before any parser is built."""
+    return asks(argv, VALUED, "--json")
+
+
+def verb_word(argv: Sequence[str], verbs: Collection[str]) -> str | None:
+    """The verb the words give, read before any parser is built: the first of ``verbs`` among the
+    words before ``--`` that are no option and no option's value."""
+    i = 0
+    while i < len(argv) and argv[i] != "--":
+        word = argv[i]
+        if word.startswith("-") and word != "-":
+            i += 2 if word in VALUED else 1
+            continue
+        if word in verbs:
+            return word
+        i += 1
+    return None
 
 
 def asks(args: Sequence[str], valued: Collection[str], option: str) -> bool:
@@ -1147,18 +1175,23 @@ def verb_first(
     kept: Collection[str],
     known: Collection[str],
     prog: str,
+    *,
+    past_end: bool = False,
 ) -> tuple[list[str], int | None]:
     """The command line with the options written before the verb moved after it, and the
     verb's place, or None when there is no verb. An option's value is never taken for the
     verb; the options in ``kept`` (the command's own, such as ``--version``) stay before it. An
     option before the verb that none of the parsers knows, an abbreviation among them, is a
-    wrong command line: what follows it cannot be told for its value or the verb."""
+    wrong command line: what follows it cannot be told for its value or the verb. With
+    ``past_end`` the first word after ``--`` is the verb where none stands before it."""
     head: list[str] = []
     moved: list[str] = []
     i = 0
     while i < len(args):
         word = args[i]
         if word == "--":
+            if past_end and i + 1 < len(args):
+                return [*head, args[i + 1], *moved, word, *args[i + 2 :]], len(head)
             break
         if word.startswith("-") and word != "-":
             name = word.split("=", 1)[0]

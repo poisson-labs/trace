@@ -127,8 +127,8 @@ poisson-trace import braintrust FILE [FILE ...] --store ROOT --run NAME
   failure came from. The spans that score a case are not counted as its steps. What an export
   does not hold is recorded as not recorded, never as zero. Tokens in, tokens out and tokens in
   all are each summed over the model calls that recorded any of the three, and are known only
-  when every one of them recorded it: a model call that left one out leaves it not recorded for
-  the case.
+  when every one of them has it, a call's total being the one it recorded, else its own tokens
+  in and out added: a model call that left one out leaves it not recorded for the case.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root span holds that value.
 - The start is the earliest span's start.
 - A line of a `.jsonl` file, a `.json` document and each JSON cell of the CSV are read to 512
