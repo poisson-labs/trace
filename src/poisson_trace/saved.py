@@ -856,12 +856,18 @@ def _check_steps_and_timings(result: Mapping[str, Any], verb: str) -> None:
                 raise Invalid(f"result.json's {key}.{arm} is not {what}")
 
 
+def _verdict_line(result: Mapping[str, Any]) -> str:
+    """The line ``result.json`` promises, as ``report.md`` and ``report.html`` write it: half of a
+    surrogate pair, which ``result.json`` holds as a JSON escape, spelt as that escape."""
+    return escape_surrogates(f"{result['verdict']}  {result['sentence']}")
+
+
 def _check_report(folder: Path, result: Mapping[str, Any]) -> None:
     try:
         first = (folder / "report.md").read_text(encoding="utf-8").split("\n", 1)[0]
     except (OSError, ValueError):
         raise Invalid("report.md is not UTF-8 text") from None
-    if first != f"{result['verdict']}  {result['sentence']}":
+    if first != _verdict_line(result):
         raise Invalid("report.md's first line is not the verdict line result.json promises")
 
 
@@ -967,5 +973,5 @@ def _check_report_page(path: Path, result: Mapping[str, Any]) -> None:
         raise Invalid(f"{REPORT_PAGE} cannot be read as HTML") from None
     if reader.failing is not None:
         raise Invalid(reader.failing)
-    if reader.h1 != f"{result['verdict']}  {result['sentence']}":
+    if reader.h1 != _verdict_line(result):
         raise Invalid(f"{REPORT_PAGE}'s first heading is not the verdict line result.json promises")
