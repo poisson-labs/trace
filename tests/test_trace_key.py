@@ -12,8 +12,9 @@ saved with.
   ``result.json`` it is also ``versions.trace``. No ``fix-check/2`` or ``changes/2`` document
   has a ``trace`` key. (No stop document has one either: ``test_stop_documents.py``.)
   Lanes: PR and FL.
-- **DH.9** Read back. A copy of the workspace holds a ``where`` and a ``compare`` verdict saved
-  by poisson-trace 0.5.0 (``tests/fixtures/saved-0.5.0``, made with 0.5.0 from PyPI on the
+- **DH.9** Read back. A saved verdict's id carries Trace's major.minor version, so the read back
+  is held with that version at 0.5. A copy of the workspace holds a ``where`` and a ``compare``
+  verdict saved by poisson-trace 0.5.0 (``tests/fixtures/saved-0.5.0``, made with 0.5.0 from PyPI on the
   workspace's store, with its provenance in ``tests/fixtures/PROVENANCE.md``). The same
   ``where`` and ``compare`` with ``--out B --json``: exit 0; stdout's document carries
   ``trace`` as DH.8 holds it; ``B/result.json`` is byte for byte the committed one, with no
@@ -21,10 +22,11 @@ saved with.
   there is still exactly one folder under that verb's artifacts; ``handover --check B``,
   ``report B``, ``ui`` and ``api.load_bundle(B)`` end as they do on a bundle saved today.
   Lane: PR.
-- **DH.30** The saved-verdict ids of this release are 0.5.0's: the read back finds the one
-  folder 0.5.0 saved for each verdict, and the ids pinned at 0.5.0 by
-  ``tests/test_steps_timings.py`` (TS-15) and ``tests/pages_support.py`` are those folders'
-  names. Lane: PR.
+- **DH.30** The saved-verdict ids of this release are its own: each verdict 0.5.0 saved has, at
+  0.5, the id its folder is named by, and at this version the id pinned by
+  ``tests/test_steps_timings.py`` (TS-15) and ``tests/pages_support.py``. Saved again by this
+  version, in the workspace that holds 0.5.0's, it is a second folder under that id, and
+  0.5.0's files are unchanged. Lane: PR.
 - **DH.40** ``pin_support.as_pinned`` takes out a ``trace`` member that holds exactly the
   installed Trace's version, and nothing else: with another value it stays where it is, a
   ``versions`` object's ``"trace": "<version>"`` is untouched, and a text with no ``trace``
@@ -129,7 +131,11 @@ def _after(work: Path, bundle: str) -> list[tuple[int, str]]:
 
 
 @pytest.mark.parametrize("verb", list(SAVED_IDS))
-def test_dh_9_a_verdict_0_5_0_saved_is_read_back_as_it_was_saved(tmp_path: Path, verb: str) -> None:
+def test_dh_9_a_verdict_0_5_0_saved_is_read_back_as_it_was_saved(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    from poisson_trace import saved
+
+    monkeypatch.setattr(saved, "major_minor", lambda text: "0.5")
     work = _with_saved(tmp_path, "saved")
     folder = work / "store" / ".poisson" / "artifacts" / verb
     before = _files(folder)
@@ -154,12 +160,39 @@ def test_dh_9_a_verdict_0_5_0_saved_is_read_back_as_it_was_saved(tmp_path: Path,
     assert loaded.result.verb == fresh.result.verb == verb
 
 
-def test_dh_30_the_ids_0_5_0_saved_are_the_ids_pinned_at_0_5_0() -> None:
+def _id_of(verb: str) -> str:
+    """The id this Trace gives the verdict 0.5.0 saved, taken from what its folder records."""
+    from poisson_trace import saved
+
+    held = json.loads((SAVED / "artifacts" / verb / SAVED_IDS[verb] / "artifact.json").read_text(encoding="utf-8"))
+    return saved.artifact_id(held["kind"], held["inputs"], held["settings"])
+
+
+def test_dh_30_the_ids_pinned_are_this_versions_ids_of_what_0_5_0_saved(monkeypatch: pytest.MonkeyPatch) -> None:
+    from poisson_trace import saved
+
     pinned = (ROOT / "tests" / "test_steps_timings.py").read_text(encoding="utf-8") + (
         ROOT / "tests" / "pages_support.py").read_text(encoding="utf-8")
     for verb, saved_id in SAVED_IDS.items():
-        assert (SAVED / "artifacts" / verb / saved_id / "artifact.json").is_file()
-        assert saved_id in pinned, (verb, saved_id)
+        assert _id_of(verb) != saved_id
+        assert _id_of(verb) in pinned, (verb, _id_of(verb))
+        assert saved_id not in pinned, (verb, saved_id)
+    monkeypatch.setattr(saved, "major_minor", lambda text: "0.5")
+    assert {verb: _id_of(verb) for verb in SAVED_IDS} == SAVED_IDS
+
+
+@pytest.mark.parametrize("verb", list(SAVED_IDS))
+def test_dh_30_a_verdict_0_5_0_saved_is_saved_again_beside_it(tmp_path: Path, verb: str) -> None:
+    work = _with_saved(tmp_path, "saved")
+    folder = work / "store" / ".poisson" / "artifacts" / verb
+    before = _files(folder)
+    ran = cli(work, [*VERBS_ARGV[verb], "--out", "B", "--json"])
+    assert ran.code == 0, ran.text
+    assert sorted(p.name for p in folder.iterdir()) == sorted([SAVED_IDS[verb], _id_of(verb)])
+    after = _files(folder)
+    assert {name: after[name] for name in before} == before, "the folder 0.5.0 saved changed"
+    held = json.loads((work / "B" / "result.json").read_text(encoding="utf-8"))
+    assert held["versions"]["trace"] == VERSION, held["versions"]
 
 
 # ---------- DH.40: the pin helper ----------
@@ -178,7 +211,7 @@ def test_dh_40_the_installed_trace_is_taken_out_whole() -> None:
     assert as_pinned(pretty) == json.dumps(without, indent=2)
 
 
-@pytest.mark.parametrize("other", ["0.0.9", "0.6.0", f"{VERSION}.1", "x"])
+@pytest.mark.parametrize("other", ["0.0.9", "9.9.9", f"{VERSION}.1", "x"])
 def test_dh_40_another_value_stays_in_place(other: str) -> None:
     text = '{"schema": "poisson-trace.where/1", ' + _member(other) + '"run": {}}'
     assert as_pinned(text) == text
