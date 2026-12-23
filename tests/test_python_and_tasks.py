@@ -14,7 +14,7 @@ the recipe, its lanes and the clean install pin one Tasks.
 - **DH.20** The README says Trace installs on Python 3.11 or later, and names as tested exactly
   the classifiers' Pythons. It does not say Trace needs 3.11, 3.12 or 3.13, nor "3.11 to
   3.13" as what Trace needs. Lane: NP.
-- **DH.21** ``[dev]``'s Tasks entry is exactly ``poisson-tasks>=0.4.6``. TF20-36 imports
+- **DH.21** ``[dev]``'s Tasks entry is exactly ``poisson-tasks>=0.5.0``. TF20-36 imports
   ``MAX_MODEL_CALLS`` from ``poisson_tasks.task_lines``. No ``.py`` file under ``tests/`` or
   ``examples/`` imports ``poisson_tasks.taskset`` or ``poisson_tasks.export_verifiers``, read as
   imports and not as strings. Lane: PR.
@@ -22,7 +22,7 @@ the recipe, its lanes and the clean install pin one Tasks.
   the recipe's committed task files byte for byte. A trial Python has no classifier and no lanes
   file, so there it skips. Lane: PR.
 - **DH.37** The recipe's page, its ``PROVENANCE.md`` and ``ci.yml``'s clean-install job each
-  name Tasks 0.4.6 and no other Tasks version. Each lanes file holds ``poisson-tasks==0.4.6``.
+  name Tasks 0.5.0 and no other Tasks version. Each lanes file holds ``poisson-tasks==0.5.0``.
   The newest-Tasks job installs ``poisson-tasks`` with no version. No file under ``.github/``
   holds ``poisson-tasks[verifiers]`` or ``verifiers==``. Lane: NP.
 """
@@ -49,8 +49,8 @@ RELEASE = GITHUB / "workflows" / "release.yml"
 LANES = GITHUB / "release"
 PAGE = REPO / "docs" / "recipes" / "with-tasks-and-prove.md"
 EXAMPLE = REPO / "examples" / "three-tools"
-TASKS = "0.4.6"
-TASKS_DEV = "poisson-tasks>=0.4.6"
+TASKS = "0.5.0"
+TASKS_DEV = "poisson-tasks>=0.5.0"
 OLD_MODULES = ("poisson_tasks.taskset", "poisson_tasks.export_verifiers")
 
 
@@ -125,7 +125,7 @@ def test_dh_20_the_readme_does_not_say_trace_needs_one_of_the_tested_pythons() -
 # ---------- DH.21 ----------
 
 
-def test_dh_21_the_dev_extra_takes_tasks_from_0_4_6_with_no_extra() -> None:
+def test_dh_21_the_dev_extra_takes_tasks_from_0_5_0_with_no_extra() -> None:
     tasks = [d for d in PROJECT["optional-dependencies"]["dev"] if re.match(r"poisson-tasks\b", d.replace(" ", ""))]
     assert [d.replace(" ", "") for d in tasks] == [TASKS_DEV], tasks
 
@@ -196,7 +196,7 @@ def test_dh_22_generate_on_the_lanes_tasks_writes_the_committed_task_files(tmp_p
 _VERSION = re.compile(r"(?:poisson-tasks|Poisson Tasks|Tasks)(?:\[[^\]]*\])?\s*(?:==|>=|<=|~=|!=|\s)\s*(\d+\.\d+\.\d+\S*?)(?=[\s\"'`),;]|$)")
 
 
-def test_dh_37_the_page_the_provenance_and_the_clean_install_name_tasks_0_4_6() -> None:
+def test_dh_37_the_page_the_provenance_and_the_clean_install_name_tasks_0_5_0() -> None:
     texts = {"the recipe's page": PAGE.read_text(encoding="utf-8"), "PROVENANCE.md": (EXAMPLE / "PROVENANCE.md").read_text(encoding="utf-8"),
              "clean-install": jobs()["clean-install"]}
     for where, text in texts.items():
@@ -204,7 +204,7 @@ def test_dh_37_the_page_the_provenance_and_the_clean_install_name_tasks_0_4_6() 
         assert versions and set(versions) == {TASKS}, (where, versions)
 
 
-def test_dh_37_each_lanes_file_holds_tasks_0_4_6() -> None:
+def test_dh_37_each_lanes_file_holds_tasks_0_5_0() -> None:
     files = sorted(LANES.glob("lanes-*.txt"))
     assert [path.name for path in files] == [f"lanes-{python}.txt" for python in _classified()], files
     for path in files:
