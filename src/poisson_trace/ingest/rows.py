@@ -138,11 +138,16 @@ TOKEN_SIDES: tuple[str, ...] = ("input_tokens", "output_tokens", "total_tokens")
 
 def summed_tokens(calls: Iterable[Mapping[str, int | None]]) -> dict[str, int | None] | None:
     """Token counts summed over model calls, each call's counts by name; None when no call
-    records tokens in, out or in all. Only the calls that record one of those three are read, and
-    each of the three is known only when every such call records it: a count one call left out is
-    not recorded for the whole, never read as zero. Cached and reasoning tokens, which break a
-    side out and which some calls do not, are summed over the calls read that record them."""
-    held = [call for call in calls if any(call.get(side) is not None for side in TOKEN_SIDES)]
+    records tokens in, out or in all. Only the calls that record one of those three are read. A
+    call's total is the one it records, else its own tokens in and out added. Each of the three
+    is known only when every call read has it: a count one call left out is not recorded for the
+    whole, never read as zero. Cached and reasoning tokens, which break a side out and which some
+    calls do not, are summed over the calls read that record them."""
+    held = [
+        {**call, "total_tokens": _call_total(call)}
+        for call in calls
+        if any(call.get(side) is not None for side in TOKEN_SIDES)
+    ]
     if not held:
         return None
     out: dict[str, int | None] = {}
@@ -154,6 +159,14 @@ def summed_tokens(calls: Iterable[Mapping[str, int | None]]) -> dict[str, int | 
             counted = [n for n in found if n is not None]
             out[name] = sum(counted) if counted else None
     return out
+
+
+def _call_total(call: Mapping[str, int | None]) -> int | None:
+    """A model call's tokens in all: its own total, else its own two sides added."""
+    given, out, total = (call.get(side) for side in TOKEN_SIDES)
+    if total is None and given is not None and out is not None:
+        return given + out
+    return total
 
 
 def finite(value: Any) -> float | None:
