@@ -962,20 +962,18 @@ def _import_stopped(line: str) -> str:
 def _stop_document(argv: Sequence[str]) -> Callable[[str], str] | None:
     """What renders the stopped line as the JSON document of the command the words name, or
     None where they ask for no JSON. It is read from the words alone, so that Ctrl-C while the
-    parsers are still being built prints the document too: the first word that spells a verb
-    is taken for the verb, and the parsers, once built, say which it is."""
-    words = list(argv[: argv.index("--")] if "--" in argv else argv)
-    asked = "--json" in words
-    for word in words:
-        if word == "conversation":
-            # one JSON document is all that command prints, with or without --json
-            return lambda line: api._conversation_stopped()
-        if asked and word == "import":
-            return _import_stopped
-        if asked and word in _SCHEMAS:
-            schema = _SCHEMAS[word]
-            return lambda line: _stopped_json(schema(), line)
-    return None
+    parsers are still being built prints the document too."""
+    if not look.json_asked(argv):
+        return None
+    verb = look.verb_word(argv, (*_HANDED, *_SCHEMAS))
+    if verb is None:
+        return None
+    if verb == "conversation":
+        return lambda line: api._conversation_stopped()
+    if verb == "import":
+        return _import_stopped
+    schema = _SCHEMAS[verb]
+    return lambda line: _stopped_json(schema(), line)
 
 
 def _main(session: look.Session) -> int:

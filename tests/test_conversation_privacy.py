@@ -117,7 +117,7 @@ def test_cv_24_success_writes_nothing_on_standard_error(tmp_path: Path, which: s
 
 CASE_ROWS = [(n, r) for n, r in (
     ("readers with a reader", 1), ("no json", 2), ("no reader", 3), ("a reader of results", 4), ("store", 5),
-    ("conversation then a dash word", 6), ("no with-text", 7), ("a declaration missing", 8),
+    ("conversation with no word after it", 6), ("no with-text", 7), ("a declaration missing", 8),
     ("an option it does not have", 8), ("config not read", 8), ("an address", 9), ("prove absent", 10),
     ("a file not there", 11), ("the page's csv", 12), ("reader: ls-twice", 13), ("reader: not-export", 13),
     ("no such conversation", 14))]

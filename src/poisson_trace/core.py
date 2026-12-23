@@ -4180,10 +4180,12 @@ def store_listing(store: str, events: Sequence[str] | None) -> dict[str, Any]:
 
 def report_page(bundle: Path, store: str) -> str:
     """The HTML report of a bundle: the static UI's page for its
-    artifact, rendered self-contained."""
-    from poisson_trace import pages
+    artifact, rendered self-contained. Half of a surrogate pair, which has no UTF-8 bytes, is
+    written as its escape, as ``report.md`` and the store's pages write it."""
+    from poisson_trace import pages, saved
 
-    return pages.render(verdict_view(bundle, store).document, store, standalone=True)
+    page = pages.render(verdict_view(bundle, store).document, store, standalone=True)
+    return saved.escape_surrogates(page)
 
 
 def to_html(c: Counted) -> str:

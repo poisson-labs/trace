@@ -194,4 +194,7 @@ cd from-inspect && poisson-trace init --yes --no-import
   test runs another version.
 - It keeps no prompt, answer, expected or sampled text: of a sample it keeps its id, its
   epoch, its scores, its times, its token counts and its tool calls' names and errors' types,
-  and nothing of its input, target, messages, output or a score's explanation.
+  and nothing of its input, target, messages, output or a score's explanation. Tokens in, tokens
+  out and tokens in all are each summed over the models the sample used that recorded any of the
+  three, and are known only when every one of them has it, a model's total being the one it
+  recorded, else its own tokens in and out added.

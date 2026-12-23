@@ -42,7 +42,7 @@ from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
 from poisson_trace.ingest.otel_files import loads
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord
+from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, summed_tokens
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT, retry_storm
 from poisson_trace.look import why
 
@@ -461,13 +461,32 @@ def _tool_calls(events: Any) -> tuple[ToolCallRecord, ...] | None:
     return tuple(calls)
 
 
-def _sum(usage: Sequence[Mapping[str, Any]], key: str) -> int | None:
-    held = [
-        u[key]
-        for u in usage
-        if not isinstance(u.get(key), bool) and isinstance(u.get(key), int) and u[key] >= 0
+#: Each token count of the row, by the key Inspect writes it under for a model.
+_TOKENS = {
+    "input_tokens": "input_tokens",
+    "output_tokens": "output_tokens",
+    "total_tokens": "total_tokens",
+    "cached_tokens": "input_tokens_cache_read",
+    "reasoning_tokens": "reasoning_tokens",
+}
+
+
+def _tokens(sample: Mapping[str, Any]) -> dict[str, int | None]:
+    """The sample's token counts, summed over the models it used (``summed_tokens``)."""
+    held = sample.get("model_usage")
+    models = held.values() if isinstance(held, Mapping) else ()
+    counts = [
+        {name: _tokens_of(used.get(key)) for name, key in _TOKENS.items()}
+        for used in models
+        if isinstance(used, Mapping)
     ]
-    return sum(held) if held else None
+    return summed_tokens(counts) or dict.fromkeys(_TOKENS)
+
+
+def _tokens_of(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        return None
+    return value
 
 
 def _seconds(value: Any) -> float | None:
@@ -477,9 +496,6 @@ def _seconds(value: Any) -> float | None:
 
 
 def _signals(sample: Mapping[str, Any], scorer: str | None) -> dict[str, Any]:
-    held = sample.get("model_usage")
-    models = held.values() if isinstance(held, Mapping) else ()
-    usage = [u for u in models if isinstance(u, Mapping)]
     events = sample.get("events")
     given = sample.get("input")
     output = sample.get("output")
@@ -494,11 +510,7 @@ def _signals(sample: Mapping[str, Any], scorer: str | None) -> dict[str, Any]:
         "working_time_s": _seconds(sample.get("working_time")),
         "input_chars": len(given) if isinstance(given, str) else None,
         "output_chars": len(completion) if isinstance(completion, str) else None,
-        "input_tokens": _sum(usage, "input_tokens"),
-        "output_tokens": _sum(usage, "output_tokens"),
-        "total_tokens": _sum(usage, "total_tokens"),
-        "cached_tokens": _sum(usage, "input_tokens_cache_read"),
-        "reasoning_tokens": _sum(usage, "reasoning_tokens"),
+        **_tokens(sample),
         "llm_calls": (
             sum(1 for e in events if isinstance(e, Mapping) and e.get("event") == "model")
             if isinstance(events, list)

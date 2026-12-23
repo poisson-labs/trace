@@ -354,7 +354,13 @@ reads by name:
 `verdict` key.
 
 **`poisson.trace-signals/1`**, the record every imported row holds in its `meta` under
-`trace_signals`. Every key of it is public. The ones a product reads by name:
+`trace_signals`: `schema`, `case`, `repeat`, `outcome`, `failure_kind`, `error_type`,
+`error_span_kind`, `wall_time_s`, `working_time_s`, `ttft_s`, `input_chars`, `output_chars`,
+`input_tokens`, `output_tokens`, `cached_tokens`, `reasoning_tokens`, `total_tokens`,
+`cost_usd`, `steps`, `horizon`, `llm_calls`, `tool_call_count`, `tool_error_count`,
+`tool_calls`, `retries`, `score`, `scores`, `feedback`, `signals`, `source_id`, `started_at` and
+`ended`. They stand in this order in every row, with `source_id`, `started_at` and `ended` last,
+after `signals`. Every key of it is public. The ones a product reads by name:
 
 | key | what it is |
 |---|---|
@@ -362,9 +368,9 @@ reads by name:
 | `failure_kind` | the kind of failure, decided at the import, or null |
 | `steps` | how many steps the try took |
 | `tool_call_count` | how many tool calls it made; `tool_calls` is the list of them |
-| `source_id` | the conversation's id in the files, the word `poisson-trace conversation --conversation` takes; null for a reader that reads no conversations |
-| `started_at` | when the conversation started, in UTC, or null |
-| `ended` | whether the conversation ended: true, false, or null for a reader that reads no conversations |
+| `source_id` | the conversation's id in the files, the word `poisson-trace conversation --conversation` takes; null for a reader that reads no conversations, and for the CSV an experiment's page downloads from LangSmith |
+| `started_at` | when the conversation started, in UTC, or null; null wherever `source_id` is |
+| `ended` | whether the conversation ended: true, false, or null; null wherever `source_id` is |
 
 The row's own `outcome` column is `met`, `missed` or null. A run imported by an earlier
 version has no `source_id`, `started_at` or `ended`; it reads as it did, and Trace does not

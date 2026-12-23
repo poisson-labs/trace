@@ -1416,11 +1416,14 @@ def _stand_ins(tool: str, cfg: Config, words: Sequence[str] = ()) -> dict[str, A
 
 def _typed(words: Sequence[str]) -> dict[str, Any]:
     """The long options on a command line, by dest: each with the word after it, or True for
-    one given alone. Read before the line is parsed, so a value is the next word as written."""
+    one given alone. Read before the line is parsed, so a value is the next word as written;
+    every word after ``--`` is a file."""
     out: dict[str, Any] = {}
     line = list(words)
     for i, word in enumerate(line):
-        if not word.startswith("--") or word == "--":
+        if word == "--":
+            break
+        if not word.startswith("--"):
             continue
         name, equals, value = word[2:].partition("=")
         if equals:

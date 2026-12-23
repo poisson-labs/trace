@@ -130,8 +130,9 @@ poisson-trace import langsmith FILE [FILE ...] --store ROOT --run NAME
   lengths of its input and output, and the name of the exception and the kind of step a
   failure came from. What an export does not hold is recorded as not recorded, never as zero.
   Tokens in, tokens out and tokens in all are each summed over the model calls that recorded
-  any of the three, and are known only when every one of them recorded it: a model call that
-  left one out leaves it not recorded for the trace.
+  any of the three, and are known only when every one of them has it, a call's total being the
+  one it recorded, else its own tokens in and out added: a model call that left one out leaves
+  it not recorded for the trace.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root run holds that value, for a
   file that holds more than one version.
 - The start is the earliest run's start. LangSmith's times with no zone are UTC.
@@ -293,7 +294,9 @@ refusals.
   file given are read together, so a trace whose root is in one file and whose other runs are
   in another is one conversation. It never pulls: `langsmith:NAME` in the files' place is
   refused. The CSV an experiment's page downloads holds no runs, and is refused too.
-- **The id** is the root run's id. Every imported row holds it as `source_id`.
+- **The id** is the root run's id. A row imported from any of these files holds it as
+  `source_id`, with `started_at` and `ended` beside it. A row imported from the CSV an
+  experiment's page downloads holds null in all three.
 - **Customer turns** come from the root run's `inputs`, else from the trace's `llm` runs in
   start order. The messages are the list under `messages`, else the list under `input` when
   its items carry roles. A message is the customer's when its `role` is `user`, its `type` is

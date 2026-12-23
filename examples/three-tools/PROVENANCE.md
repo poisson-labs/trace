@@ -1,6 +1,6 @@
 # Where the tasks came from
 
-`tasks/depth-d1.jsonl` and `tasks/depth-d3.jsonl` were written by Poisson Tasks 0.4.6 (the
+`tasks/depth-d1.jsonl` and `tasks/depth-d3.jsonl` were written by Poisson Tasks 0.5.0 (the
 `poisson-tasks` package, from PyPI), with no model and no network, by this command, run in this
 folder:
 
@@ -12,8 +12,8 @@ Nothing in either file was edited afterwards. Tasks writes the same bytes on eve
 command, so running it again and comparing is the check that these are its own. Their SHA-256:
 
 ```text
-126024569ffddca64a0c2fa480346e6f301330392611f3dcca282514e1cdb7f5  tasks/depth-d1.jsonl
-7601a961568e79c20a20ca7e00900d3c979ac90d62f6942c65618e7c4e2c3793  tasks/depth-d3.jsonl
+356f303974c51c25b1170106f9259ece948a05532b6792c836e832ca7580636c  tasks/depth-d1.jsonl
+9f5c94c8fd47b2399eb8915ced13a498bf304d5ad7d2c893c1a01ffb841c1af6  tasks/depth-d3.jsonl
 ```
 
 Each file holds 10 tasks, one a line. The two levels use the same 10 seeds, so a task at depth 3
