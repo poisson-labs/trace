@@ -2755,7 +2755,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         often = ""
     # and the report's lines say what the test found
     found = (
-        f"at each {unit}, tries still running fail {often} often in B (after) than in A (before)"
+        f"over all {unit}s, tries still running fail {often} often in B (after) than in A (before)"
         if often
         else direction
     )

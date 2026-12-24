@@ -336,7 +336,7 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         "compare",
         help="a before (A) and an after (B), compared",
         description=(
-            "Two stored runs, a before (A) and an after (B), compared: whether, at each step,\n"
+            "Two stored runs, a before (A) and an after (B), compared: whether, over all steps,\n"
             "tries still running fail more or less often after the change, by the log-rank test\n"
             "stratified by config cell over the cells both runs carry; the smallest hazard ratio\n"
             "the design could have detected; and one of three lines: different, no significant\n"

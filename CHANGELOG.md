@@ -21,9 +21,9 @@
 
 ### Changed
 
-- **`compare` says what its test finds: how often tries still running fail at each step.** It
+- **`compare` says what its test finds: how often tries still running fail over all steps.** It
   said that failures come sooner or later, which the test does not show. The first line, the
-  answer and the report's `direction:` line now read, for example, `at each step, tries still
+  answer and the report's `direction:` line now read, for example, `over all steps, tries still
   running fail less often in B (after) than in A (before)`. The answer says so when shorter
   passing tries, or more timeouts, can cause the result with no change in how each step goes.
   In `--json`, `comparison.direction` keeps the words it had, for programs that look for them.

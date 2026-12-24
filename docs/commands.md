@@ -464,7 +464,7 @@ not take it.
 
 ## `poisson-trace compare`
 
-`compare` reads two runs, a before and an after, and says whether, at each step, the tries still running fail more or less often in one than in the other. It needs runs that carry traces.
+`compare` reads two runs, a before and an after, and says whether, over all steps, the tries still running fail more or less often in one than in the other. It needs runs that carry traces.
 
 <!-- command -->
 ```
@@ -481,7 +481,7 @@ usage: poisson-trace compare [-h] [--store ROOT] [--event NAME]
                              [--json] [--debug]
                              A B
 
-Two stored runs, a before (A) and an after (B), compared: whether, at each step,
+Two stored runs, a before (A) and an after (B), compared: whether, over all steps,
 tries still running fail more or less often after the change, by the log-rank test
 stratified by config cell over the cells both runs carry; the smallest hazard ratio
 the design could have detected; and one of three lines: different, no significant

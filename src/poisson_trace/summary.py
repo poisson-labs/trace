@@ -1005,7 +1005,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     )
     often = "less" if c["observed_a"] > c["expected_a"] else "more"
     if verdict == "different":
-        sentence = f"at each {unit}, tries still running fail {often} often after the change"
+        sentence = f"over all {unit}s, tries still running fail {often} often after the change"
         answer = (
             f"{sentence[0].upper()}{sentence[1:]}. {counts}; if each input failed "
             "equally often under both versions, a gap at least this big, either way, would turn up "
@@ -1060,7 +1060,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
             "failure counts."
         )
     caveats.append(
-        f"This asks whether tries still going fail more or less often at each {unit}. Whether a "
+        f"This asks whether tries still going fail more or less often over all {unit}s. Whether a "
         "version fails more often overall is fix-check's question, and on the same two runs the "
         "two can read differently."
     )

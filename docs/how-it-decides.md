@@ -56,7 +56,7 @@ draws, so the same command prints the same band. Tries of one input are drawn to
 
 ## `compare`: how often tries still going fail, between two runs
 
-`compare` asks whether, step by step, tries still going fail at a different rate in one run
+`compare` asks whether, over all steps, tries still going fail at a different rate in one run
 than in the other. The test is the log-rank test, stratified by input, over the inputs both
 runs hold. It prints the hazard ratio of the after run against the before run with a 95%
 range, and the smallest ratio the test could have caught 4 times in 5 (80% power).
@@ -66,9 +66,9 @@ significant difference* when that smallest ratio is at or under `--max-mde-hr`, 
 to tell* when it is above. The same test is run for each kind of step on its own, and those
 are corrected together by the Benjamini–Hochberg rule.
 
-This is a question about the tries still going at each step, not about how many fail in all.
+This is a question about the tries still going, over all steps, not about how many fail in all.
 A try counts only up to its last step. So a version whose passing tries finish sooner can read
-as failing more often at each step with the same number of failures, and one with more
+as failing more often over all steps with the same number of failures, and one with more
 timeouts can read as failing less often. When the passing tries of the two runs differ in
 length that way, or one run timed out more, the report says that alone can cause the result.
 It points to `fix-check` for whether a version fails more often overall.

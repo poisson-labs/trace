@@ -541,7 +541,7 @@ version fails less and at which step the old one stopped.
 - `poisson-trace runs`: list the runs of a store.
 - `poisson-trace name`: give a run a name of yours.
 - `poisson-trace where`: where the tries of one run die, by step and by kind of step.
-- `poisson-trace compare`: whether, at each step, tries still running fail more or less often
+- `poisson-trace compare`: whether, over all steps, tries still running fail more or less often
   in one run than in another.
 - `poisson-trace fix-check`: whether a new version fails less than the old, with a control.
 - `poisson-trace changes`: which inputs moved between two runs.
