@@ -99,7 +99,7 @@ run built to it can still read *too small to tell*:
 The last line offers the size these tries can already answer. Use it only if that size is the
 smallest that matters to you, and you would have said so before looking.
 
-**What it cannot say.** Every report on two runs ends with these six sentences:
+**What it cannot say.** Every `fix-check` and `changes` report ends with these seven sentences:
 
 <!-- excerpt exit=0 -->
 ```
@@ -111,6 +111,7 @@ smallest that matters to you, and you would have said so before looking.
 - Rows with no outcome are left out of both arms and counted in the header. A new version that times out where the old one failed does not show as a failure here.
 - Trace reads the runs it is given. If the inputs were chosen by the old arm's own outcomes, or the more favourable of several runs was handed over, the confidence printed does not hold.
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
+- The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 ```
 
 They hold for every pair of runs, whatever the verdict. The first is why
