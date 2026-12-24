@@ -92,6 +92,6 @@ What the person must confirm:
 ## Words Trace uses
 
 - `different`: the new version's failure share moved against the old, beyond what chance explains; the report says which way.
-- `no significant difference`: the gap could be chance, and the runs rule out a change of the size the person asked about.
-- `too small to tell`: these runs cannot rule out a change of the size the person asked about.
+- `no significant difference`: the gap could be chance, and the runs were big enough to look for a change of the size the person asked about.
+- `too small to tell`: these runs were not big enough to look for a change of the size the person asked about.
 - `detection limit`: the smallest change these runs could have shown.
