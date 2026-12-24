@@ -14,6 +14,7 @@ too small to tell  neither version failed, and with fewer than 3 inputs Trace ca
 - They started 1 h 0 min apart. Trace can't tell whether they were run side by side, so anything else that changed between them (the provider, the model behind the API, the day) may be part of the difference, in either direction.
 - Both runs name the same target (synthetic/target); Trace can't tell what differs between them, only what you tell it.
 - Neither version failed here. Their true failure rates could still differ by about 30 points either way, and with fewer than 3 inputs even that figure is rough: don't use it to rule any size in or out.
+- This answer is about these inputs only. More tries on them do not make it hold for other inputs.
 - Tries of the same input are counted as separate chances, and if they are near copies the answer is more confident than it should be.
 
 ## Runs
@@ -99,5 +100,6 @@ A lone changed input is flagged only if its p is below α / M = 0.025, and the s
 - Rows with no outcome are left out of both arms and counted in the header. A new version that times out where the old one failed does not show as a failure here.
 - Trace reads the runs it is given. If the inputs were chosen by the old arm's own outcomes, or the more favourable of several runs was handed over, the confidence printed does not hold.
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
+- The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 
 next: poisson-trace fix-check --help

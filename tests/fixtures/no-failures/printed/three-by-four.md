@@ -6,14 +6,15 @@ too small to tell  neither version failed, on too few tries to rule out a 20-poi
 
 - Compared: old synthetic 2026-01-01 a against new synthetic 2026-01-01 b, on the same 3 inputs: 12 tries of each. A try counts as failed when it ended fail.
 - Question: Did the new version fail more or less often than the old? You asked that the run be able to catch a 20-point drop in how often it fails.
-- Answer: Can't tell yet. The new version failed 0 of 12 tries and the old 0 of 12; they fit anything from 27 fewer failures per 100 tries to 27 more (if tries of an input are independent), so a change of 20 points or more still fits them.
+- Answer: Can't tell yet. The new version failed 0 of 12 tries and the old 0 of 12; on these inputs, they fit anything from 27 fewer failures per 100 tries to 27 more (if tries of an input are independent), so a change of 20 points or more still fits them.
 - Next: Run each version 6 times on each of these 3 inputs with your own harness, then run `poisson-trace fix-check` on the two new runs.
 
 ## Before you act on this
 
 - They started 1 h 0 min apart. Trace can't tell whether they were run side by side, so anything else that changed between them (the provider, the model behind the API, the day) may be part of the difference, in either direction.
 - Both runs name the same target (synthetic/target); Trace can't tell what differs between them, only what you tell it.
-- These results fit anything from 27 fewer failures per 100 tries to 27 more (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which includes a 20-point drop.
+- On these inputs, the results fit anything from 27 fewer failures per 100 tries to 27 more (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which includes a 20-point drop.
+- This answer is about these inputs only. More tries on them do not make it hold for other inputs.
 - Tries of the same input are counted as separate chances, and if they are near copies the answer is more confident than it should be.
 - The 6 times per input is what brings the range inside ±20 points if neither version fails then either. 5 inputs like these at the present tries would do the same, more than the 3 here. Make it a fresh run, judged on its own: don't add tries to these and test again.
 - If a 27-point change is the smallest that matters to you, and you would have said so before seeing this, `--max-mde 0.2679` accepts this design as it stands. That changes the label only, not the evidence.
@@ -106,5 +107,6 @@ A lone changed input is flagged only if its p is below α / M = 0.0167, and the 
 - Rows with no outcome are left out of both arms and counted in the header. A new version that times out where the old one failed does not show as a failure here.
 - Trace reads the runs it is given. If the inputs were chosen by the old arm's own outcomes, or the more favourable of several runs was handed over, the confidence printed does not hold.
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
+- The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 
 next: run 6 repeats per arm on these 3 inputs, then poisson-trace fix-check on the two new runs
