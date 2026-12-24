@@ -37,5 +37,5 @@ def test_compare_says_it_asks_another_question_than_fix_check() -> None:
     from summaries_support import caveats
 
     said = caveats(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3).out)
-    assert ("This asks whether tries still going fail more or less often at each step. Whether a version fails "
+    assert ("This asks whether tries still going fail more or less often over all steps. Whether a version fails "
             "more often overall is fix-check's question, and on the same two runs the two can read differently.") in said
