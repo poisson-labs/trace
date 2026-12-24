@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.6.2 — unreleased
+
+### Fixed
+
+- **`init` no longer names a good ending as a failure.** `completed` and `right` are words for
+  success. Prove's quickstart example ends a good run with `completed`, so the `trace.toml` that
+  `init` wrote with no terminal counted every try as failed.
+- **`compare`'s table by kind counts the inputs both runs hold**, as the comparison above it
+  does. It counted every input of each run, so its figures could be higher than the test's.
+- **One name for a tool span that has two.** `import otel` named a span with both
+  `gen_ai.tool.name` and `tool.name` by the first in the row's tool calls and by the second in
+  the step's label. Both now read `gen_ai.tool.name`, unless it is blank.
+- **MLflow's `CHAIN` spans are stored with kind `agent` and operation `chain`**, where
+  `import otel` stored them as `other`. Prove's own capture stores them so.
+- **A range's end is not rounded onto the size it is set against**, a drop of 10.5 points is not
+  called a 10-point drop, and one input or one try is written as one.
+- **`docs/recipes/`: a page that pulls from LangSmith, Braintrust or Weave says you need your
+  own key**, and the README says its blocks start from the clone's root.
+
+### Changed
+
+- **`compare` says what its test finds: how often tries still running fail at each step.** It
+  said that failures come sooner or later, which the test does not show. The first line, the
+  answer, the verdict line and `direction` now read, for example, `at each step, tries still
+  running fail less often in B (after) than in A (before)`. The answer says so when shorter
+  passing tries, or more timeouts, can cause the result with no change in how each step goes.
+  Code that looks in `direction` for `earlier in B` or `later in B` needs the new words.
+- **`compare` says when its ratio is a rough figure**: when, at a step where tries fail, more
+  than one in ten of the tries still going fail at once.
+- **`fix-check` says its answer is about these inputs only**, and that more tries on them do not
+  make it hold for others. An input that clearly moved against the answer is named in it.
+- **`where` says how many inputs its band rests on**, and that with under 10 it is too narrow to
+  rely on. With one input there is no band.
+- **`fix-check` and `changes` list one more thing they cannot say**: their verdict is about the
+  total over all the inputs, and Prove's comparison judges each input on its own.
+- **Plainer words.** The sentences a report prints say `failed` for `died` and say what a capped
+  try is in place of `censored`. The pages and `--help` say what *no significant difference*
+  means for each command.
+- No JSON key, verdict word, exit code or saved verdict id changes.
+
 ## 0.6.1 — 2026-12-24
 
 ### Fixed
