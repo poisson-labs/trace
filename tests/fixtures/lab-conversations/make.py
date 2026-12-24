@@ -10,7 +10,7 @@ the name of the agent handing off and of the agent handed to. No model, no netwo
 usage: python make.py DEST [--python PYTHON]
 
 DEST is this folder; the OTLP file is written to ``DEST/../ingest/otel/lab-conversations``.
-PYTHON is an interpreter with poisson-prove 0.7.1 installed (default: the one running this
+PYTHON is an interpreter with poisson-prove 0.7.4 installed (default: the one running this
 script); the recipe refuses any other version. A second run writes the same files byte for byte.
 
 The runs of ``store/`` (each its own target, so none has a run before it):
@@ -70,7 +70,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-PROVE = "0.7.1"  # poisson-prove==0.7.1, from PyPI
+PROVE = "0.7.4"  # poisson-prove==0.7.4, from PyPI
 CANARY = "PLANTED-ERROR-TEXT req_PLANTED0000"
 PLANTED_NAME = "PLANTED-NAME stock desk agent"
 LONG_NAME = "Seat and Special Services Agent for travellers on long journeys with many stops!!"
