@@ -43,9 +43,9 @@ from prove_floor_support import (
 )
 from pin_support import FORMAT_1_0, FORMAT_1_2, INSTALL, OR_LATER, RECORDED, REQUIREMENT, as_pinned, at_or_above_the_floor, installed, release
 
-AT_OR_ABOVE = (RECORDED, "0.7.2", "0.8.0", "0.10.0", "1.0.0", "2.3.4", "0.8", "0.7.1.0", "0.7.1.post1", "1.0.0rc1")
+AT_OR_ABOVE = (RECORDED, "0.7.5", "0.8.0", "0.10.0", "1.0.0", "2.3.4", "0.8", "0.7.4.0", "0.7.4.post1", "1.0.0rc1")
 BELOW = ("0.3.0", "0.3.99", "0.2.2", "0.1.3", "0.0.1", "0.3", "0.4.0rc1", "0.4.0a1", "0.4.0b2", "0.4.0.dev1",
-         "0.7.0", "0.6.99", "0.7", "0.4.0", "0.7.1rc1", "0.7.1a1", "0.7.1b2", "0.7.1.dev1")
+         "0.7.3", "0.7.2", "0.7.1", "0.7.0", "0.6.99", "0.7", "0.4.0", "0.7.4rc1", "0.7.4a1", "0.7.4b2", "0.7.4.dev1")
 #: A command of each family, the module that runs it, and what it does through Prove.
 FAMILIES = {
     "runs": ("trace", ["runs", "--store", "STORE"], READS),
@@ -74,7 +74,7 @@ def _argv(family: str, work: Path) -> list[str]:
 def test_pf_1_the_declaration_is_a_floor_and_nothing_more() -> None:
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     prove = [d for d in project["dependencies"] if re.match(r"\s*poisson[-_.]prove\b", d, re.IGNORECASE)]
-    assert [d.replace(" ", "") for d in prove] == [REQUIREMENT] == ["poisson-prove>=0.7.1"], project["dependencies"]
+    assert [d.replace(" ", "") for d in prove] == [REQUIREMENT] == ["poisson-prove>=0.7.4"], project["dependencies"]
     # no cap, no excluded version, no second clause, no marker
     assert not re.search(r"[<~!,;]|==", prove[0]), prove
     for wanted in project.get("optional-dependencies", {}).values():
@@ -89,7 +89,7 @@ def test_pf_1_the_floor_trace_checks_is_the_declared_one() -> None:
     from poisson_trace import look
 
     assert look.PROVE_VERSION == RECORDED
-    assert look.INSTALL_PROVE == INSTALL == 'pip install "poisson-prove>=0.7.1"'
+    assert look.INSTALL_PROVE == INSTALL == 'pip install "poisson-prove>=0.7.4"'
 
 
 @pytest.mark.parametrize(("requires", "floor"), [
@@ -139,7 +139,7 @@ def test_pf_2_a_prove_at_or_above_the_floor_is_read(tmp_path: Path, version: str
     assert said.code == 0 and f"(poisson-prove {version}, Python " in said.out, said.text
 
 
-@pytest.mark.parametrize("version", [RECORDED, "0.7.2", "1.0.0"])
+@pytest.mark.parametrize("version", [RECORDED, "0.7.5", "1.0.0"])
 def test_pf_2_trace_prints_the_prove_it_found_not_the_floor(tmp_path: Path, version: str) -> None:
     store = copy(STORE_1_2, tmp_path)
     where = stating(argv_of(READING["where --json"], store, STORE_1_2), tmp_path, version)
@@ -163,7 +163,7 @@ def test_pf_2_with_the_prove_installed_nothing_refuses(tmp_path: Path, family: s
 # ---------- PF-3 ----------
 
 
-@pytest.mark.parametrize("version", [v for v in BELOW if v not in ("0.3.0", "0.7.1rc1")])
+@pytest.mark.parametrize("version", [v for v in BELOW if v not in ("0.3.0", "0.7.4rc1")])
 def test_pf_3_a_prove_below_the_floor_is_refused_word_for_word(tmp_path: Path, version: str) -> None:
     command, _, does = FAMILIES["runs"]
     argv = _argv("runs", tmp_path)
@@ -175,7 +175,7 @@ def test_pf_3_a_prove_below_the_floor_is_refused_word_for_word(tmp_path: Path, v
     assert tree(tmp_path) == before
 
 
-@pytest.mark.parametrize("version", ["0.3.0", "0.7.1rc1"])
+@pytest.mark.parametrize("version", ["0.3.0", "0.7.4rc1"])
 @pytest.mark.parametrize("family", list(FAMILIES))
 def test_pf_3_every_command_refuses_a_prove_below_the_floor(tmp_path: Path, family: str, version: str) -> None:
     command, _, does = FAMILIES[family]
@@ -187,7 +187,7 @@ def test_pf_3_every_command_refuses_a_prove_below_the_floor(tmp_path: Path, fami
     assert tree(tmp_path) == before
 
 
-@pytest.mark.parametrize("version", ["0.3.0", "0.3.99", "0.7.0", "0.7.1rc1"])
+@pytest.mark.parametrize("version", ["0.3.0", "0.3.99", "0.7.0", "0.7.4rc1"])
 def test_pf_3_the_installed_prove_stating_a_version_below_the_floor_is_refused_too(tmp_path: Path, version: str) -> None:
     """The check reads what Prove states, not whether its modules import: the Prove installed,
     whole, stating a version below the floor is refused as that version."""
@@ -244,7 +244,7 @@ def _prove_check(ran) -> tuple[dict, dict]:  # type: ignore[no-untyped-def, type
     return doc, check
 
 
-@pytest.mark.parametrize("version", [RECORDED, "0.7.2", "1.0.0"])
+@pytest.mark.parametrize("version", [RECORDED, "0.7.5", "1.0.0"])
 def test_pf_5_doctor_names_the_prove_it_found_and_the_floor(tmp_path: Path, version: str) -> None:
     ran = stating(["doctor", "--json"], tmp_path, version)
     _, check = _prove_check(ran)
@@ -262,7 +262,7 @@ def test_pf_5_doctor_with_the_prove_installed(tmp_path: Path) -> None:
     ("0.3.0", f"poisson-prove 0.3.0 is installed, and Trace reads version {OR_LATER}"),
     ("0.1.3", f"poisson-prove 0.1.3 is installed, and Trace reads version {OR_LATER}"),
     ("0.7.0", f"poisson-prove 0.7.0 is installed, and Trace reads version {OR_LATER}"),
-    ("0.7.1rc1", f"poisson-prove 0.7.1rc1 is installed, and Trace reads version {OR_LATER}"),
+    ("0.7.4rc1", f"poisson-prove 0.7.4rc1 is installed, and Trace reads version {OR_LATER}"),
     ("absent", f"poisson-prove is not installed, and Trace reads stores through it (version {OR_LATER})"),
     ("unversioned", f"poisson-prove states no version, and Trace reads version {OR_LATER}"),
 ])
@@ -292,7 +292,7 @@ def test_pf_5_no_output_says_trace_reads_one_exact_version(tmp_path: Path) -> No
 
 
 def test_pf_6_the_install_line_is_one_a_shell_reads_as_written() -> None:
-    """``>`` unquoted would send pip's output to a file named ``=0.7.1`` and install any Prove."""
+    """``>`` unquoted would send pip's output to a file named ``=0.7.4`` and install any Prove."""
     assert shlex.split(INSTALL) == ["pip", "install", f"poisson-prove>={RECORDED}"]
     shown = subprocess.run(["sh", "-c", f"printf '%s\\n' {INSTALL.removeprefix('pip install ')}"], capture_output=True, text=True, check=True)
     assert shown.stdout == f"poisson-prove>={RECORDED}\n"
@@ -536,7 +536,7 @@ def _under(version: str):  # type: ignore[no-untyped-def]
     return stated()
 
 
-LATER = "0.7.2"
+LATER = "0.7.5"
 PL_CASES = ("verb: compare", "verb: changes", "save: fix-check", "save: compare", "import json: junit", "ui: store", "report: made",
             "refusal: a ceiling out of range")
 SETUP_CASES = ("doctor: a config", "doctor: no config", "init: a store, json first")
