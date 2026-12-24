@@ -55,6 +55,8 @@ CANNOT_SAY_LINES = (
     "hold.",
     "The detection limit and the run counts are computed from these runs' own failure rates, "
     "which are estimates. They are a guide to the next design, not a promise about it.",
+    "The fix check's verdict is about the total over all the inputs. Prove's comparison judges "
+    "each input on its own, so the two can give different words on the same two runs.",
 )
 
 # fix-check's JSON keys, top level in order; nested objects as key sets
