@@ -112,8 +112,10 @@ folder, which is removed before the command ends.
 
 **What a verb prints.** The first line is the verdict: a word (`ok`, or one of *different*,
 *no significant difference* and *too small to tell*) and a sentence. Then comes the report,
-and last a line `next:` with the command to run next. On a pipe the report is plain text. On
-a terminal the same facts are drawn with colour and wrapped to the window; `--plain` prints
+and last a line `next:` with the command to run next. Where that command needs a size to ask
+about and your config sets none in `[check]`, the line carries one for you to change:
+`--max-mde-hr 1.5` for `compare` and `--max-mde 0.2` for `fix-check`. On a pipe the report is
+plain text. On a terminal the same facts are drawn with colour and wrapped to the window; `--plain` prints
 the plain text there too, and so does `NO_COLOR` set to anything. `--json` prints the result
 as one JSON document and nothing else, the same bytes whenever the inputs are the same.
 
