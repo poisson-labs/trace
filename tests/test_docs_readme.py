@@ -267,7 +267,7 @@ def test_tf5_45_the_fix_check_in_two_lists() -> None:
     import json
 
     cannot = json.loads(ran.out)["cannot_say"]
-    assert len(cannot) == 6
+    assert len(cannot) == 7
     bullets = [line for line in section.split("\n") if line.startswith("- ") and not line.startswith("- *")]
     assert len(bullets) == len(cannot), f"{len(bullets)} things it cannot say; the report prints {len(cannot)}"
 
