@@ -59,11 +59,22 @@ def test_the_helps_give_it_too() -> None:
 
 
 def test_compare_is_said_to_ask_how_often_tries_still_running_fail() -> None:
-    assert "whether, at each step, tries still running fail more or less often after the change" in _help("compare")
-    assert "- `poisson-trace compare`: whether, at each step, tries still running fail more or less often" in _text("README.md")
+    assert "whether, over all steps, tries still running fail more or less often after the change" in _help("compare")
+    assert "- `poisson-trace compare`: whether, over all steps, tries still running fail more or less often" in _text("README.md")
+    assert "says whether, over all steps, the tries still running fail more or less often" in _text("docs/commands.md")
     page = _text("docs/how-it-decides.md")
+    assert "`compare` asks whether, over all steps, tries still going fail at a different rate" in page
+    assert "can read as failing more often over all steps with the same number of failures" in page
     assert "## `compare`: how often tries still going fail, between two runs" in page
     assert "the report says that alone can cause the result" in page and "more than one in ten of the tries still going fail at a step" in page
+
+
+@pytest.mark.parametrize("page", [*PAGES, REPO / "CHANGELOG.md", SKILL], ids=lambda p: p.name)
+def test_no_page_says_compares_answer_holds_at_each_step(page: Path) -> None:
+    # the test pools the steps, so what it finds can be false of any one of them
+    text = _text(page)
+    for phrase in ("at each step, tries still", "at each step, the tries still", "still going at each step", "often at each step", "fail at each step"):
+        assert phrase not in text.lower(), phrase
 
 
 def test_wheres_help_says_what_a_capped_episode_is() -> None:

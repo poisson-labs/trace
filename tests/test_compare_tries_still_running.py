@@ -1,7 +1,8 @@
 """What ``compare`` says its test found, and what it counts.
 
-- The test compares, step by step, how often the tries still going fail. The first line, the
-  answer, the direction and the verdict line say that, and never that failures come sooner or later.
+- The test pools the steps: it asks how often the tries still going fail over all of them. The first
+  line, the answer, the direction and the verdict line say that. They never say it of each step,
+  where it can be false, nor that failures come sooner or later.
   The document's ``direction`` keeps the words it has had: programs look for them.
 - A try counts only up to its last step. Where the passing tries ended sooner in the version that
   reads as failing more often (or later in the one that reads as failing less often), or one run
@@ -24,8 +25,8 @@ from conftest import CELL_A, CELL_B, TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, Row, bui
 from summaries_support import bold_line, caveats, first_line, summary
 
 CELLS = tuple({"cell": c} for c in "ABCD")
-MORE = "at each step, tries still running fail more often after the change"
-LESS = "at each step, tries still running fail less often after the change"
+MORE = "over all steps, tries still running fail more often after the change"
+LESS = "over all steps, tries still running fail less often after the change"
 ALONE = "alone can cause this result."
 Try = tuple[int, str | None]
 
@@ -65,6 +66,18 @@ def test_the_first_line_says_what_the_test_found(shorter: Path) -> None:
     assert _said(shorter, "b", "a")[:2] == ("different", LESS)
 
 
+def test_a_run_counted_in_turns_says_turns(tmp_path: Path) -> None:
+    root = tmp_path / "st"
+    build_store(root, "a", _rows(LONG), t_unit="turns")
+    build_store(root, "b", _rows(SHORT), t_unit="turns")
+    word, sentence, out = _said(root)
+    assert (word, sentence) == ("different", MORE.replace("steps", "turns"))
+    assert summary(out)["Answer"].startswith("Over all turns, tries still running fail more often after the change. ")
+    assert "direction: over all turns, tries still running fail more often in B (after) than in A (before)" in out
+    assert any(c.startswith("This asks whether tries still going fail more or less often over all turns. ") for c in caveats(out))
+    assert "over all steps" not in out.lower()
+
+
 def test_nothing_in_the_report_says_sooner_later_or_earlier_of_failures(shorter: Path) -> None:
     for a, b in (("a", "b"), ("b", "a")):
         out = _said(shorter, a, b)[2]
@@ -83,7 +96,7 @@ STORED = {
 @pytest.mark.parametrize("a,b,often", [("a", "b", "more"), ("b", "a", "less"), ("a", "c", "")])
 def test_the_document_keeps_its_direction_and_the_printed_lines_say_how_often(shorter: Path, tmp_path: Path, a: str, b: str, often: str) -> None:
     build_store(shorter, "c", _rows(LONG))
-    said = f"at each step, tries still running fail {often} often in B (after) than in A (before)" if often else "no direction"
+    said = f"over all steps, tries still running fail {often} often in B (after) than in A (before)" if often else "no direction"
     out = _said(shorter, a, b)[2]
     assert [line for line in out.splitlines() if line.startswith("direction: ")] == [f"direction: {said}"]
     if often:
