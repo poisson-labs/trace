@@ -1151,9 +1151,10 @@ readings the tests compare against, taken by `scenario-filter/make_main_pins.py`
 `lc-plain-b`, and `ingest/otel/lab-conversations/spans.jsonl` holds `lc-a`'s conversations again as
 OTLP JSON Lines, a line a trace; both were written on 2026-12-08 by `lab-conversations/make.py`
 with poisson-prove 0.4.0 (from PyPI) under Python 3.12.13, and the store written again on
-2026-12-15 by the same recipe with poisson-prove 0.7.1 (from PyPI) under Python 3.12.13, when the
-floor moved to 0.7.1: only `poisson_prove_version` in the four runs' `manifest.json` moved, and
-the OTLP file and every other file came out byte for byte the same. They are for the tests of
+2026-12-15 by the same recipe with poisson-prove 0.7.1 and on 2026-12-24 (UTC) with
+poisson-prove 0.7.4 (both from PyPI) under Python 3.12.13, each time the floor moved: only
+`poisson_prove_version` in the four runs' `manifest.json` moved, and the OTLP file and every other
+file came out byte for byte the same. They are for the tests of
 how a conversation with a simulated customer, handoffs between agents and named agents is read on
 both paths. No
 model was called and nothing was fetched or recorded: every span is a stand-in built by hand with
