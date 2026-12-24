@@ -46,6 +46,8 @@ INIT_SCHEMA = "poisson-trace.init/1"
 
 # the outcomes whose names mean success, which the failure question's default leaves out
 SUCCESS_WORDS: tuple[str, ...] = (
+    "completed",
+    "right",
     "solved",
     "resolved",
     "passed",
