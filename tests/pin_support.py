@@ -84,7 +84,16 @@ def as_pinned(text: str, found: str | None = None) -> str:
     Trace's own version; a ``trace`` member that holds anything else is left in, and shows. A
     saved result's ``versions`` holds Trace's version as a string, not this member, and stays.
 
+    The size a next command asks about, ``--max-mde-hr 1.5`` at the end of a ``compare`` and
+    ``--max-mde 0.2`` after ``--inputs all`` at the end of a ``fix-check``, is taken out of a
+    ``next:`` line and of a document's ``"next"``: main printed those commands without it. A
+    command given any other size, or anywhere else, keeps it, and shows.
+
     Every other byte is left as it is. ``found`` is the installed Prove when not given."""
+    for verb, size in (("compare", " --max-mde-hr 1.5"), ("fix-check", " --max-mde 0.2")):
+        words = rf"poisson-trace {verb} [^\n]*?" + (" --inputs all" if verb == "fix-check" else "")
+        text = re.sub(rf"(?m)^((?:\x1b\[2m)?next:(?:\x1b\[0m)? {words}){re.escape(size)}$", r"\g<1>", text)
+        text = re.sub(rf'("next": "{words}){re.escape(size)}(")', r"\g<1>\g<2>", text)
     text = re.sub(rf'"trace":\s*\{{\s*"version":\s*"{re.escape(trace_installed())}"\s*\}},\s*', "", text)
     now = re.escape(installed() if found is None else found)
     text = re.sub(rf'("prove":\s*\{{[^{{}}]*?"version":\s*"){now}(")', rf"\g<1>{FORMAT_1_0}\g<2>", text)
