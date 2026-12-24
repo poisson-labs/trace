@@ -359,8 +359,8 @@ reads by name:
 `input_tokens`, `output_tokens`, `cached_tokens`, `reasoning_tokens`, `total_tokens`,
 `cost_usd`, `steps`, `horizon`, `llm_calls`, `tool_call_count`, `tool_error_count`,
 `tool_calls`, `retries`, `score`, `scores`, `feedback`, `signals`, `source_id`, `started_at` and
-`ended`. They stand in this order in every row, with `source_id`, `started_at` and `ended` last,
-after `signals`. Every key of it is public. The ones a product reads by name:
+`ended`. This is the order Trace writes them in. A stored row may hold them in another, so read
+them by name. Every key of it is public. The ones a product reads:
 
 | key | what it is |
 |---|---|

@@ -23,6 +23,9 @@
   `poisson-trace import otel` does.
 - **The README says which Python Trace needs before its install line**, and where to get results
   when the folder has none.
+- **`docs/handover.md` says to read an imported row's keys by name.** It said they stand in one
+  order in every row. That is the order Trace writes them in; a stored row may hold them in
+  another. The record and its keys are the same.
 
 ## 0.6.0 — 2026-12-23
 
@@ -42,7 +45,7 @@
   the config, for reading. Its error lines hold no word from the files and never the
   conversation's id, and an unexpected failure prints the kind of failure alone.
 - **Every imported row says where it came from.** The row's `poisson.trace-signals/1` record
-  gains three keys at its end: `source_id`, the conversation's id in the files, which is the
+  gains three keys: `source_id`, the conversation's id in the files, which is the
   word `--conversation` takes; `started_at`, when it started; and `ended`, whether it ended.
   `import otel` fills them, and so does `import langsmith` from a pull, the API's answers and the
   `langsmith` command's run and trace exports. The CSV an experiment's page downloads from
