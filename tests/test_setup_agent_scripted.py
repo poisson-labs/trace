@@ -121,7 +121,7 @@ def test_tf17_44_doctors_next_after_the_hand_over_is_the_first_fix_check_on_the_
     d = doctor(folder)
     assert d.code == 0, d.text
     words = shell_words(d.out.splitlines()[-1][len("next: "):])
-    assert words == [COMMAND, "fix-check", "old", "new"], words
+    assert words == [COMMAND, "fix-check", "old", "new", "--inputs", "all", "--max-mde", "0.2"], words
     assert detail(d.out, "config"), d.out
 
 

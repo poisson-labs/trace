@@ -283,6 +283,23 @@ def option(flag: str, value: str) -> str:
     return f"{flag}={word(value)}" if value.startswith("-") else f"{flag} {word(value)}"
 
 
+# the size compare and fix-check are refused without, and the config key that sets it: the size
+# is the one their refusals and the README show, on the line to be changed
+_SIZES = {
+    "compare": ("--max-mde-hr", "max_mde_hr", "1.5"),
+    "fix-check": ("--max-mde", "max_mde", "0.2"),
+}
+
+
+def size_words(verb: str, held: Any) -> list[str]:
+    """The size a next command to ``verb`` asks about, so that it runs as printed; none where
+    ``held``, the config the command reads (None for none), sets the size."""
+    flag, key, size = _SIZES[verb]
+    if held is not None and getattr(held, key) is not None:
+        return []
+    return [flag, size]
+
+
 def command(*words: str) -> str:
     """A command line from words already quoted with ``word`` where they need it."""
     return " ".join(words)

@@ -115,8 +115,8 @@ def _numbers(rows: Mapping[tuple[str, int], Any]) -> dict[tuple[str, int], tuple
 
 # ---------- the captures: both readers agree ----------
 
-#: Captures whose frameworks repeat counts on wrapping spans, and two that do not. MLflow's own
-#: form is not among them: Prove's capture keeps no token count from it.
+#: Captures whose frameworks repeat counts on wrapping spans, MLflow's own form among them, and two
+#: that do not.
 AGREE = [
     "logfire/old.jsonl",
     "agent-framework/old.jsonl",
@@ -124,6 +124,8 @@ AGREE = [
     "crewai/native-old.jsonl",
     "openlit/old.jsonl",
     "openllmetry/old.jsonl",
+    "mlflow/native-old.jsonl",
+    "mlflow/native-new.jsonl",
 ]
 
 
@@ -144,6 +146,8 @@ SUMS = {
     "agent-framework/old.jsonl": (6050, 666, 6716, 44),
     "strands/old.jsonl": (6480, 666, 7146, 44),
     "crewai/native-old.jsonl": (10622, 666, 11288, 50),
+    "mlflow/native-old.jsonl": (6372, 666, 7038, 44),
+    "mlflow/native-new.jsonl": (8440, 802, 9242, 50),
 }
 
 

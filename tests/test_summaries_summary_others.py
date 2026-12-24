@@ -54,9 +54,9 @@ def _last_next(out: str) -> str:
 
 def _runnable(command: str) -> str:
     """The last next: line is the summary's Next, under the frozen rule that a next: line runs as
-    written (TF1-17, TF2-16, TF2-26): the next: line is the summary's command without its
-    placeholder ceiling, the one thing a next command may lack."""
-    return re.sub(r" --max-mde(-hr)? X\b", "", command)
+    written (TF1-17, TF2-16, TF2-26): the next: line is the summary's command with a size where
+    the summary leaves the ceiling to the reader."""
+    return command.replace(" --max-mde-hr X", " --max-mde-hr 1.5").replace(" --max-mde X", " --max-mde 0.2")
 
 
 # ---------- compare ----------

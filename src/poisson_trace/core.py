@@ -2169,8 +2169,12 @@ def runs(ns: argparse.Namespace) -> Listed:
     )
     if traced is None:
         following = look.command("poisson-trace", "fix-check", "--help")
-    else:
+    elif events:
         following = _next(index, "where", (traced,), ns)
+    else:
+        # where is refused with no failures named, and which outcomes are failures is not
+        # for this verb to choose
+        following = look.command("poisson-trace", "where", "--help")
     doc = {
         "schema": RUNS_SCHEMA,
         "verdict": "ok",
@@ -2494,10 +2498,12 @@ def where(ns: argparse.Namespace) -> Counted:
     if before is None:
         following = look.command("poisson-trace", "fix-check", "--help")
     elif traced:
-        following = _next(index, "compare", (before, run), ns)
+        size = look.size_words("compare", ns.settings)
+        following = _next(index, "compare", (before, run), ns, *size)
     else:
         # compare reads traces, and this run has none: the fix check reads its outcomes
-        following = _next(index, "fix-check", (before, run), ns, "--inputs", "all")
+        size = look.size_words("fix-check", ns.settings)
+        following = _next(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
     data["_how"] = (
         f"it was imported from {run.backend[len('import:') :]}"
         if run.imported
@@ -2884,8 +2890,9 @@ def compare(ns: argparse.Namespace) -> Counted:
             "b": summary.failed_when(manifest_b, sorted(events)),
         },
     }
-    following = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
-    plain = summary.compare(data, verdict, following)
+    overall = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
+    following = " ".join([overall, *look.size_words("fix-check", ns.settings)])
+    plain = summary.compare(data, verdict, overall)
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats
     sentence = plain.sentence
     counted = Counted(
@@ -3638,8 +3645,9 @@ def changes(ns: argparse.Namespace) -> Counted:
             1 for h in set(arm_a) & set(arm_b) if not (arm_a[h].runs and arm_b[h].runs)
         ),
     }
-    following = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
-    plain = summary.changes(data, following)
+    overall = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
+    following = " ".join([overall, *look.size_words("fix-check", ns.settings)])
+    plain = summary.changes(data, overall)
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats
     sentence = plain.sentence
     counted = Counted(

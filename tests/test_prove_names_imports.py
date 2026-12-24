@@ -277,7 +277,7 @@ def test_ig_5_several_missing_are_all_named_in_order(tmp_path: Path) -> None:
     assert line[0].endswith("which has no poisson_prove.steps, poisson_prove.store.RunTally and poisson_prove.trace.KINDS"), line
 
 
-@pytest.mark.parametrize("states", ["0.9.0", "1.0.0", "0.7.1.post1"])
+@pytest.mark.parametrize("states", ["0.9.0", "1.0.0", "0.7.4.post1"])
 def test_ig_6_the_refusal_names_the_version_the_prove_states(tmp_path: Path, states: str) -> None:
     store = copy(STORE_1_2, tmp_path)
     ran = without(["runs", "--store", store], tmp_path, [UNUSED_BY_RUNS], states=states)

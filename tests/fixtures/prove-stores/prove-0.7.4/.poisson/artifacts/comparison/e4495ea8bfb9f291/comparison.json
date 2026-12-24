@@ -39,6 +39,7 @@
       "n_unflaggable": 0,
       "together_needed": null,
       "replicates_for_lone_flag": null,
+      "n_unchanged_without_limit": 0,
       "cells": [
         {
           "config_hash": "7b806df50938571e",
@@ -69,6 +70,7 @@
           "q_holm_one_sided": 9.5367431640625e-07,
           "holm_one_sided": true,
           "holm_one_sided_direction": "lower",
+          "holm_one_sided_note": null,
           "mde_rise": null,
           "mde_fall": 0.37320000000000003,
           "mde_rise_note": "none detectable",
@@ -136,6 +138,7 @@
           "q_holm_one_sided": 1.0,
           "holm_one_sided": false,
           "holm_one_sided_direction": null,
+          "holm_one_sided_note": null,
           "mde_rise": 0.2454,
           "mde_fall": null,
           "mde_rise_note": null,
@@ -203,6 +206,7 @@
           "q_holm_one_sided": 1.6689300537109375e-06,
           "holm_one_sided": true,
           "holm_one_sided_direction": "lower",
+          "holm_one_sided_note": null,
           "mde_rise": null,
           "mde_fall": 0.38580000000000003,
           "mde_rise_note": "none detectable",
@@ -270,6 +274,7 @@
           "q_holm_one_sided": 1.0,
           "holm_one_sided": false,
           "holm_one_sided_direction": null,
+          "holm_one_sided_note": null,
           "mde_rise": 0.2454,
           "mde_fall": null,
           "mde_rise_note": null,
@@ -424,6 +429,7 @@
   "flag_rule": "benjamini-hochberg",
   "verdict_rule": "holm-one-sided",
   "n_flagged_only": 0,
+  "n_approximate_level": 0,
   "verdict_limit": 0.2454,
   "fragility": 7,
   "fragility_flips": [
@@ -865,8 +871,8 @@
     "agreement": "959db66865623e42a6a15a53e5d29fcb1633cd2eda0af9cf83811f6d9204b88f"
   },
   "runs": {
-    "a": "20261215T144217Z-9ed2",
-    "b": "20261215T144219Z-d614"
+    "a": "20261224T041842Z-b2de",
+    "b": "20261224T041903Z-e207"
   },
   "run_names": {
     "a": "agent before",

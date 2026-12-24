@@ -124,7 +124,7 @@ def test_tf5_50_the_shape() -> None:
     assert text.startswith("# Changelog\n")
     heads = [line for line in text.split("\n") if line.startswith("## ")]
     assert all(HEAD.fullmatch(line) for line in heads), [line for line in heads if not HEAD.fullmatch(line)]
-    versions = ["0.6.0", "0.5.3", "0.5.2", "0.5.1", "0.5.0", "0.4.0", "0.3.0", NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
+    versions = ["0.6.1", "0.6.0", "0.5.3", "0.5.2", "0.5.1", "0.5.0", "0.4.0", "0.3.0", NEXT, "0.1.0", "0.1.0a1", "0.1.0rc2", "0.1.0rc1"]
     entries = _entries()
     assert [version for version, _, _ in entries] == versions
     when = {version: said for version, said, _ in entries}

@@ -33,7 +33,7 @@ read, with the message
 `the store at store holds poisson.store/2, a newer format than this Trace reads (poisson.store/1)`.
 An installed Prove that lacks something Trace imports from it is refused by every function
 that reads through Prove, with exit code 1, no `next` and the message
-`Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.7.1 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`;
+`Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.7.4 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`;
 on the command line, `poisson-trace doctor`'s Prove check fails on it and exits 4.
 A store whose `.poisson/store.json` is not a store descriptor is refused by every function that
 opens the store, and by `api.save` and a result's `to_bundle`, which write nothing, with exit
@@ -125,7 +125,7 @@ print(r.next)
 ```text
 ok 41 of 160 tries failed; each one's last step was a tool call (not necessarily the cause)
 18 [3]
-poisson-trace compare "agent before" "agent after" --store store --event violated --event timeout
+poisson-trace compare "agent before" "agent after" --store store --event violated --event timeout --max-mde-hr 1.5
 ```
 
 ## api.compare

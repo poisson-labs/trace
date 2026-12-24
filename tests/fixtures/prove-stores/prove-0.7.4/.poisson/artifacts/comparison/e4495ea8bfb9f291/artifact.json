@@ -1,14 +1,14 @@
 {
   "format": "poisson.artifact/1",
   "kind": "comparison",
-  "id": "8c15b0de160acbc3",
+  "id": "e4495ea8bfb9f291",
   "tool": "poisson-prove",
-  "tool_version": "0.7.1",
-  "created_at": "2026-12-15T14:42:20Z",
+  "tool_version": "0.7.4",
+  "created_at": "2026-12-24T04:19:05Z",
   "inputs": {
     "runs": [
-      "20261215T144217Z-9ed2",
-      "20261215T144219Z-d614"
+      "20261224T041842Z-b2de",
+      "20261224T041903Z-e207"
     ]
   },
   "settings": {
@@ -55,7 +55,7 @@
       ],
       [
         "verdict rule",
-        "the verdict counts changes at the family-wise level (Holm, q 0.05 over 4 tests); a condition's flag is Benjamini-Hochberg's, at the false discovery rate q 0.05 over 4 tests"
+        "the verdict counts changes at the family-wise level (Holm, q 0.05 over 8 one-sided tests, a rise and a fall for each of the 4 rows); a condition's flag is Benjamini-Hochberg's, at the false discovery rate q 0.05 over 4 tests"
       ],
       [
         "limits",
@@ -77,14 +77,14 @@
       "role": "result",
       "media_type": "application/json",
       "schema": "poisson-prove.comparison/1",
-      "sha256": "72fc35ef97c3cf33a7a3b0347dc7d340c92e447631df6f3c093a576d7fd8efab"
+      "sha256": "082d402f71dd2a8a159cc65be4b06f57d825e9695d92db93a202c03cef5ee8d3"
     },
     {
       "path": "conditions.parquet",
       "role": "table",
       "media_type": "application/vnd.apache.parquet",
       "schema": "poisson.table/1",
-      "sha256": "b76e36604a342c9db701ee5bc473e876ef855179b374dbb82dce6e41f98f479b"
+      "sha256": "a29d3ad70e8a162c988805cbb279d1ccd9cc2b47759d1d9294afd4ae1f1195f5"
     },
     {
       "path": "charts/heatmap-violated.svg",

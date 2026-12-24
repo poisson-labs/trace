@@ -126,7 +126,7 @@ one line for each thing checked, with one line per pending file:
 
 <!-- excerpt exit=0 varies -->
 ```
-  prove     poisson-prove … (Trace reads version 0.7.1 or later)
+  prove     poisson-prove … (Trace reads version 0.7.4 or later)
   config    trace.toml: store store (2 runs, 2 complete, 0 partial), failures forbidden_action, unresolved, max_turns, app_error
   names     store: no names of yours yet
   readers   deepeval, ragas, table, junit, promptfoo, inspect, openai-evals, langsmith, braintrust, weave, otel
@@ -187,7 +187,8 @@ failures and the files, and asks `Import these 4 files as the runs named here? [
 yes it imports them into `trace-store` beside `trace.toml` (or the store the config names for
 them), writes `trace.toml` once more keeping every line the agent wrote and adding the store's
 table, and ends with `next: poisson-trace doctor`; `doctor` then reads ready, and its next
-command is the first fix-check on the first pair of one tool's runs. `--yes` or `--import`
+command is the first fix-check on the first pair of one tool's runs, on every input, asking
+about a 20-point drop where `[check]` sets no `max_mde`. `--yes` or `--import`
 answers yes without the question; `--no-import` leaves the files pending.
 
 ## `[[import]]`

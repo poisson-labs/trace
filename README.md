@@ -13,9 +13,16 @@ files your evaluation tool wrote, or in runs stored by
 - **whether it is real or noise**: one of *different*, *no significant difference* and
   *too small to tell*, and under the last, how many more tries would settle it.
 
+Trace needs Python 3.11 or later, and the one that macOS ships is older.
+
     pip install poisson-trace
     poisson-trace init
     poisson-trace fix-check previous latest --inputs all --max-mde 0.2
+
+The third command needs two runs to compare. In a folder with no results, `init` writes a
+`trace.toml` with no store, and the next step is to get results: `poisson-trace import` reads in
+the ones another tool holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes
+new ones.
 
 - `poisson-trace init` finds the results in your folder, asks which outcomes count as a
   failure, and writes `trace.toml`. It runs nothing.
@@ -41,13 +48,15 @@ Trace installs on Python 3.11 or later, on macOS and Linux. It is tested on Pyth
 
 ## Install
 
+Trace installs on Python 3.11 or later.
+
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```
 pip install poisson-trace
 ```
 
 That one line is all Trace needs. It brings Prove, the `poisson-prove` package that Trace
-reads stored runs through, at version 0.7.1 or later. `poisson-trace --version`
+reads stored runs through, at version 0.7.4 or later. `poisson-trace --version`
 prints the versions of Trace, Prove and Python, and `poisson-trace doctor` says whether the
 setup is ready.
 
@@ -64,9 +73,9 @@ cd trace
 Every command shown on these pages is run, and what a page says it printed is checked
 against what it printed, each time the pages change.
 
-Trace installs on Python 3.11 or later, and the `python3` that macOS ships is older. If
-`python3 --version` prints a version below Python 3.11, make an environment with `python3.11`
-or a later Python, whichever your machine has, and install Trace in it:
+The `python3` that macOS ships is older than Trace needs. If `python3 --version` prints a
+version below Python 3.11, make an environment with `python3.11` or a later Python, whichever
+your machine has, and install Trace in it:
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```

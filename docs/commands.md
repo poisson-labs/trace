@@ -112,8 +112,10 @@ folder, which is removed before the command ends.
 
 **What a verb prints.** The first line is the verdict: a word (`ok`, or one of *different*,
 *no significant difference* and *too small to tell*) and a sentence. Then comes the report,
-and last a line `next:` with the command to run next. On a pipe the report is plain text. On
-a terminal the same facts are drawn with colour and wrapped to the window; `--plain` prints
+and last a line `next:` with the command to run next. Where that command needs a size to ask
+about and your config sets none in `[check]`, the line carries one for you to change:
+`--max-mde-hr 1.5` for `compare` and `--max-mde 0.2` for `fix-check`. On a pipe the report is
+plain text. On a terminal the same facts are drawn with colour and wrapped to the window; `--plain` prints
 the plain text there too, and so does `NO_COLOR` set to anything. `--json` prints the result
 as one JSON document and nothing else, the same bytes whenever the inputs are the same.
 
@@ -136,7 +138,7 @@ before anything in it is read, in one line such as
 `error: the store at prove-runs holds poisson.store/2, a newer format than this Trace reads (poisson.store/1)`.
 An installed Prove that lacks something Trace imports from it is refused in one line with exit
 code 1 and no `next:` line, such as
-`error: Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.7.1 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`,
+`error: Poisson Trace reads stored runs through Prove (the poisson-prove package, version 0.7.4 or later) and found poisson-prove 0.9.0, which has no poisson_prove.store.RunTally`,
 and `doctor`'s Prove check fails on it with
 `poisson-prove 0.9.0 is installed and has no poisson_prove.store.RunTally, which Trace imports from it`
 and exit code 4. A store whose `.poisson/store.json` is not a store descriptor is refused in

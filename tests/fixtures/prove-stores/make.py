@@ -1,6 +1,6 @@
-"""Make the Prove store the floor's tests read, ``prove-0.7.1/``, by running the published Prove's
-own sweep on its keyless mock agent: poisson-prove 0.7.1 from PyPI (``poisson-prove==0.7.1``,
-installed with ``pip install poisson-prove==0.7.1``), the oldest Prove that Trace reads. Its runs
+"""Make the Prove store the floor's tests read, ``prove-0.7.4/``, by running the published Prove's
+own sweep on its keyless mock agent: poisson-prove 0.7.4 from PyPI (``poisson-prove==0.7.4``,
+installed with ``pip install poisson-prove==0.7.4``), the oldest Prove that Trace reads. Its runs
 are named and given a note at sweep time and a comparison of them is saved, so it holds the store
 descriptor, the event logs and an artifact under ``.poisson/``, and every key the stored format
 has gained since 1.0: ``produced_by`` (1.1), and ``note``, ``note_a`` and ``note_b`` (1.2).
@@ -29,7 +29,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PROVE = "0.7.1"  # poisson-prove==0.7.1, from PyPI
+PROVE = "0.7.4"  # poisson-prove==0.7.4, from PyPI
 NOTES = ("the agent as it was", "retry each tool call once")
 SALT = "5eed000000000016"
 

@@ -4,22 +4,22 @@ module and not collected.
 
 The rule these tests hold (the floor takes the place of an exact pin, ``poisson-prove==0.1.3``):
 
-1. **The floor.** ``pyproject.toml`` declares ``poisson-prove>=0.7.1`` with no upper cap.
+1. **The floor.** ``pyproject.toml`` declares ``poisson-prove>=0.7.4`` with no upper cap.
    ``pin_support`` holds it for every test (``RECORDED``, ``REQUIREMENT``, ``INSTALL``).
 2. **What Trace refuses**. The floor is read back from the installed package's own
    metadata (``look.PROVE_VERSION``). Trace reads any Prove at or above it and refuses three
    things, each in one ``error:`` line with the one command that fixes it under it:
 
-   - a Prove below the floor: ``… through Prove (the poisson-prove package, version 0.7.1 or
-     later) and found poisson-prove 0.7.0``;
-   - no Prove: ``… (the poisson-prove package, version 0.7.1 or later), which is not installed
+   - a Prove below the floor: ``… through Prove (the poisson-prove package, version 0.7.4 or
+     later) and found poisson-prove 0.7.3``;
+   - no Prove: ``… (the poisson-prove package, version 0.7.4 or later), which is not installed
      here``;
    - a Prove that states no version: ``… and found a poisson-prove that states no version``.
 
-   The command is ``pip install "poisson-prove>=0.7.1"``, quoted because a shell reads ``>``.
-   ``doctor`` names the floor too: ``poisson-prove X (Trace reads version 0.7.1 or later)`` when
-   ready, and ``poisson-prove X is installed, and Trace reads version 0.7.1 or later`` when not.
-   A pre-release of the floor itself (``0.7.1rc1``) is below it, as pip orders versions, and a
+   The command is ``pip install "poisson-prove>=0.7.4"``, quoted because a shell reads ``>``.
+   ``doctor`` names the floor too: ``poisson-prove X (Trace reads version 0.7.4 or later)`` when
+   ready, and ``poisson-prove X is installed, and Trace reads version 0.7.4 or later`` when not.
+   A pre-release of the floor itself (``0.7.4rc1``) is below it, as pip orders versions, and a
    version Trace cannot read as numbers is refused as found.
 3. **What does not move**. Trace goes on printing the Prove it finds
    (``--version``, ``doctor``, ``"prove": {"version"}`` in ``--json``, ``versions.prove`` in a

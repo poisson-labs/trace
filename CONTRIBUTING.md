@@ -26,7 +26,7 @@ it once in each environment, or that recipe's tests fail at its first command:
 
 The last line prints the version of Trace, of Prove and of Python. Prove is the
 `poisson-prove` package, which Trace reads stored runs through. `pyproject.toml` declares the
-oldest version Trace reads, 0.7.1, and sets no upper limit, so `pip` brings the newest.
+oldest version Trace reads, 0.7.4, and sets no upper limit, so `pip` brings the newest.
 
 ## The suite
 

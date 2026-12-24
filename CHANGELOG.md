@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.1 — unreleased
+
+### Fixed
+
+- **The `next:` command a verb prints runs as printed.** `where` ended with a `compare` that was
+  refused for want of `--max-mde-hr`; `compare`, `changes` and `where` on a run with no traces
+  with a `fix-check` refused for want of `--max-mde`; and `doctor`, once the config's files are
+  imported, with a `fix-check` that had neither `--inputs` nor `--max-mde`. Each line now carries
+  `--inputs all` where it is needed and a size to change: `--max-mde-hr 1.5` or `--max-mde 0.2`.
+  Where the config sets the size in `[check]`, the line leaves it out and the config's is used.
+  `--json`'s `next` is the same command.
+- **`runs` with no failures named ends with `poisson-trace where --help`.** It ended with a `where`
+  that was refused for want of `--event`: which outcomes are failures is yours to say.
+- **The pages `poisson-trace ui` writes in a store stay when Prove makes its own again.** Before
+  0.7.4, `poisson-prove ui` and the refresh after a sweep removed `.poisson/ui/trace/`.
+
+### Changed
+
+- **Trace needs Prove 0.7.4 or later**, where it needed 0.7.1. It is the first Prove that leaves
+  Trace's pages in place, and whose own capture counts the tokens of MLflow's own form as
+  `poisson-trace import otel` does.
+- **The README says which Python Trace needs before its install line**, and where to get results
+  when the folder has none.
+
 ## 0.6.0 — 2026-12-23
 
 ### Added
