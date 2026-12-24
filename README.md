@@ -11,7 +11,7 @@ files your evaluation tool wrote, or in runs stored by
 - **which inputs got worse** and **which kinds of failure grew**, between an old version and
   a new one;
 - **whether it is real or noise**: one of *different*, *no significant difference* and
-  *too small to tell*, and under the last, how many more tries would settle it.
+  *too small to tell*, and under the last, how many more tries to run.
 
 Trace needs Python 3.11 or later, and the one that macOS ships is older.
 
@@ -69,6 +69,9 @@ the repository:
 git clone https://github.com/poisson-labs/trace
 cd trace
 ```
+
+Each example block starts from the clone's root: run it in a new shell there, or go back to the
+root first.
 
 Every command shown on these pages is run, and what a page says it printed is checked
 against what it printed, each time the pages change.
@@ -173,7 +176,7 @@ tries that had not failed by each step where one did:
 ```
 ## Share not yet failed, by turn
 
-Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and only capped tries are censored; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (7 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.
 
 | turn | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
@@ -192,7 +195,7 @@ and the kind of step each failed try stopped at:
 ```
 ## Where they die, by kind of step
 
-Aalen–Johansen: each kind's share of tries failed by turn 52, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen: each kind's share of tries failed by turn 52, and the share that timed out; band: bootstrap 95%, resampling inputs (7 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.
 
 | kind | tries | share by turn 52 | 95% band |
 |---|---|---|---|
@@ -226,9 +229,10 @@ goes through these steps one at a time.
 
 Results a service holds come in with one `poisson-trace import` for each version. Give the
 experiment's address where a file would go, with your key in the environment. Here the two
-experiments are a small agent before and after a change, in LangSmith. On this page the two
-pulls are answered from LangSmith's own answers, saved with the example files, so the page
-runs with no key and no network:
+experiments are a small agent before and after a change, in LangSmith. What this page prints
+comes from LangSmith's own answers, saved with the example files. To run the two pulls
+yourself you need your own key, in `LANGSMITH_API_KEY`, and the names of two experiments of
+yours. Without a key a pull stops and says so:
 
 <!-- command pull -->
 ```
@@ -263,7 +267,7 @@ poisson-trace where old --store ./experiments --event missed
 ```
 ## Share not yet failed, by step
 
-Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and only capped tries are censored; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (10 here), B = 1,000, seed = 0.
 
 | step | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
@@ -277,7 +281,7 @@ and by kind of step:
 ```
 ## Where they die, by kind of step
 
-Aalen–Johansen: each kind's share of tries failed by step 4, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen: each kind's share of tries failed by step 4, and the share that timed out; band: bootstrap 95%, resampling inputs (10 here), B = 1,000, seed = 0.
 
 | kind | tries | share by step 4 | 95% band |
 |---|---|---|---|
@@ -426,7 +430,7 @@ Re-running these inputs and counting the runs that did not fail would have read 
 
 Half the tries of the patched version passed, and a quarter of the old version's did too,
 with nothing changed. The report then says how small a change these tries could have shown,
-and how many repeats of each input would settle the question:
+and how many repeats of each input to run next:
 
 <!-- excerpt exit=0 -->
 ```
@@ -448,11 +452,12 @@ The first line of every fix check is its verdict, one of three:
 
 - *different*: the two runs differ, in the direction the line names. It says the runs differ,
   not why: by itself it does not show that your change caused it.
-- *no significant difference*: the gap could be chance, and the tries rule out a change of
-  the size you asked about with `--max-mde`. The range of differences the tries fit lies
-  inside plus or minus that size. A smaller change may still be there.
-- *too small to tell*: the tries cannot rule out a change of the size you asked about. Where
-  more tries would settle it, the report says how many.
+- *no significant difference*: the gap could be chance, and the range of differences the tries
+  fit lies inside plus or minus the size you asked about with `--max-mde`. Where the report
+  calls that range rough, it means the tries would have caught a drop that size 4 times in 5.
+  A smaller change may still be there.
+- *too small to tell*: the tries were not enough to say either. Where more tries would help,
+  the report says how many. A run built to that number can still read *too small to tell*.
 
 And every fix check ends with what it cannot say:
 
@@ -468,6 +473,8 @@ And every fix check ends with what it cannot say:
   or the better of several runs was handed over, the stated confidence does not hold.
 - The limit and the number of tries it suggests come from these runs' own failure rates,
   which are estimates. They guide the next run and do not promise its result.
+- The verdict is about the total over all the inputs. Prove's comparison judges each input on
+  its own, so the two can give different words on the same two runs.
 
 `changes` reads two runs input by input and names the inputs that moved. Here the two runs
 are one coding agent run twice, 56 minutes apart, on the same problems, with nothing changed,
@@ -534,7 +541,8 @@ version fails less and at which step the old one stopped.
 - `poisson-trace runs`: list the runs of a store.
 - `poisson-trace name`: give a run a name of yours.
 - `poisson-trace where`: where the tries of one run die, by step and by kind of step.
-- `poisson-trace compare`: whether tries fail sooner or later in one run than in another.
+- `poisson-trace compare`: whether, at each step, tries still running fail more or less often
+  in one run than in another.
 - `poisson-trace fix-check`: whether a new version fails less than the old, with a control.
 - `poisson-trace changes`: which inputs moved between two runs.
 - `poisson-trace import`: read in the results another tool wrote, as a run.

@@ -136,7 +136,9 @@ before this key.
 
 A number is a JSON number and never `NaN`; a value that is missing is null. The same inputs
 give the same bytes on macOS and on Linux, on every Python Trace declares, and with any numpy
-and scipy at or above the declared floors.
+and scipy at or above the declared floors. The numbers that come from random draws (the
+bands, and the figures computed from draws on many inputs) hold for as long as NumPy keeps the
+random streams it has today, which it does not promise.
 
 ## Steps and timings
 
@@ -205,7 +207,8 @@ page is about. In `timings` its `kind` is still `tool`, the kind stored.
 
 Under `--by step` a span's own name is the first of these it carries: a step name, a tool's
 name (`tool.name`, else the name its tool span is stored under: the name given to
-`record()`, or an imported span's `gen_ai.tool.name`, else its own), `graph.node.id`,
+`record()`, or an imported span's `gen_ai.tool.name`, else its own; `import otel` writes a
+span that carries both under its `gen_ai.tool.name`), `graph.node.id`,
 `gen_ai.agent.name`, `agent.name`. A step with no name of its own takes its parent's, and so
 on up; a step with none above it is `unnamed`. So a tool call is labelled by its tool, and a
 model call or a handoff by its agent. A name is written as stored when it is printable, at

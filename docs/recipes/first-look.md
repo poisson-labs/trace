@@ -85,7 +85,7 @@ of tries that had not failed by each step where one did:
 ```
 ## Share not yet failed, by turn
 
-Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and only capped tries are censored; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (7 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.
 
 | turn | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
@@ -104,7 +104,7 @@ and the kind of step each failed try stopped at:
 ```
 ## Where they die, by kind of step
 
-Aalen–Johansen: each kind's share of tries failed by turn 52, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen: each kind's share of tries failed by turn 52, and the share that timed out; band: bootstrap 95%, resampling inputs (7 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.
 
 | kind | tries | share by turn 52 | 95% band |
 |---|---|---|---|

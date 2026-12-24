@@ -39,8 +39,8 @@ A `where` report describes one run. It ends with what that description cannot ca
 ```
 ## What this cannot say
 
-- The step index is where the run stopped, not why. A run that died at a tool step may have gone wrong three steps earlier.
-- Capped runs are censored at their last recorded step. If they would have died soon after, the curve is optimistic by that much. A run that timed out ends where it stopped, counted beside the kinds and not as a death; the header counts both.
+- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.
+- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.
 - Excluded rows are not on the curve; the header counts them by reason.
 - On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.
 ```
@@ -80,11 +80,12 @@ The line below follows the range, which is reliable here; these limits are for p
 **too small to tell: the 95% range, -6.0 to +8.1 points, does not lie inside ±7.5, which was asked for**
 ```
 
-A verdict of *no significant difference* means no change of the size you asked about, and
-nothing about smaller ones. The limit says how small is too small for these tries.
+A verdict of *no significant difference* means these tries were enough to look for a change of
+the size you asked about and did not show one. It says nothing about smaller ones. The limit
+says how small is too small for these tries.
 
-**The guidance.** When the verdict is *too small to tell*, the report says what would settle
-it:
+**The guidance.** When the verdict is *too small to tell*, the report says what to run next. A
+run built to it can still read *too small to tell*:
 
 <!-- excerpt exit=0 -->
 ```
