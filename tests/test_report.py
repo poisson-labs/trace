@@ -57,7 +57,7 @@ def test_tr21_direction_says_how_often_tries_still_running_fail(two_run_store) -
     earlier_in_a = compare(_pair_a_later(two_run_store), "b", "a", ["fail"], 100.0)
     assert later_in_a.code == 0 and earlier_in_a.code == 0, later_in_a.text + earlier_in_a.text
     a_text, b_text = norm(later_in_a.out), norm(earlier_in_a.out)
-    more, less = (f"at each step, tries still running fail {often} often in B (after) than in A (before)" for often in ("more", "less"))
+    more, less = (f"over all steps, tries still running fail {often} often in B (after) than in A (before)" for often in ("more", "less"))
     assert more in a_text and less not in a_text
     assert less in b_text and more not in b_text
     a_json = compare(_pair_a_later(two_run_store), "a", "b", ["fail"], 100.0, "--json").json()["comparison"]
