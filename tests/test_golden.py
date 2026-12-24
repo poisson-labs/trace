@@ -92,7 +92,7 @@ def test_tr34_golden_comparison() -> None:
     # from the log-rank's information: exp((z_0.975 + z_0.8) / sqrt(V)) = 1.603
     assert c["mde_hazard_ratio"] == pytest.approx(1.603, abs=1e-3)
     assert c["verdict"] == "too small to tell"
-    assert "earlier in B" in c["direction"]
+    assert c["direction"] == "at each step, tries still running fail more often in B (after) than in A (before)"
     md_tight = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3)
     assert md_tight.code == 0 and "too small to tell" in md_tight.out  # a result exits 0, too small to tell included
     assert "unpaired" in md_tight.out
