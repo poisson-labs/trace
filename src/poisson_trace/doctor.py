@@ -420,6 +420,9 @@ def _after(held: config.Config | None, reach: Sequence[str]) -> str:
                 look.word(pair[1].name),
                 *flags,
                 *reach,
+                "--inputs",
+                "all",
+                *look.size_words("fix-check", held),
             )
     return look.command("poisson-trace", "runs", *reach)
 
