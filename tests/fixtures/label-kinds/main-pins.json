@@ -1202,27 +1202,27 @@
  },
  "main": "5f110d8",
  "pages": {
-  "jstore/index.html": "2562de8643b0cc939fa8c517653f98970f2be5a67123844794d2a94a89806c5f",
+  "jstore/index.html": "efa5da135a924ad64d473c9a2368b76c82855efc3735e163dc7b8b8e11d9bcad",
   "jstore/style.css": "6902e40411767403b52d469b6ae7c4affb4296aa2ba94d87ede61aff815ab043",
   "jstore/ui.js": "ca9a0195520b58fe64665deb3e6ff8cb0e04beddb8d1cf691872134b220c9ccc",
-  "store/changes/69abe06456eb4636.html": "f764508a1663f0c784272c6090509f4b47ddc85e999b1bc13140788e97be013b",
-  "store/changes/69abe06456eb4636/could-not-say.html": "8f54e5df8836ba91575ffdb166c780ff9b05fe7c5ee96026a777514f6af8cabe",
-  "store/compare/c033f3ceda7a98eb.html": "e745752c1ef2c8514de8c61ed36efae12ab26baa02740a5f40d79f534fcb7777",
-  "store/compare/c033f3ceda7a98eb/could-not-say.html": "7b327a22f2f303aa4c2c6f1a3771b499e83ed20c902761739f7299d81e0c8db1",
-  "store/fix-check/3a3c523df11817ed.html": "4f8f8f928d6b9407451e3005428b0d7534761eacbbf1c6bc2e78ba9ff118ad1d",
-  "store/fix-check/3a3c523df11817ed/could-not-say.html": "78a9575fc527b5bfc8a26c9e8eb146462560a529052d99b55efff1f1bc233cfd",
-  "store/index.html": "e8b10e38e1eddda34950cc6d5d05a837e45a33abf5c4bed5f82b6d047d024efc",
+  "store/changes/69abe06456eb4636.html": "ebfcb89f1892b0d3179395f079a0a4de259684520f7bb72da437a133f98245c7",
+  "store/changes/69abe06456eb4636/could-not-say.html": "a1c719e3ab3dbda9777c55b6f3f9d8f3779e981205d974ce17f14b8217e08439",
+  "store/compare/c033f3ceda7a98eb.html": "9ac045d9e83f43bebd5d9187c07c7c279c4d15ebeba6e967042c01739bafc94a",
+  "store/compare/c033f3ceda7a98eb/could-not-say.html": "85007f16e8d082bcac8ff1dafbe5c1ab47fa723be858f43a0b5cfb88a2e2a614",
+  "store/fix-check/3a3c523df11817ed.html": "dcafbeea2397072f4f707b5dbc923319f70fe62e4a86ebec9883b01ce8f01ad7",
+  "store/fix-check/3a3c523df11817ed/could-not-say.html": "827f941cd61d706378a184fbcc303c2e9a9a77dd71359fd5d53504011e76d108",
+  "store/index.html": "ae5853a376ec1c6e1104bb6ee794d93c2c7076a060f258db6fc06a7e97785fa1",
   "store/style.css": "6902e40411767403b52d469b6ae7c4affb4296aa2ba94d87ede61aff815ab043",
   "store/ui.js": "ca9a0195520b58fe64665deb3e6ff8cb0e04beddb8d1cf691872134b220c9ccc",
-  "store/where/047ff5cece4640b3.html": "a730c038a2c8cde097d5ee73908e0f0b99c874151cbcdc884d78627a7d8b7160",
-  "store/where/047ff5cece4640b3/could-not-say.html": "5f7f820087f58970dab856c4d53ece9e3f4b1040e701e85c0b9474042efdd93b",
-  "store/where/050d77ae273bcc8e.html": "70791316d930ee2c0180cf22696ddbfae5d458b1f86e0bdbbe11839a621a03db",
-  "store/where/050d77ae273bcc8e/could-not-say.html": "9b3a83bf50509bc1eccf900fe87b87e9e44d6092b58ec30b30a19da988ddc1b0",
-  "tables/changes/e2ebf8388c4d4406.html": "e13eb7645d54fd6cf9012b1c41c4876c96373f4ab90511d82a220aa2c12f5b97",
-  "tables/changes/e2ebf8388c4d4406/could-not-say.html": "ff01deb72017da9677e29e6a299c75ed7072e58fd01b2ae19b72808a7f392907",
-  "tables/fix-check/3c996dc3128e420e.html": "6296aca6f2622a57beb0a700b0e3d72fb1f8686986fcd7a7bd23f386e8c5ceaa",
-  "tables/fix-check/3c996dc3128e420e/could-not-say.html": "77074ea329f67d2eb52024a572bbaab8fc4127f6bbe2a9e757930c35dc8a0bbe",
-  "tables/index.html": "f45d7c998879e05e1b0939772adc9dbf194820f25954aa292811eab2bc601f0b",
+  "store/where/047ff5cece4640b3.html": "d83e8dd1276fd839e4a53b9fe96e53fcc125abe6d65eabbc9679416d34af7476",
+  "store/where/047ff5cece4640b3/could-not-say.html": "f0cca44097d46025a32ee3f1f3cc0b1d9d1808b685ffc9357dc66f2b7473f838",
+  "store/where/050d77ae273bcc8e.html": "98f3da3338ce3f7e2649c450a60fd38f542b7b5cb9125887295998ada30ea4e6",
+  "store/where/050d77ae273bcc8e/could-not-say.html": "259367495a53172be4f06381682abb2e529270b06edebc5be4326af58e00804c",
+  "tables/changes/e2ebf8388c4d4406.html": "95e590a71ec55751341304709161a8dae3e73fb3becdcc59f4c2df7f55cbd37d",
+  "tables/changes/e2ebf8388c4d4406/could-not-say.html": "fade078e454ebd5f53b4efce3dc3ca3e93597f560b327b7f166b0064dbcb688d",
+  "tables/fix-check/3c996dc3128e420e.html": "b55d18ddc6acfacaaa27db5bdca2608aef8dc70a1c83d7779834bbdf01dc28aa",
+  "tables/fix-check/3c996dc3128e420e/could-not-say.html": "d2453c547e098c11049c390ddca7c5ccc84e4773e3dc1d169e75669afd812828",
+  "tables/index.html": "32f10d5beca4cd34ac093a242ec12e633771a1a64b19205c5f090f0100ff6ed5",
   "tables/style.css": "6902e40411767403b52d469b6ae7c4affb4296aa2ba94d87ede61aff815ab043",
   "tables/ui.js": "ca9a0195520b58fe64665deb3e6ff8cb0e04beddb8d1cf691872134b220c9ccc"
  },
@@ -3624,36 +3624,36 @@
   "doctor: a config": [
    [
     0,
-    "cbf4daadff5c0793f10808a3d1124ab30eb22aa9949f78a208f4190afc86803a",
+    "0d4f98dcc7aa23029547e31528fad311e3e8f45eb052cf75cab3c6ce2bdb6845",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
     0,
-    "815825b64c4c76f4f851cfe94e7eb7358357cfa648258c7542ef22179e462631",
+    "304e6c7d0f6aaa70e7ae5d1a4d4ee3b8a12ea318c7be99ef9fdeae5d05ebdbab",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
   "doctor: no config": [
    [
     4,
-    "2790862f7e1e2ce3e0ca1e364ffa905a9a9f56c415e1db1037ebae469b753be9",
+    "a3ae48face0f66676181f796918fa5075fc05ebfa5211d91d0f98f030de2beb3",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
     4,
-    "e74ca5ad2ff1b93d38408aaaa0cce1127085a6b053f8e03c25e06621af198cff",
+    "d444061312c07cebcc67e4a1663b1a7807daec93489714b0301526fcaace55c1",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
   "doctor: setup": [
    [
     0,
-    "2be973cf8dc65e39ec7b68b0c09d42f4d7d2738f1e34f9e1a7c49900d535f634",
+    "b323adb39a2c370edca139521b138083b22decce31ebf80fd82acaa778e5192a",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
     0,
-    "a992196b9bb1f1a064af7e32c14733795ebe05fa3a770886472dc0ed324eeb66",
+    "2afb50b2198f92cd5683761b8ff684f282d2e3a3253e6c41e613599cb20b2a18",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -3665,7 +3665,7 @@
    ],
    [
     0,
-    "2ee2e36258d7a7183d66295120e30dcce2cbfc01c8bf87b387ee66d4e3215c26",
+    "7e380876c7e567100a599b0a46c28c0529776e4dbbb76c6ba3b358d1478f8e37",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -3692,7 +3692,7 @@
    ],
    [
     0,
-    "3c09515fd12956aec08c06af507dd49b2b38e7ecc75c66348c79498c18a88744",
+    "f3010c48424ed6394cb5012e382265cfd99ec9d8fd5ba75bd158322113eb0bf6",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -3717,7 +3717,7 @@
  "skill": [
   [
    0,
-   "ed1c49b63eeb7608537082a1dc0d228f12b814ea823f4bd43af3e70ff8e1545e",
+   "8e5295b8cbb4dc3cc24c6d50a954af695dbbfe8cc22e58fe492331970ff010f6",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ]
  ],
