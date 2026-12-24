@@ -23,10 +23,10 @@
 
 - **`compare` says what its test finds: how often tries still running fail at each step.** It
   said that failures come sooner or later, which the test does not show. The first line, the
-  answer, the verdict line and `direction` now read, for example, `at each step, tries still
+  answer and the report's `direction:` line now read, for example, `at each step, tries still
   running fail less often in B (after) than in A (before)`. The answer says so when shorter
   passing tries, or more timeouts, can cause the result with no change in how each step goes.
-  Code that looks in `direction` for `earlier in B` or `later in B` needs the new words.
+  In `--json`, `comparison.direction` keeps the words it had, for programs that look for them.
 - **`compare` says when its ratio is a rough figure**: when, at a step where tries fail, more
   than one in ten of the tries still going fail at once.
 - **`fix-check` says its answer is about these inputs only**, and that more tries on them do not

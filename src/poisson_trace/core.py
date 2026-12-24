@@ -2743,23 +2743,26 @@ def compare(ns: argparse.Namespace) -> Counted:
     mde = information_limit(lr.variance, alpha=ns.alpha)
     estimate = one_step(lr)
     unit = summary.unit_of({"t_unit": manifest_a.t_unit})
+    # the document's direction keeps these words: programs that read it look for them
     if lr.observed_a < lr.expected_a:
+        direction = "runs die later in A (before) than in B (after): runs die earlier in B"
         often = "more"
     elif lr.observed_a > lr.expected_a:
+        direction = "runs die earlier in A (before) than in B (after): runs die later in B"
         often = "less"
     else:
+        direction = "no direction"
         often = ""
-    direction = (
+    # and the report's lines say what the test found
+    found = (
         f"at each {unit}, tries still running fail {often} often in B (after) than in A (before)"
         if often
-        else "no direction"
+        else direction
     )
     p_text = f"{lr.p:.3f}" if lr.p >= 0.001 else f"{lr.p:.2e}"
     if lr.p < ns.alpha:
         verdict = "different"
-        sentence = (
-            f"{direction} (log-rank, stratified by cell, p = {p_text})"
-        )
+        sentence = f"{found} (log-rank, stratified by cell, p = {p_text})"
         verdict_line = f"different: {sentence}"
     elif mde is not None and mde <= ns.max_mde_hr:
         verdict = "no significant difference"
@@ -2872,6 +2875,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         "cannot_say": list(CANNOT_SAY),
         "_observed_b": float(portable.isum(p.died for p in common_b)),
         "_deaths_common": deaths_common,
+        "_direction": found,
         "_verdict_line": verdict_line,
         "_same_salt": manifest_a.run_salt == manifest_b.run_salt,
         "_event_notes": notes,

@@ -668,7 +668,7 @@ class CompareReport:
             "",
             f"statistic: χ² = {_f(c['statistic'])} on 1 d.f., variance {_f(c['variance'])}, "
             f"p = {_p(c['p'])}",
-            f"direction: {c['direction']}",
+            f"direction: {d['_direction']}",
         ]
         if c["hazard_ratio"] is not None:
             lines.append(
