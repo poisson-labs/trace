@@ -187,7 +187,8 @@ failures and the files, and asks `Import these 4 files as the runs named here? [
 yes it imports them into `trace-store` beside `trace.toml` (or the store the config names for
 them), writes `trace.toml` once more keeping every line the agent wrote and adding the store's
 table, and ends with `next: poisson-trace doctor`; `doctor` then reads ready, and its next
-command is the first fix-check on the first pair of one tool's runs. `--yes` or `--import`
+command is the first fix-check on the first pair of one tool's runs, on every input, asking
+about a 20-point drop where `[check]` sets no `max_mde`. `--yes` or `--import`
 answers yes without the question; `--no-import` leaves the files pending.
 
 ## `[[import]]`
