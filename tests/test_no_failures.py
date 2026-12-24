@@ -323,7 +323,7 @@ def test_fix31_4_the_plain_report_of_breaks_case(tmp_path: Path) -> None:
     assert lines[0] == f"no significant difference  {SENTENCE_NO_DIFFERENCE}"
     assert lines[1] == "" and lines[2].startswith("# Poisson Trace · fix check · ")
     assert ("- Answer: Neither version failed. The new version failed 0 of 30 tries and the old 0 "
-            f"of 30; the results fit {fits(lo, hi)}, so a change of 20 points or more either way "
+            f"of 30; on these inputs, the results fit {fits(lo, hi)}, so a change of 20 points or more either way "
             "does not fit them (if tries of an input are independent).") in lines
     assert f"- Next: {NEXT_BIGGER}" in lines
     assert "- events: fail" in lines
@@ -358,7 +358,7 @@ def test_fix31_4_the_report_says_nothing_it_said_of_a_drop(tmp_path: Path) -> No
 def test_fix31_4_the_caveats_keep_the_range_and_the_copies(tmp_path: Path) -> None:
     lines = lines_of(pair_store(tmp_path / "s", clean(6, 5)))
     lo, hi = clean_range([(5, 5)] * 6)
-    assert (f"- These results fit {fits(lo, hi)} (ranges built this way hold the true difference "
+    assert (f"- On these inputs, the results fit {fits(lo, hi)} (ranges built this way hold the true difference "
             "about 95 times in 100, if tries are independent), which does not include a 20-point "
             "drop.") in lines
     assert ("- Tries of the same input are counted as separate chances, and if they are near "
