@@ -39,8 +39,8 @@ from terminal_support import open_terminal
 CONFIG = "trace.toml"
 # the words that mean success, which the failure question's default leaves out
 SUCCESS_WORDS = (
-    "solved", "resolved", "passed", "met", "ok", "success", "fixed", "planned", "cited", "survived",
-    "correct", "fresh", "fast",
+    "completed", "right", "solved", "resolved", "passed", "met", "ok", "success", "fixed", "planned", "cited",
+    "survived", "correct", "fresh", "fast",
 )
 # the keys of version 1, by table
 KEYS = {
