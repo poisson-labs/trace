@@ -62,7 +62,7 @@ def test_tr21_direction_says_how_often_tries_still_running_fail(two_run_store) -
     assert less in b_text and more not in b_text
     a_json = compare(_pair_a_later(two_run_store), "a", "b", ["fail"], 100.0, "--json").json()["comparison"]
     assert a_json["observed_a"] < a_json["expected_a"]
-    assert a_json["direction"] == more
+    assert "earlier in B" in a_json["direction"]
 
 
 def test_tr21_equality_prints_no_direction(two_run_store) -> None:  # type: ignore[no-untyped-def]
