@@ -2,6 +2,7 @@
 
 - The test compares, step by step, how often the tries still going fail. The first line, the
   answer, the direction and the verdict line say that, and never that failures come sooner or later.
+  The document's ``direction`` keeps the words it has had: programs look for them.
 - A try counts only up to its last step. Where the passing tries ended sooner in the version that
   reads as failing more often (or later in the one that reads as failing less often), or one run
   timed out more, the answer says that alone can cause the result; where neither is so it does not.
@@ -13,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -70,14 +72,30 @@ def test_nothing_in_the_report_says_sooner_later_or_earlier_of_failures(shorter:
             assert phrase not in out, phrase
 
 
-def test_the_direction_and_the_verdict_line_say_it_too(shorter: Path) -> None:
-    for a, b, often in (("a", "b", "more"), ("b", "a", "less")):
-        said = f"at each step, tries still running fail {often} often in B (after) than in A (before)"
-        doc = compare(shorter, a, b, ("fail",), 1.5, "--json").json()
-        assert doc["comparison"]["direction"] == said
-        out = _said(shorter, a, b)[2]
-        assert f"direction: {said}" in out.splitlines()
+#: ``comparison.direction`` in a document, by what the after version did: words another program looks for.
+STORED = {
+    "more": "runs die later in A (before) than in B (after): runs die earlier in B",
+    "less": "runs die earlier in A (before) than in B (after): runs die later in B",
+    "": "no direction",
+}
+
+
+@pytest.mark.parametrize("a,b,often", [("a", "b", "more"), ("b", "a", "less"), ("a", "c", "")])
+def test_the_document_keeps_its_direction_and_the_printed_lines_say_how_often(shorter: Path, tmp_path: Path, a: str, b: str, often: str) -> None:
+    build_store(shorter, "c", _rows(LONG))
+    said = f"at each step, tries still running fail {often} often in B (after) than in A (before)" if often else "no direction"
+    out = _said(shorter, a, b)[2]
+    assert [line for line in out.splitlines() if line.startswith("direction: ")] == [f"direction: {said}"]
+    if often:
         assert bold_line(out).startswith(f"different: {said} (log-rank, stratified by cell, p = ")
+    # what --json prints, the handover's result.json and the saved verdict each hold the same words
+    extra = ("--json", "--out", str(tmp_path / "bundle"), "--save")
+    printed = compare(shorter, a, b, ("fail",), 1.5, *extra)
+    assert printed.code == 0, printed.text
+    kept = [tmp_path / "bundle" / "result.json", *(shorter / ".poisson" / "artifacts").rglob("*.json")]
+    held = [json.loads(printed.out), *(json.loads(p.read_text(encoding="utf-8")) for p in kept)]
+    found = [d["comparison"]["direction"] for d in held if "comparison" in d]
+    assert len(found) == 3 and set(found) == {STORED[often]}, found
 
 
 def test_the_answer_says_shorter_passing_tries_alone_can_cause_it(shorter: Path) -> None:
