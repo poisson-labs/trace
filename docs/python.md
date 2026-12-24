@@ -125,7 +125,7 @@ print(r.next)
 ```text
 ok 41 of 160 tries failed; each one's last step was a tool call (not necessarily the cause)
 18 [3]
-poisson-trace compare "agent before" "agent after" --store store --event violated --event timeout
+poisson-trace compare "agent before" "agent after" --store store --event violated --event timeout --max-mde-hr 1.5
 ```
 
 ## api.compare
