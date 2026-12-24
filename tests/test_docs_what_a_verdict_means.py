@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from look_support import trace
+from poisson_trace.paired import CANNOT_SAY
 
 REPO = Path(__file__).resolve().parent.parent
 PAGES = sorted(p for p in [REPO / "README.md", *(REPO / "docs").rglob("*.md")] if not p.name.startswith("cli-look"))
@@ -93,3 +94,10 @@ def test_a_page_with_a_pull_says_the_reader_needs_a_key(page: str, key: str) -> 
 
 def test_the_readme_says_its_blocks_start_from_the_clones_root() -> None:
     assert "Each example block starts from the clone's root" in _text("README.md")
+
+
+def test_the_page_on_what_it_cannot_say_prints_every_sentence() -> None:
+    text = _text("docs/recipes/what-it-cannot-say.md")
+    assert "Every `fix-check` and `changes` report ends with these seven sentences:" in text and len(CANNOT_SAY) == 7
+    for sentence in CANNOT_SAY:
+        assert f"- {sentence}" in text, sentence
