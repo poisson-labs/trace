@@ -29,10 +29,10 @@ classifiers = [
 # stored runs through. Trace declares the oldest Prove it reads, a floor, and no upper cap: a
 # later Prove installs beside Trace, and CI runs a lane on the newest one, which says so when
 # that Prove stops reading as Trace expects. The floor is moved only on purpose: it is the first
-# Prove whose stability page lists `Store.create_run(manifest, produced_by=...)`, which `import`
-# calls when it creates a run. This is the one place it is written; `poisson_trace.look` reads it
-# back from the installed package's metadata, so the version Trace checks for, the refusal's
-# install command and this line cannot drift apart.
+# Prove that leaves Trace's pages in the store when it makes its own again, and whose capture
+# counts the tokens of MLflow's own form as `import otel` does. This is the one place it is
+# written; `poisson_trace.look` reads it back from the installed package's metadata, so the
+# version Trace checks for, the refusal's install command and this line cannot drift apart.
 # Rich draws the pretty rendering on a terminal (docs/cli-look.md, rule 16) and is imported by
 # poisson_trace/_pretty.py and the terminal app's modules alone; the floor is the one Prove
 # declares. Textual is the terminal app's framework, imported by poisson_trace/_app*.py alone,
@@ -47,7 +47,7 @@ classifiers = [
 # .github/release/lanes-*.txt hold and the recipe's page installs: the recipe's tests hold every
 # lane to that Tasks or a newer one. It keeps the model calls a Tasks run allows with its task
 # lines (from 0.4.5), so no test needs its verifiers extra.
-dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2.2.2", "pyarrow>=17.0.0", "poisson-prove>=0.7.1", "rich>=14.2.0", "textual>=6.4.0"]
+dependencies = ["numpy>=2.1.0", "scipy>=1.13.0", "pandas>=2.2.2", "pyarrow>=17.0.0", "poisson-prove>=0.7.4", "rich>=14.2.0", "textual>=6.4.0"]
 
 [project.optional-dependencies]
 # pyte reads a pseudo-terminal's screen back for the clean-look tests
