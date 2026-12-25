@@ -69,8 +69,14 @@ are corrected together by the Benjamini–Hochberg rule.
 This is a question about the tries still going, over all steps, not about how many fail in all.
 A try counts only up to its last step. So a version whose passing tries finish sooner can read
 as failing more often over all steps with the same number of failures, and one with more
-timeouts can read as failing less often. When the passing tries of the two runs differ in
-length that way, or one run timed out more, the report says that alone can cause the result.
+timeouts, or more tries cut off at the step limit, can read as failing less often. The report
+says that alone can cause the result in three cases:
+
+- the passing tries of the two runs differ in length that way;
+- the shares of tries that timed out differ by more than 5 in 100;
+- the shares of tries cut off at the step limit differ by more than 5 in 100, and the version
+  with more of them is the one that reads as failing less often.
+
 It points to `fix-check` for whether a version fails more often overall.
 
 The ratio is a rough figure on short tries. Where many of the tries still going fail at the

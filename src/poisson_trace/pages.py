@@ -517,14 +517,47 @@ def _file_style(ident: str) -> str:
     return f"{rules(LIGHT)}@media (prefers-color-scheme: dark){{{rules(DARK)}}}"
 
 
-def curve_words(events: Sequence[str], bootstrap: Mapping[str, Any], unit: str) -> str:
+def curve_inputs(comparison: Mapping[str, Any]) -> tuple[int, int] | None:
+    """The inputs each run's curve on a compare page is drawn on, the first run's then the
+    second's: those the two share and those it has alone. None where the comparison lacks them."""
+    alone = comparison.get("excluded_cells") or {}
+    try:
+        shared = int(comparison["cells"])
+        return shared + int(alone["a_only"]), shared + int(alone["b_only"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def curve_words(
+    events: Sequence[str],
+    bootstrap: Mapping[str, Any],
+    unit: str,
+    *,
+    inputs: tuple[int, int] | None = None,
+) -> str:
     """A curve chart's title, in the commands' words: what it shows, the event, the estimator
-    and the band's level, resamples and seed."""
+    and the band's level, resamples and seed. ``inputs`` are the inputs of a compare page's two
+    curves: their number, that a band on few of them is too narrow to rely on, and that a curve
+    of one input has no band."""
     b, seed = bootstrap.get("b"), bootstrap.get("seed")
-    said = " or ".join(events)
+    opened = f"Share of tries not yet failed, by {unit}: {' or '.join(events)}; Aalen–Johansen"
+    if inputs == (1, 1):
+        return f"{opened}; {report.NO_BAND}"
+    here, rests = "", ""
+    if inputs is not None:
+        before, after = inputs
+        here = (
+            f" ({look.count(before)} here)"
+            if before == after
+            else f" ({look.count(before)} before, {look.count(after)} after)"
+        )
+        if 1 in inputs:
+            rests = f"; {'before' if before == 1 else 'after'} has {report.NO_BAND}"
+        if any(1 < n < report.FEW_INPUTS for n in inputs):
+            rests += f"; {report.TOO_FEW}"
     return (
-        f"Share of tries not yet failed, by {unit}: {said}; Aalen–Johansen, 95% band by bootstrap "
-        f"resampling inputs, B = {look.count(b) if b is not None else '–'}, seed = {seed}"
+        f"{opened}, 95% band by bootstrap resampling inputs{here}, "
+        f"B = {look.count(b) if b is not None else '–'}, seed = {seed}{rests}"
     )
 
 
@@ -955,7 +988,7 @@ def _compare_charts(v: Mapping[str, Any]) -> str:
         {"cls": "before" if r["arm"] == "a" else "after", "name": r["name"], "curve": r["curve"]}
         for r in c["runs"]
     ]
-    title = curve_words(c["events"], c["bootstrap"], unit)
+    title = curve_words(c["events"], c["bootstrap"], unit, inputs=c.get("inputs"))
     parts = [
         '<section id="charts"><h2>Charts</h2>',
         figure(

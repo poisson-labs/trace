@@ -94,9 +94,21 @@ TEST_AND_CURVES = (
 )
 AT_CAPTION = (
     "Share of tries not yet failed by a step (Aalen-Johansen, finishing and timing out as ends "
-    "of their own); band: bootstrap 95%, resampling inputs, both runs' tries on an input drawn "
-    "together, B = {draws}, seed = 0"
+    "of their own); {band}"
 )
+
+
+def _at_band_words(d: Mapping[str, Any]) -> str:
+    """How ``compare --at``'s band was made and on how many inputs, of either run, in the words
+    ``where``'s is said in."""
+    n = d["_at_inputs"]
+    if n == 1:
+        return NO_BAND
+    said = (
+        f"band: bootstrap 95%, resampling inputs ({count(n)} here), both runs' tries on an input "
+        f"drawn together, B = {count(d['_at_draws'])}, seed = 0"
+    )
+    return f"{said}; {TOO_FEW}" if n < FEW_INPUTS else said
 
 
 def _f(x: float | None, places: int = 3) -> str:
@@ -680,15 +692,15 @@ class CompareReport:
         if d["at"]:
             lines += [
                 "",
-                AT_CAPTION.format(draws=count(d["_at_draws"])) + ".",
+                AT_CAPTION.format(band=_at_band_words(d)) + ".",
                 "",
             ]
         for row in d["at"]:
             q = count(row["step"])
+            band = "no band" if d["_at_inputs"] == 1 else _band(row["lo"], row["hi"])
             lines.append(
                 f"not yet failed by step {q}: after {_f(row['survival_b'])}, before "
-                f"{_f(row['survival_a'])}, after minus before {_f(row['diff'])} "
-                f"({_f(row['lo'])} – {_f(row['hi'])})"
+                f"{_f(row['survival_a'])}, after minus before {_f(row['diff'])} ({band})"
             )
         lines += ["", f"### Per {cause_word}", ""]
         lines.append(PER_CAUSE_CAPTION.format(what=cause_word, alpha=_g(c["alpha"])) + ".")

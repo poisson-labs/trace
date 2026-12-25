@@ -2877,10 +2877,13 @@ def compare(ns: argparse.Namespace) -> Counted:
         "_deaths_common": deaths_common,
         "_direction": found,
         "_verdict_line": verdict_line,
-        "_same_salt": manifest_a.run_salt == manifest_b.run_salt,
+        # every import is written with one run_salt, so two imports sharing it says nothing
+        "_same_salt": manifest_a.run_salt == manifest_b.run_salt
+        and not (run_a.imported and run_b.imported),
         "_event_notes": notes,
         "_placed_common": len(common_a) + len(common_b),
         "_at_draws": _AT_DRAWS,
+        "_at_inputs": len(cells_a | cells_b),
         # the information a hazard ratio of the size asked needs, and what the tries offered
         # are expected to give, for the guidance
         "_information": information,
@@ -2945,11 +2948,12 @@ def _per_cell(rows: Sequence[Any]) -> dict[str, tuple[int, int]]:
 
 def _ends_of(rows: Sequence[Any]) -> dict[str, Any]:
     """How placed tries ended without failing: the average last step of those that finished,
-    None where none did, and how many timed out."""
+    None where none did, how many timed out, and how many were cut off at the step limit."""
     finished = [int(p.index) for p in rows if p.reason == "ended"]
     return {
         "passing": portable.isum(finished) / len(finished) if finished else None,
         "timed_out": portable.isum(1 for p in rows if p.reason == "timed out"),
+        "capped": portable.isum(1 for p in rows if p.reason == "capped"),
     }
 
 
@@ -3782,11 +3786,11 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
         {"cls": "before" if r["arm"] == "a" else "after", "name": r["name"], "curve": r["curve"]}
         for r in runs
     ]
-    title = pages.curve_words(events, bootstrap, unit)
+    comparison = c.data["comparison"]
+    title = pages.curve_words(events, bootstrap, unit, inputs=pages.curve_inputs(comparison))
     if c.ns.scenario is not None:
         title += f" · scenario {c.ns.scenario}"
     curves_svg = pages.curves_svg("curves", series, unit=unit, title=title, standalone=True)
-    comparison = c.data["comparison"]
     hazard = {
         key: comparison.get(key)
         for key in (
@@ -3910,6 +3914,8 @@ def verdict_view(folder: Path, store: str) -> View:
     line, the report's title, every section of the report as the plain command prints it, the
     continuous measures where ``fix-check --measures`` prints them, what was saved, and the
     charts' data. Nothing a save alone decides is in it."""
+    from poisson_trace import pages
+
     art, result, report = _saved_verdict(folder)
     kind, ident = str(art["kind"]), str(art["id"])
     title, sections = _report_sections(report)
@@ -3963,6 +3969,7 @@ def verdict_view(folder: Path, store: str) -> View:
                 "events": list(curves.get("events") or result.get("events") or ()),
                 "bootstrap": dict(curves.get("bootstrap") or {}),
                 "unit": curves.get("unit") or "step",
+                "inputs": pages.curve_inputs(result.get("comparison") or {}),
             }
         if (charts / "hazard-ratio.json").is_file():
             hazard = _read_json(charts / "hazard-ratio.json")

@@ -456,11 +456,16 @@ def _shared_caveats(p: _Pair) -> list[str]:
     if lo is None or hi is None:
         said.append("Trace can't put a range around the difference on these counts.")
     elif d["_reliable"]:
-        kept = "does not include" if lo > -p.ceiling else "includes"
+        if hi < -p.ceiling:
+            # the whole range is past the size asked about
+            kept = f"is more than {a_or_an(p.asked)} {p.asked}-point drop from end to end"
+        else:
+            kept = "does not include" if lo > -p.ceiling else "includes"
+            kept += f" {a_or_an(p.asked)} {p.asked}-point drop"
         said.append(
             f"On these inputs, the results fit {range_words(lo, hi, p.ceiling)} (ranges built "
             f"this way hold the true difference about {d['_level']:g} times in 100, if tries are "
-            f"independent), which {kept} {a_or_an(p.asked)} {p.asked}-point drop."
+            f"independent), which {kept}."
         )
     elif d.get("_none_failed"):
         # nothing failed, so there is no drop in these results to fit: say what could still
@@ -914,12 +919,25 @@ def fix_check(d: Mapping[str, Any], verdict: str, changes: str) -> Plain:
 
 # compare's ratio is rough where more than this share of the tries still going fail at one step
 MANY_AT_ONE_STEP = 0.1
+# compare names tries that timed out, or were cut off, where the two versions' shares of them
+# differ by more than this many in 100
+ENDED_GAP = 5
+
+
+def _more_ended(ended: tuple[int, int], held: tuple[int, int]) -> str | None:
+    """The side of the change with the larger share of tries that ended some way, where the two
+    shares differ by more than ``ENDED_GAP`` in 100; None where they do not."""
+    gap = ended[1] * held[0] - ended[0] * held[1]
+    if 100 * abs(gap) <= ENDED_GAP * held[0] * held[1]:
+        return None
+    return "after" if gap > 0 else "before"
 
 
 def _without_failing(ends: Mapping[str, Any], held: tuple[int, int], often: str, unit: str) -> str:
     """What besides failures can make this difference, as a sentence: passing tries that ended
-    sooner in the version that fails more often, since a try counts only up to its last step,
-    and more tries timed out in one version. Empty where neither is so."""
+    sooner in the version that fails more often, since a try counts only up to its last step;
+    more tries timed out in one version; and more tries cut off at the step limit in the version
+    that fails less often, since a failure past the limit is not seen. Empty where none is so."""
     a, b = ends["a"], ends["b"]
     causes = []
     if a["passing"] is not None and b["passing"] is not None:
@@ -930,16 +948,22 @@ def _without_failing(ends: Mapping[str, Any], held: tuple[int, int], often: str,
                 f"passing tries ended {word} after the change ({unit} {after} on average, "
                 f"{before} before)"
             )
-    if a["timed_out"] * held[1] != b["timed_out"] * held[0]:
-        side = "after" if b["timed_out"] * held[0] > a["timed_out"] * held[1] else "before"
+    side = _more_ended((a["timed_out"], b["timed_out"]), held)
+    if side is not None:
         causes.append(
             f"more tries timed out {side} the change ({count(b['timed_out'])} after, "
             f"{count(a['timed_out'])} before)"
         )
+    side = _more_ended((a["capped"], b["capped"]), held)
+    if side == ("before" if often == "more" else "after"):
+        causes.append(
+            f"more tries were cut off at the step limit {side} the change "
+            f"({count(b['capped'])} after, {count(a['capped'])} before)"
+        )
     if not causes:
         return ""
-    said = " and ".join(causes)
-    alone = "that" if len(causes) == 1 else "either"
+    said = and_list(causes)
+    alone = {1: "that", 2: "either"}.get(len(causes), "any one of them")
     return f" {said[0].upper()}{said[1:]}; {alone} alone can cause this result."
 
 
