@@ -277,6 +277,17 @@ def word(text: str) -> str:
     return "".join(parts) or '""'
 
 
+def file_word(path: str) -> str:
+    """A file or folder as one word of a command line: ``word``, and ``./`` before a relative path
+    that opens with a dash, which the command would otherwise read as an option."""
+    return word(beside(path))
+
+
+def beside(path: str) -> str:
+    """The path as a command line's positional word: ``./-old.xml`` for ``-old.xml``."""
+    return f"./{path}" if path.startswith("-") else path
+
+
 def option(flag: str, value: str) -> str:
     """An option and its value for a command line: joined by ``=`` when the value opens with a
     dash, which a command line would otherwise read as an option of its own."""

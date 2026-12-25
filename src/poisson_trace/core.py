@@ -344,7 +344,9 @@ def plan_folders(ns: argparse.Namespace) -> Plan:
             f"{_listed(others)} a stored run; a report reads its runs from one place, so import "
             "the folder into the store and give its run by name",
             *(
-                look.command("poisson-trace", "import", look.word(w), *_reach(ns), *ns.reader_flags)
+                look.command(
+                    "poisson-trace", "import", look.file_word(w), *_reach(ns), *ns.reader_flags
+                )
                 for _, w in given
             ),
         )
@@ -2025,7 +2027,7 @@ def validate_bundle(folder: str) -> BundleChecked:
     except saved.Invalid as e:
         return BundleChecked("not valid", str(e), look.CHECK_FAILED)
     opened = ["--open"] if (Path(folder) / REPORT_PAGE).is_file() else []
-    following = look.command("poisson-trace", "report", folder, *opened)
+    following = look.command("poisson-trace", "report", look.file_word(folder), *opened)
     return BundleChecked("ok", checked.sentence, look.DONE, following)
 
 

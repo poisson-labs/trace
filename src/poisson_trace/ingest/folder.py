@@ -99,7 +99,7 @@ def resolve(path: Path | str, tool: str | None = None) -> Resolved:
         raise Refusal(
             f"{folder} is a store of {len(held)} runs, not one run: give the folder of the run "
             f"you mean, one of {', '.join(each)}",
-            *(f"poisson-trace runs --store {_quoted(str(folder))}",),
+            *(f"poisson-trace runs {_store(folder)}",),
         )
     return _unstored(folder, name, tool)
 
@@ -142,10 +142,16 @@ def _inspect(folder: Path, name: str, tool: str | None) -> Resolved:
     return Resolved("files", folder, name, tool="inspect", files=(folder,))
 
 
-def _quoted(text: str) -> str:
-    from poisson_trace.look import word
+def _file_word(folder: Path) -> str:
+    from poisson_trace.look import file_word
 
-    return word(text)
+    return file_word(str(folder))
+
+
+def _store(folder: Path) -> str:
+    from poisson_trace.look import option
+
+    return option("--store", str(folder))
 
 
 # ---------- a saved pull ----------
@@ -269,7 +275,7 @@ def _files(folder: Path, name: str, tool: str | None) -> Resolved:
         raise Refusal(
             f"{folder} holds the files of {len(tools)} tools, {_held(found)}; one import reads "
             "one tool's: name the tool before the folder",
-            *(f"poisson-trace import {t} {_quoted(str(folder))}" for t in tools),
+            *(f"poisson-trace import {t} {_file_word(folder)}" for t in tools),
         )
     return Resolved("files", folder, name, tool=tools[0], files=tuple(p for p, _ in found))
 

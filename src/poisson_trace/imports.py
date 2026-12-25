@@ -296,7 +296,7 @@ def said(entry: ImportEntry, run: Run) -> str:
 def command(held: Config, entry: ImportEntry, store: str) -> list[str]:
     """``poisson-trace import TOOL FILE --store STORE --run NAME`` and the entry's options as
     the reader's flags, with what ``[signals]`` stands in for spelt out."""
-    words = ["poisson-trace", "import", entry.tool, entry.file]
+    words = ["poisson-trace", "import", entry.tool, look.beside(entry.file)]
     words += _pair("--store", store)
     words += _pair("--run", entry.name)
     for dest, value in options_of(held, entry).items():
