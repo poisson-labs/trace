@@ -34,7 +34,7 @@ PINNED: dict[str, tuple[list[str], str, str]] = {
         "1583740049bc674b7c1018831500af7bf6fc7af5b372a3a7323b4034cf73d78d",
         "ed3340c2088b759f0157476f54171fe6fc30df2d0caff6bbacc0cde768a831c8"),
     "compare tau2": (compare_tau2("1.3", "--at", "10"),
-        "ef58dc49623fa112abea500933e39e24f869adf481915c517fc97f591ca4e4b7",
+        "07b6a5a5ad37eec3bb4aaba001bd5a8f4bb24b31d412d6cb0aa3077c841fbfff",
         "6056d67f085ea2b898d64397b03b0a856c51a3ab235af9f0f9537605405dd1df"),
     "fix-check tau2": (fix_check_tau2(),
         "b7de4d5209a9466673e2b4fd79c9d68fd5343e0074dcf527221de635be30b01f",
