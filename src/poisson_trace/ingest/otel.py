@@ -1859,9 +1859,8 @@ def _read_document(doc: Mapping[str, Any], reading: _Reading) -> int:
             if isinstance(url, str) and url:
                 reading.schema_urls.add(_written(url))
             spans = [raw for raw in scope_spans.get("spans") or () if isinstance(raw, Mapping)]
-            reading.scopes.add(
-                _typed(f"{scope.get('name') or ''} {scope.get('version') or ''}".strip())
-            )
+            if spans and not _blank(scope.get("name")):
+                reading.scopes.add(_typed(f"{scope['name']} {scope.get('version') or ''}".strip()))
             scope_attrs = _attributes(scope.get("attributes"), deep)
             for raw in spans:
                 held += 1
