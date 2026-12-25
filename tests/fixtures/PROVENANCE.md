@@ -1264,3 +1264,13 @@ for byte (checked: two runs, no difference). Without that, the files differ betw
 the times: `created_at` in each `artifact.json` and `first_write` in `store.json`. The pages a
 save also builds, and the `bw/` and `bc/` folders, are not kept. Nothing is edited after the
 recipe wrote it.
+
+## Added for the names import otel stores a span under
+
+`otel-names/` holds two small OTLP files, one failed conversation each: `mlflow-chain.jsonl`, whose
+root holds an MLflow span of type `CHAIN` with a chat call under it, and `two-tool-names.jsonl`,
+whose root holds a tool span that carries both `gen_ai.tool.name` and `tool.name`. They were written
+on 2026-12-25 by `otel-names/make.py`. No model was called and nothing was fetched or recorded: the
+ids, times, names and values are made up, and the attribute keys are the ones MLflow, the GenAI
+conventions and OpenInference write. The recipe writes the same files byte for byte on a second run
+(checked: Python 3.11 and 3.14, no difference). Nothing is edited after it wrote them.
