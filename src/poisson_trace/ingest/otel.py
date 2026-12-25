@@ -32,11 +32,11 @@ whether the conversation ended, are read from the root of the agent's last trace
 trace that holds a span that is not a simulated user's, or the last trace where every one is a
 simulated user's. A handoff between agents (a tool span that names no tool and is named
 ``handoff`` or ``handoff to ...``, by the one rule ``rows.is_handoff`` keeps for both readers)
-is stored under the one word ``handoff``; it is a step and not a tool call, and where it is the
-step that failed, the kind of that step is ``agent``. An error's type and the kind of the step
-that failed are set only on a failed conversation, from the spans that are not a simulated
-user's. The step that failed is the last step (leaf span) that ended in error, else the span
-read for the turn limit below.
+is stored under ``handoff to`` and that agent's name; it is a step and not a tool call, and
+where it is the step that failed, the kind of that step is ``agent``. An error's type and the
+kind of the step that failed are set only on a failed conversation, from the spans that are not
+a simulated user's. The step that failed is the last step (leaf span) that ended in error, else
+the span read for the turn limit below.
 
 A conversation's ending is its last leaf span that is not a simulated user's, in start order
 then span id, and that span's ancestors. Of the spans that ended in error, the last on the
@@ -85,12 +85,14 @@ from poisson_trace.ingest.cut import MET, MISSED, Cut
 from poisson_trace.ingest.rows import (
     CUSTOMER_MARKERS,
     HANDOFF,
+    HANDOFF_TO,
     Refusal,
     Row,
     Run,
     ToolCallRecord,
     agent_spans,
     finite,
+    handoff_agent,
     handoff_named,
     is_handoff,
     source_id,
@@ -912,6 +914,13 @@ def stored_name(text: str) -> str:
     return _digest(text)
 
 
+def _handoff_name(name: str) -> str:
+    """The name of a handoff between agents as it is stored: ``handoff to`` and the agent handed
+    to, the agent's name as ``stored_name`` stores an agent's; ``handoff`` where it names none."""
+    agent = handoff_agent(name)
+    return HANDOFF_TO + stored_name(agent) if agent else HANDOFF
+
+
 def _blank(value: Any) -> bool:
     """Whether a name attribute names nothing: it is no text, is empty or is only spaces."""
     return not isinstance(value, str) or not value.strip()
@@ -1205,8 +1214,9 @@ class _Span:
     not_read: int
     #: whether the span ended in error with a status message that says the turn limit
     limit: bool = False
-    #: whether the span is named as a handoff between agents is, read before its name is cut
-    handoff_name: bool = False
+    #: the name the span is stored under where it is a handoff between agents; None where it is
+    #: not named as one
+    handoff_name: str | None = None
 
     @property
     def key(self) -> tuple[str, str]:
@@ -1743,7 +1753,7 @@ def _read_span(
     # handoff is decided once Prove has read it.
     own_tool = attrs.get("gen_ai.tool.name")
     under = own_tool if isinstance(own_tool, str) and own_tool else name
-    handoff_name = handoff_named(under)
+    handoff_name = _handoff_name(under) if handoff_named(under) else None
     said_tool = _tool_said(attrs, name)
     tool = "tool" if said_tool is None else stored_name(said_tool)
     step_kind = _STEP_KIND.get(step.strip().upper()) if isinstance(step, str) else None
@@ -2220,11 +2230,14 @@ def _read_back(spans: Sequence[_Span]) -> _Read:
     every = {
         str(made["span_id"])
         for made in kept
-        if is_handoff(made, named=index[str(made["span_id"])].handoff_name)
+        if is_handoff(made, named=index[str(made["span_id"])].handoff_name is not None)
     }
     for span_id in every:
-        # a handoff between agents: stored under the one word, the agent handed to left out
-        index[span_id].name = HANDOFF
+        span = index[span_id]
+        span.name = span.handoff_name or HANDOFF
+        if span.kept.get("gen_ai.tool.name"):
+            # Prove stores the span under this one where it has it
+            span.kept["gen_ai.tool.name"] = span.name
     handoffs = frozenset(every & own)
     return _Read(
         held,

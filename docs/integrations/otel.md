@@ -223,8 +223,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   `gen_ai.tool.name`, that is its name. That is what
   `openinference-instrumentation-openai-agents` 2.5.0 writes, the version tested; a later
   version that names the span another way is read as a tool call again. A run Prove captured
-  reads the same span by the same rule. It is stored under
-  the one word `handoff`, `where` and `compare` label it `handoff`, and where it is the step
+  reads the same span by the same rule. It is stored under its own name, as Prove stores it,
+  with the agent's name as every other name is stored: as written up to two words, else as its
+  digest. `where` and `compare` label it `handoff`, and where it is the step
   that failed, the failure is one in an agent step. A handoff here is one agent passing the
   conversation to another; it has nothing to do with the `poisson-trace handover` command.
 - **Step names.** `where --by step` labels a step by the nearest name at or above its span,
