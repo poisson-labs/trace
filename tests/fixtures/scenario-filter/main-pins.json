@@ -313,7 +313,7 @@
   "charts": {
     "where M --svg": "603a0049bb36e53fd58fad430f2539a196337628636c7400c896ce11e8a0a334",
     "where M saved": "603a0049bb36e53fd58fad430f2539a196337628636c7400c896ce11e8a0a334",
-    "compare M M2 saved curves": "c66a46a92ba7f57e0869592f01997eb354dca93401a2ccfffde58a4f0fa27461",
+    "compare M M2 saved curves": "99cd6cf4f96de7b74601fdb6d7e9ecfd0bcd44277fe26a617fa276d14e9cb13b",
     "compare M M2 saved hazard ratio": "4657019b482cdcf60f690e03c8e0e8661ea97ce347a5233e1ec1f40597222070"
   }
 }
