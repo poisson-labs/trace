@@ -132,7 +132,7 @@ def test_hr_1_a_handoff_is_a_step_and_no_tool_call(tmp_path: Path, label: str, w
 
 
 @pytest.mark.parametrize("label", [label for label, (_, _, handoff) in SPANS.items() if handoff])
-def test_hr_2_an_imported_handoff_is_stored_under_the_one_word(tmp_path: Path, label: str) -> None:
+def test_hr_2_an_imported_handoff_is_stored_under_its_own_name(tmp_path: Path, label: str) -> None:
     from poisson_trace.ingest.writer import stored
 
     attrs, name, _ = SPANS[label]
@@ -140,7 +140,8 @@ def test_hr_2_an_imported_handoff_is_stored_under_the_one_word(tmp_path: Path, l
     (trace,) = stored(root, "r")["meta"].tolist()
     trace = json.loads(trace) if isinstance(trace, str) else trace
     names = [s["name"] for s in trace["trace"]["spans"]]
-    assert "handoff" in names and NAME not in names, (label, names)
+    said = attrs.get("gen_ai.tool.name") or name
+    assert said in names and ("handoff" in names) is (said == "handoff"), (label, names)
 
 
 @pytest.mark.parametrize("label", list(SPANS))

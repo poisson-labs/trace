@@ -503,7 +503,7 @@ def _summary_lines(d: Mapping[str, Any], reach: Sequence[str]) -> list[str]:
     whose = "file" if len(files) == 1 else "files"
     if d["tool"] == "promptfoo":
         # one promptfoo file holds every prompt: the other version is usually another of them
-        other = [look.word(name) for name in files]
+        other = [look.file_word(name) for name in files]
         picked = ["--prompt PROMPT"]
         whose = "prompt"
         declared = {k: v for k, v in declared.items() if k != "prompt"}
@@ -928,7 +928,7 @@ def one_run(
                     "poisson-trace",
                     "import",
                     tool,
-                    look.word(str(f)),
+                    look.file_word(str(f)),
                     *reach,
                     look.option("--run", name),
                     *flags,

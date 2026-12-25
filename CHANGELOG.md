@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.0 — unreleased
+
+### Fixed
+
+- **`fix-check` no longer says a range includes a drop it is wholly past.** From 6 to 11 fewer
+  failures per 100 is more than a 5-point drop from end to end, and the report now says so.
+- **`compare` names timeouts as a cause only where they can matter.** It did so for one try. The
+  shares of tries that timed out must now differ by more than 5 in 100 between the two versions.
+- **`import otel` stores a handoff between agents under its own name**, such as `handoff to
+  Billing`, as a capture made with Prove does. It stored the one word `handoff`. One named only
+  by `gen_ai.tool.name` was stored as a digest and labelled a tool call; it is a handoff now.
+- **`import otel` lists an instrumentation scope only when it is named and holds a span.**
+- **`import inspect` reads an unpacked log whose folder holds a file name that is not UTF-8.**
+- **Names and values that start with a dash.** A `[signals]` value such as `score_field =
+  "-score"` is read as a value, and a command Trace prints writes such a file `./-old.xml`, so it
+  runs as printed.
+- **A Prove dashboard rebuilt in the same store no longer breaks a build of Trace's pages.**
+- **Two imports are not said to share a `run_salt`.** Every import has the same one, so it said
+  nothing about the runs.
+
+### Changed
+
+- **`compare` names tries cut off at the step limit as a cause**, beside timeouts and shorter
+  passing tries: where the shares differ by more than 5 in 100, and the version with more of them
+  is the one that reads as failing less often. A failure past the limit is not seen.
+- **`compare --at`, and the curves of a saved comparison, say how many inputs their band rests
+  on**, as `where` does: that with under 10 it is too narrow to rely on, and with one input that
+  there is no band.
+
 ## 0.6.2 — 2026-12-25
 
 ### Fixed

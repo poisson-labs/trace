@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -84,3 +85,30 @@ def test_an_mlflow_chain_is_stored_as_a_capture_stores_it(tmp_path: Path) -> Non
 def test_a_convention_the_span_carries_decides_before_mlflows_type(tmp_path: Path, said: dict[str, str], kind: str) -> None:
     _, _, step = _import(tmp_path, {**CHAIN, **said})
     assert step["kind"] == kind
+
+
+# ---------- the committed files ----------
+
+FIXTURES = Path(__file__).parent / "fixtures" / "otel-names"
+
+
+def _import_file(tmp_path: Path, name: str) -> tuple[Path, dict[str, Any], dict[str, dict[str, Any]]]:
+    """The store the file is imported into, its one row, and its spans as stored, by id."""
+    root = tmp_path / "st"
+    imported([*otel_argv(FIXTURES / name, root, RUN, "--failed", "fail", case="attr:case", outcome="attr:outcome"), "--started", STARTED])
+    (row,) = rows(root, RUN)
+    return root, row, {s["span_id"]: s for s in stored_spans(row)}
+
+
+def test_the_committed_mlflow_chain_is_stored_as_a_capture_stores_it(tmp_path: Path) -> None:
+    _, _, stored = _import_file(tmp_path, "mlflow-chain.jsonl")
+    captured = {s.span_id: s for s in from_otel(json.loads((FIXTURES / "mlflow-chain.jsonl").read_text(encoding="utf-8"))).spans}
+    chain = f"{2:016x}"
+    assert (stored[chain]["kind"], stored[chain]["operation"]) == (captured[chain].kind, captured[chain].operation) == ("agent", "chain")
+
+
+def test_the_committed_tool_span_with_two_names_has_one(tmp_path: Path) -> None:
+    root, row, stored = _import_file(tmp_path, "two-tool-names.jsonl")
+    assert [call["name"] for call in row["meta"]["trace_signals"]["tool_calls"]] == ["search"]
+    assert stored[f"{2:016x}"]["attrs"]["tool.name"] == "search"
+    assert _label(root) == ["search"]

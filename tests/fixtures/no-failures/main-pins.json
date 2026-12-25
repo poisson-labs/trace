@@ -243,7 +243,7 @@
   ],
   "a clear drop: --max-mde 0.2": [
    0,
-   "5b98cfa3c69d519efada843dfb17de105b65376abae5b0ebba1e9d2c5a274e20",
+   "32973cba3dcf7c48c4713b59eacb0da0c853e0c9da4fcfb698df4d51acf39140",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear drop: --max-mde 0.2 --json": [
@@ -253,7 +253,7 @@
   ],
   "a clear drop: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "f225b306c3d2ac0468a157dc78ae486a1a63bcdea13a1dd6211fbd3ef31c7c78",
+   "66ed541137baa1a8396b2746b39c787cbd09c95ba3bee942ea64947caf2af36f",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear drop: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [

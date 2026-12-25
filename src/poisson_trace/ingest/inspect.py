@@ -297,7 +297,8 @@ def _member_order(name: str) -> tuple[int, str]:
 
 def _unpacked(folder: Path) -> _Log:
     """An unpacked ``.eval``: ``header.json`` and ``samples/*.json``, read as plain JSON. Its
-    digest is the SHA-256 of the files' ``sha256  path`` lines, in the order of their paths."""
+    digest is the SHA-256 of the files' ``sha256  path`` lines, in the order of their paths; a
+    file name that is not UTF-8 is digested as ``rows.source_id`` digests such an id."""
     files = [folder / "header.json"]
     try:
         files += sorted(
@@ -311,7 +312,7 @@ def _unpacked(folder: Path) -> _Log:
     lines = []
     for p in files:
         lines.append(f"{hashlib.sha256(held[p]).hexdigest()}  {p.relative_to(folder).as_posix()}\n")
-    digest = hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+    digest = hashlib.sha256("".join(lines).encode("utf-8", "surrogatepass")).hexdigest()
     header = _decoded(folder, held[files[0]], "its header.json")
     if not isinstance(header, Mapping) or not isinstance(header.get("eval"), Mapping):
         raise _not_a_log(folder, "its header.json has no eval block")

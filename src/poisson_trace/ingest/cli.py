@@ -217,11 +217,12 @@ def _with_stand_ins(args: Sequence[str], tool: str, filled: Mapping[str, Any]) -
         if flag in given:
             continue
         if dest == "cut":
-            out += ["--cut", repr(float(value))]
+            out.append(f"--cut={float(value)!r}")
             if not {"--below", "--above"} & given:
                 out.append("--below")
         else:
-            out += [flag, str(value)]
+            # joined by "=": a value that opens with a dash would read as an option of its own
+            out.append(f"{flag}={value}")
     return out + files
 
 

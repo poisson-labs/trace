@@ -3,6 +3,7 @@
     python .github/release/release_check.py tag TAG
     python .github/release/release_check.py dist DIR
     python .github/release/release_check.py index INDEX DIR VERSION
+    python .github/release/release_check.py wait INDEX VERSION -- COMMAND...
 
 ``tag``: the tag ``vVERSION`` (a final ``X.Y.Z`` or a pre-release such as ``0.1.0a1``) names the
 version ``pyproject.toml`` and ``poisson_trace.__version__`` carry, and ``CHANGELOG.md`` has an
@@ -20,6 +21,11 @@ for byte (sha256), no more and no fewer; it waits up to ten minutes for the inde
 them, then up to ten more for its simple index, which ``pip`` reads and the index updates apart
 from the JSON, to list the version and the same files.
 
+``wait``: COMMAND, a ``pip`` that asks INDEX for VERSION, run until it succeeds: every 30 seconds
+for up to twelve minutes. pip can be answered with a page cached before the upload, which lasts up
+to ten, after both pages above list the files; it is run with ``--no-cache-dir``, so that it does
+not keep that page itself.
+
 Prints each problem; exits 1 if there is any.
 """
 
@@ -28,6 +34,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import tarfile
 import time
@@ -42,6 +49,8 @@ ROOT = Path(__file__).resolve().parents[2]
 NAME, MODULE = "poisson-trace", "poisson_trace"
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?")
 INDEXES = {"pypi": "https://pypi.org", "testpypi": "https://test.pypi.org"}
+# how long pip is asked again for a version the index already lists, and how often
+PIP_MINUTES, PIP_SECONDS = 12, 30
 # An absolute path on a machine, and the shapes API keys take. Each pattern is joined from parts
 # so that this file, which ships in the sdist, does not match itself.
 SLASH = rb"/"
@@ -196,6 +205,18 @@ def check_index(index: str, folder: Path, version: str) -> list[str]:
     return []
 
 
+def wait_for_pip(index: str, version: str, command: list[str]) -> list[str]:
+    wanted, tries = f"{NAME} {version} from {index}", PIP_MINUTES * 60 // PIP_SECONDS + 1
+    for tried in range(1, tries + 1):
+        if subprocess.run(command, check=False).returncode == 0:
+            return []
+        if tried < tries:
+            print(f"try {tried}: pip did not get {wanted}; trying again in {PIP_SECONDS} seconds",
+                  flush=True)
+            time.sleep(PIP_SECONDS)
+    return [f"::error::pip did not get {wanted}: tried {tries} times in {PIP_MINUTES} minutes"]
+
+
 def main(argv: list[str]) -> int:
     if argv[:1] == ["tag"] and len(argv) == 2:
         wrong = check_tag(argv[1])
@@ -204,6 +225,8 @@ def main(argv: list[str]) -> int:
         wrong, ok = check_dist(Path(argv[1])), "the files are ready for an index"
     elif argv[:1] == ["index"] and len(argv) == 4 and argv[1] in INDEXES:
         wrong, ok = check_index(argv[1], Path(argv[2]), argv[3]), f"{argv[1]} serves these files"
+    elif argv[:1] == ["wait"] and argv[3:4] == ["--"] and argv[4:] and argv[1] in INDEXES:
+        wrong, ok = wait_for_pip(argv[1], argv[2], argv[4:]), f"pip got {argv[2]} from {argv[1]}"
     else:
         print(__doc__, file=sys.stderr)
         return 2

@@ -300,7 +300,7 @@ def report(folder: str, *, open: bool = False, force: bool = False) -> ReportRes
         text = core.report_page(target, Path(str(store)).name if store else "")
         if there:
             if page.read_bytes() != text.encode("utf-8"):
-                again = look.command("poisson-trace", "report", folder, "--force")
+                again = look.command("poisson-trace", "report", look.file_word(folder), "--force")
                 notes = (
                     f"{name} is not the page this version of Trace writes for the bundle; "
                     f"{again} writes it again",
@@ -316,7 +316,7 @@ def report(folder: str, *, open: bool = False, force: bool = False) -> ReportRes
         verb=bundle.verb,
         folder=folder,
         wrote=name,
-        next=look.command("poisson-trace", "handover", "--check", folder),
+        next=look.command("poisson-trace", "handover", look.option("--check", folder)),
         exit_code=look.DONE,
         opened=there,
         notes=notes,

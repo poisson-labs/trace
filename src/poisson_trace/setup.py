@@ -832,7 +832,8 @@ def no_failures_why(counts: Mapping[str, int]) -> str:
 def import_line(item: Imported, store: str) -> str:
     """The import that writes one of the runs, as one command."""
     declared = dict(item.run.declared)
-    words = ["poisson-trace", "import", item.reader, item.path, *_pair("--store", store)]
+    words = ["poisson-trace", "import", item.reader, look.beside(item.path)]
+    words += _pair("--store", store)
     words += _pair("--run", item.run.name)
     if item.prompt is not None:
         words += _pair("--prompt", str(item.prompt))
@@ -1095,7 +1096,7 @@ def _lines(
             lines = []
             for found in several:
                 name = _free_name(str(found.evaluation), taken)
-                words = ["poisson-trace", "import", f.reader, f.path]
+                words = ["poisson-trace", "import", f.reader, look.beside(f.path)]
                 words += _pair("--store", store) + _pair("--run", name)
                 words += _pair(_FLAG["case_from"], found.case_from)
                 words += _pair(_FLAG["outcome_from"], "OUTCOME")
@@ -1104,7 +1105,8 @@ def _lines(
             out.append((f, lines))
             continue
         guess = _guessed(f)
-        words = ["poisson-trace", "import", f.reader, f.path, *beside.get(f.path, ())]
+        words = ["poisson-trace", "import", f.reader]
+        words += [look.beside(path) for path in (f.path, *beside.get(f.path, ()))]
         words += _pair("--store", store)
         words += _pair("--run", run_names[f.path])
         for dest in ("metric", "cut"):

@@ -139,12 +139,15 @@ def test_tf18_18_reads_no_environment_variable_and_writes_only_the_pages(work: P
     with chdir(work), watched(tmp_path / "systemp") as watch:
         api().build_pages(None, config="conf/trace.toml")
     assert watch.env == [], watch.env
-    # the pages, and a folder of its own beside them it builds them in and renames in last
+    # the pages, and a folder of its own beside ui/ it builds them in and renames in last
     pages = [work / s / ".poisson" / "ui" for s in ("store", "tables")]
-    assert outside(watch.written, [*pages, tmp_path / "systemp"]) == [], watch.written
+    beyond = outside(watch.written, [*pages, tmp_path / "systemp"])
+    building = tuple(str(p.parent.resolve() / ".trace-") for p in pages)
+    assert [p for p in beyond if not str(Path(p).resolve()).startswith(building)] == [], watch.written
     assert watch.written
     for s in ("store", "tables"):
         assert sorted(p.name for p in (work / s / ".poisson" / "ui").iterdir()) == ["trace"]
+        assert not list((work / s / ".poisson").glob(".trace-*"))
 
 
 @pytest.mark.parametrize("verb", list(CALLS))

@@ -16,9 +16,11 @@ config read already, or None, when no config is read at all.
 from __future__ import annotations
 
 import argparse
+import errno
 import math
 import os
 import re
+import time
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -344,7 +346,9 @@ def plan_folders(ns: argparse.Namespace) -> Plan:
             f"{_listed(others)} a stored run; a report reads its runs from one place, so import "
             "the folder into the store and give its run by name",
             *(
-                look.command("poisson-trace", "import", look.word(w), *_reach(ns), *ns.reader_flags)
+                look.command(
+                    "poisson-trace", "import", look.file_word(w), *_reach(ns), *ns.reader_flags
+                )
                 for _, w in given
             ),
         )
@@ -2025,7 +2029,7 @@ def validate_bundle(folder: str) -> BundleChecked:
     except saved.Invalid as e:
         return BundleChecked("not valid", str(e), look.CHECK_FAILED)
     opened = ["--open"] if (Path(folder) / REPORT_PAGE).is_file() else []
-    following = look.command("poisson-trace", "report", folder, *opened)
+    following = look.command("poisson-trace", "report", look.file_word(folder), *opened)
     return BundleChecked("ok", checked.sentence, look.DONE, following)
 
 
@@ -2877,10 +2881,13 @@ def compare(ns: argparse.Namespace) -> Counted:
         "_deaths_common": deaths_common,
         "_direction": found,
         "_verdict_line": verdict_line,
-        "_same_salt": manifest_a.run_salt == manifest_b.run_salt,
+        # every import is written with one run_salt, so two imports sharing it says nothing
+        "_same_salt": manifest_a.run_salt == manifest_b.run_salt
+        and not (run_a.imported and run_b.imported),
         "_event_notes": notes,
         "_placed_common": len(common_a) + len(common_b),
         "_at_draws": _AT_DRAWS,
+        "_at_inputs": len(cells_a | cells_b),
         # the information a hazard ratio of the size asked needs, and what the tries offered
         # are expected to give, for the guidance
         "_information": information,
@@ -2945,11 +2952,12 @@ def _per_cell(rows: Sequence[Any]) -> dict[str, tuple[int, int]]:
 
 def _ends_of(rows: Sequence[Any]) -> dict[str, Any]:
     """How placed tries ended without failing: the average last step of those that finished,
-    None where none did, and how many timed out."""
+    None where none did, how many timed out, and how many were cut off at the step limit."""
     finished = [int(p.index) for p in rows if p.reason == "ended"]
     return {
         "passing": portable.isum(finished) / len(finished) if finished else None,
         "timed_out": portable.isum(1 for p in rows if p.reason == "timed out"),
+        "capped": portable.isum(1 for p in rows if p.reason == "capped"),
     }
 
 
@@ -3782,11 +3790,11 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
         {"cls": "before" if r["arm"] == "a" else "after", "name": r["name"], "curve": r["curve"]}
         for r in runs
     ]
-    title = pages.curve_words(events, bootstrap, unit)
+    comparison = c.data["comparison"]
+    title = pages.curve_words(events, bootstrap, unit, inputs=pages.curve_inputs(comparison))
     if c.ns.scenario is not None:
         title += f" · scenario {c.ns.scenario}"
     curves_svg = pages.curves_svg("curves", series, unit=unit, title=title, standalone=True)
-    comparison = c.data["comparison"]
     hazard = {
         key: comparison.get(key)
         for key in (
@@ -3910,6 +3918,8 @@ def verdict_view(folder: Path, store: str) -> View:
     line, the report's title, every section of the report as the plain command prints it, the
     continuous measures where ``fix-check --measures`` prints them, what was saved, and the
     charts' data. Nothing a save alone decides is in it."""
+    from poisson_trace import pages
+
     art, result, report = _saved_verdict(folder)
     kind, ident = str(art["kind"]), str(art["id"])
     title, sections = _report_sections(report)
@@ -3963,6 +3973,7 @@ def verdict_view(folder: Path, store: str) -> View:
                 "events": list(curves.get("events") or result.get("events") or ()),
                 "bootstrap": dict(curves.get("bootstrap") or {}),
                 "unit": curves.get("unit") or "step",
+                "inputs": pages.curve_inputs(result.get("comparison") or {}),
             }
         if (charts / "hazard-ratio.json").is_file():
             hazard = _read_json(charts / "hazard-ratio.json")
@@ -4093,15 +4104,45 @@ def _dead(pid: int) -> bool:
 _STAGING_PAGES = re.compile(r"^\.trace-(?:new|old)-(\d+)")
 
 
-def _clean_dead_page_builds(ui: Path) -> None:
-    """Staging and set-aside trees a build that died left behind under ``ui/``; a live build's
+def _clean_dead_page_builds(*folders: Path) -> None:
+    """Staging and set-aside trees a build that died left behind in these folders; a live build's
     are its own (Prove sweeps its own, ``.ui-*``, the same way)."""
-    for stale in ui.glob(".trace-*"):
-        found = _STAGING_PAGES.match(stale.name)
-        if stale.is_dir() and found and _dead(int(found.group(1))):
-            import shutil
+    import shutil
 
-            shutil.rmtree(stale, ignore_errors=True)
+    for folder in folders:
+        for stale in folder.glob(".trace-*"):
+            found = _STAGING_PAGES.match(stale.name)
+            if stale.is_dir() and found and _dead(int(found.group(1))):
+                shutil.rmtree(stale, ignore_errors=True)
+
+
+# how often, and how far apart in seconds, the pages' last rename is tried
+_SWAP_TRIES, _SWAP_PAUSE = 40, 0.05
+
+
+def _put_in_place(staging: Path, target: Path, aside: Path) -> None:
+    """Rename the pages built in ``staging`` to ``target``, the pages there first set ``aside``.
+    A rebuild of Prove's renames the whole of ``ui/`` at any moment: for an instant there is no
+    ``ui/``, and it then moves ``trace/`` from its old tree into its new one. So a rename that
+    finds no folder, or finds the earlier pages back, is tried again for two seconds. The
+    earlier pages go back where the new ones could not be put in place."""
+    import shutil
+
+    for tried in range(1, _SWAP_TRIES + 1):
+        try:
+            if target.exists():
+                if aside.exists():
+                    shutil.rmtree(aside)
+                os.replace(target, aside)
+            os.replace(staging, target)
+            return
+        except OSError as e:
+            moved = e.errno in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST)
+            if not moved or not staging.exists() or tried == _SWAP_TRIES:
+                if aside.exists() and not target.exists() and target.parent.is_dir():
+                    os.replace(aside, target)
+                raise
+            time.sleep(_SWAP_PAUSE)
 
 
 def build_store_pages(
@@ -4110,9 +4151,10 @@ def build_store_pages(
     events: Sequence[str] | None,
     others: Sequence[tuple[str, str]] = (),
 ) -> Path:
-    """Write a store's pages: every view rendered into a staging folder under the store's
-    ``ui/`` with Prove's bundle beside them, then renamed into ``ui/trace/`` last, so an
-    interrupted build leaves the previous pages and nothing of Prove's is touched. Raises
+    """Write a store's pages: every view rendered into a staging folder in the store's
+    ``.poisson/``, beside ``ui/`` and so out of the way of a rebuild of Prove's, which replaces
+    the whole of ``ui/``; with Prove's bundle beside them, then renamed into ``ui/trace/`` last,
+    so an interrupted build leaves the previous pages and nothing of Prove's is touched. Raises
     ``OSError`` where the pages cannot be written, and a refusal where the
     installed Prove lacks the bundle. Returns the index."""
     import shutil
@@ -4124,12 +4166,13 @@ def build_store_pages(
     pages.check_bundle()
     views = store_views(root, listing, events, others)
     name = root.name or Path(os.path.abspath(root)).name
-    ui = root / ".poisson" / "ui"
+    base = root / ".poisson"
+    ui = base / "ui"
     ui.mkdir(parents=True, exist_ok=True)
-    _clean_dead_page_builds(ui)
+    _clean_dead_page_builds(base, ui)
     target = ui / PAGES
-    staging = Path(tempfile.mkdtemp(prefix=f".trace-new-{os.getpid()}-", dir=ui))
-    aside: Path | None = None
+    staging = Path(tempfile.mkdtemp(prefix=f".trace-new-{os.getpid()}-", dir=base))
+    aside = base / f".trace-old-{os.getpid()}"
     try:
         mask = os.umask(0)
         os.umask(mask)
@@ -4141,20 +4184,11 @@ def build_store_pages(
             page.write_text(text, encoding="utf-8")
         for file_name, data in pages.bundle_files().items():
             (staging / file_name).write_bytes(data)
-        if target.exists():
-            aside = ui / f".trace-old-{os.getpid()}"
-            os.replace(target, aside)
-        try:
-            os.replace(staging, target)
-        except BaseException:
-            if aside is not None and not target.exists():
-                os.replace(aside, target)
-                aside = None
-            raise
+        _put_in_place(staging, target, aside)
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
-        if aside is not None and aside.exists() and target.exists():
+        if aside.exists() and target.exists():
             shutil.rmtree(aside, ignore_errors=True)
     return target / "index.html"
 

@@ -521,9 +521,9 @@ def case_id(text: str) -> str:
 #: ``demo.simulated_user`` is the older marker.
 CUSTOMER_TURN = "simulated_user.turn"
 CUSTOMER_MARKERS: tuple[str, ...] = ("poisson.simulated_user", "demo.simulated_user")
-#: The label of a handoff between agents, and the name ``import otel`` stores one under.
+#: The label of a handoff between agents, and how the name of one opens where it says to whom.
 HANDOFF = "handoff"
-_HANDOFF_TO = "handoff to "
+HANDOFF_TO = "handoff to "
 #: The operations of a tool span as Prove stores them: OpenInference's span kind, and the GenAI
 #: conventions' operation name, which Prove reads first where a span carries both.
 _TOOL_OPERATIONS = frozenset({"tool", "execute_tool"})
@@ -570,7 +570,12 @@ def agent_spans(spans: Sequence[Mapping[str, Any]]) -> Sequence[Mapping[str, Any
 
 def handoff_named(name: Any) -> bool:
     """Whether a name is a handoff's: ``handoff``, or ``handoff to`` and the agent handed to."""
-    return isinstance(name, str) and (name == HANDOFF or name.startswith(_HANDOFF_TO))
+    return isinstance(name, str) and (name == HANDOFF or name.startswith(HANDOFF_TO))
+
+
+def handoff_agent(name: str) -> str:
+    """The agent a handoff's name says was handed to; empty where it names none."""
+    return name.removeprefix(HANDOFF_TO).strip() if name.startswith(HANDOFF_TO) else ""
 
 
 def is_handoff(span: Mapping[str, Any], *, named: bool | None = None) -> bool:
