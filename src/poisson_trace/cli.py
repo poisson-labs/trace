@@ -300,8 +300,8 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             "The share of one stored run's episodes not yet failed at each step index, the\n"
             "median step of the failed ones, and where they stopped, by kind of step. An\n"
             "episode failed when its outcome is one of the --event names; finishing otherwise\n"
-            "and timing out are ends of their own, and only episodes at the capture cap are\n"
-            "censored."
+            "and timing out are ends of their own, and an episode at the capture cap counts as\n"
+            "still going up to its last recorded step."
         ),
         epilog=_example(
             "poisson-trace where previous --store prove-runs --event unsolved --at 20",
@@ -336,11 +336,14 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         "compare",
         help="a before (A) and an after (B), compared",
         description=(
-            "Two stored runs, a before (A) and an after (B), compared: the log-rank test\n"
-            "stratified by config cell over the cells both runs carry, the direction, the\n"
-            "smallest hazard ratio the design could have detected, and one of three lines:\n"
-            "different, no significant difference, or too small to tell. --max-mde-hr is the\n"
-            "largest detectable hazard ratio you accept, and it has no default."
+            "Two stored runs, a before (A) and an after (B), compared: whether, over all steps,\n"
+            "tries still running fail more or less often after the change, by the log-rank test\n"
+            "stratified by config cell over the cells both runs carry; the smallest hazard ratio\n"
+            "the design could have detected; and one of three lines: different, no significant\n"
+            "difference, or too small to tell. No significant difference means these tries would\n"
+            "have caught a change of the size asked about at least 4 times in 5, not that none\n"
+            "is there. --max-mde-hr is the largest detectable hazard ratio you accept, and it has\n"
+            "no default."
         ),
         epilog=_example(
             'poisson-trace compare "#3" previous --store prove-runs --event unsolved \\',
@@ -392,9 +395,11 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
             "with the old version as the control: how often the old version failed again with\n"
             "nothing changed, the exact stratified test, the difference with its interval, the\n"
             "smallest change the design could have detected, and one of three lines: different,\n"
-            "no significant difference, or too small to tell. An input is one config cell of the\n"
-            "sweep. Which inputs are compared has no default (--failing-from or --inputs all),\n"
-            "and neither has --max-mde."
+            "no significant difference, or too small to tell. No significant difference means the\n"
+            "whole interval is smaller than --max-mde or, where the report calls the interval\n"
+            "rough, that a drop that size would have been detected at least 4 times in 5. An\n"
+            "input is one config cell of the sweep. Which inputs are compared has no default\n"
+            "(--failing-from or --inputs all), and neither has --max-mde."
         ),
         epilog=_example(
             "poisson-trace fix-check previous latest --store prove-runs --event unsolved \\",

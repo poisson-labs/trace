@@ -229,8 +229,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   conversation to another; it has nothing to do with the `poisson-trace handover` command.
 - **Step names.** `where --by step` labels a step by the nearest name at or above its span,
   the first of: a step name (`graph.node.name` or `poisson_prove.step_name`), a tool's name
-  (`tool.name`, else the name its tool span is stored under: its `gen_ai.tool.name`, else
-  its own), `graph.node.id`,
+  (its `gen_ai.tool.name`, else its `tool.name`, else its own: the order its tool call is
+  named in), `graph.node.id`,
   `gen_ai.agent.name`, `agent.name`. A tool call takes its tool's name; a model call or a
   handoff takes its agent's. A name that is empty or only spaces names nothing, and the next
   is taken: a tool call none of whose names says anything is `tool`, and a step with no name at

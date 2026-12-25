@@ -192,7 +192,8 @@ poisson-trace fix-check humaneval-a humaneval-b --store ./store --event missed \
 
 - They started 56 min apart. Trace can't tell whether they were run side by side, so anything else that changed between them (the provider, the model behind the API, the day) may be part of the difference, in either direction.
 - Both runs name the same target (import/deepeval); Trace can't tell what differs between them, only what you tell it.
-- These results fit anything from 0.04 to 0.93 more failures per 100 tries (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which does not include a 2-point drop.
+- On these inputs, the results fit anything from 0.04 to 0.93 more failures per 100 tries (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which does not include a 2-point drop.
+- This answer is about these inputs only. More tries on them do not make it hold for other inputs.
 - Tries of the same input are counted as separate chances; here they are much alike (agreement 0.78, where 0 is no more alike than chance and 1 is identical), and if they are near copies the answer is more confident than it should be.
 - If each input failed equally often under both versions, a gap at least this big, either way, would turn up about 4 times in 100 (counting tries as independent).
 - A check of which inputs went up and which went down can't rule out chance on its own (p = 0.127 in the report), so the gap rests on case HumanEval/129@0.7 and case HumanEval/129@0.0. Without case HumanEval/129@0.7 and case HumanEval/129@0.0, the gap is 0.16 points (p = 0.47).

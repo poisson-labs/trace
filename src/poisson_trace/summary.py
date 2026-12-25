@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from poisson_trace.look import count
-from poisson_trace.report import _gap, _p, file_timed, input_words, value_words
+from poisson_trace.report import _apart, _gap, _p, file_timed, input_words, value_words
 from poisson_trace.stats import portable
 
 # How a Next that ends on a placeholder ceiling says to choose it.
@@ -31,6 +31,10 @@ SIDE_BY_SIDE = "Before putting the difference down to the version, run both side
 FRESH = (
     "Even with good estimates, about half of runs built to it end up a little too small. Make it "
     "a fresh run, judged on its own"
+)
+OTHER_INPUTS = (
+    "This answer is about these inputs only. More tries on them do not make it hold for other "
+    "inputs."
 )
 LABEL_ONLY = "That changes the label only, not the evidence."
 # the top line where no run failed in either version on the inputs compared
@@ -76,12 +80,19 @@ def num(value: float) -> str:
 
 
 def points(share: float, asked: float | None = None) -> str:
-    """A share as points, with one more decimal where rounding would make it the size asked."""
+    """A share as points, with more decimals where rounding would make it the size asked."""
     said = num(100.0 * share)
     if asked is not None and round(float(said), 6) == round(100.0 * asked, 6):
         v = abs(100.0 * share)
-        said = f"{v:.1f}" if v >= 10 else (f"{v:.2f}" if v >= 1 else f"{v:.3f}")
+        places = 1 if v >= 10 else (2 if v >= 1 else 3)
+        said = f"{v:.{_apart(v, 100.0 * asked, places)}f}"
     return said
+
+
+def gap(value: float) -> str:
+    """An observed difference in points: ``num``, with its decimal kept from 10 up."""
+    v = abs(value)
+    return f"{v:.1f}".removesuffix(".0") if round(v, 1) >= 10 else num(v)
 
 
 def a_or_an(number: str) -> str:
@@ -114,14 +125,15 @@ def inputs(n: int) -> str:
     return f"{count(n)} {'input' if n == 1 else 'inputs'}"
 
 
-def range_words(lo: float, hi: float) -> str:
-    """A range of differences as failures per 100 tries."""
-    low, high = 100.0 * lo, 100.0 * hi
-    if low < 0.0 < high:
-        return f"anything from {num(low)} fewer failures per 100 tries to {num(high)} more"
-    if high <= 0.0:
-        return f"anything from {num(high)} to {num(low)} fewer failures per 100 tries"
-    return f"anything from {num(low)} to {num(high)} more failures per 100 tries"
+def range_words(lo: float, hi: float, asked: float) -> str:
+    """A range of differences as failures per 100 tries, neither end printed as the size asked
+    unless it is that size."""
+    low, high = points(lo, asked), points(hi, asked)
+    if lo < 0.0 < hi:
+        return f"anything from {low} fewer failures per 100 tries to {high} more"
+    if hi <= 0.0:
+        return f"anything from {high} to {low} fewer failures per 100 tries"
+    return f"anything from {low} to {high} more failures per 100 tries"
 
 
 def chance(p: float) -> str:
@@ -446,9 +458,9 @@ def _shared_caveats(p: _Pair) -> list[str]:
     elif d["_reliable"]:
         kept = "does not include" if lo > -p.ceiling else "includes"
         said.append(
-            f"These results fit {range_words(lo, hi)} (ranges built this way hold the true "
-            f"difference about {d['_level']:g} times in 100, if tries are independent), which "
-            f"{kept} {a_or_an(p.asked)} {p.asked}-point drop."
+            f"On these inputs, the results fit {range_words(lo, hi, p.ceiling)} (ranges built "
+            f"this way hold the true difference about {d['_level']:g} times in 100, if tries are "
+            f"independent), which {kept} {a_or_an(p.asked)} {p.asked}-point drop."
         )
     elif d.get("_none_failed"):
         # nothing failed, so there is no drop in these results to fit: say what could still
@@ -463,9 +475,11 @@ def _shared_caveats(p: _Pair) -> list[str]:
             "the range and the test disagree" if w.endswith("disagree") else w for w in d["_rough"]
         ]
         said.append(
-            f"These results fit {range_words(lo, hi)}, but that range is only a rough guide here "
-            f"and may be off either way ({and_list(why)}): don't use it to rule sizes in or out."
+            f"On these inputs, the results fit {range_words(lo, hi, p.ceiling)}, but that range "
+            f"is only a rough guide here and may be off either way ({and_list(why)}): "
+            "don't use it to rule sizes in or out."
         )
+    said.append(OTHER_INPUTS)
     if d["limits"]["rise"] is None:
         said.append(
             "This design is weak at spotting the new version failing more: even if it failed every "
@@ -498,6 +512,21 @@ def _shared_caveats(p: _Pair) -> list[str]:
     return said
 
 
+def _stand_out(p: _Pair, less: float = 0.0) -> str:
+    """A clause for the inputs the per-input check flags that the first word does not speak
+    for: every flagged input, or under a difference (``less`` is its sign) those that moved
+    against it. Empty where there is none."""
+    said = []
+    for word, sign in (("more", 1.0), ("less", -1.0)):
+        held = [r for r in p.flagged if r["change"] * sign > 0.0 and sign * less <= 0.0]
+        if held:
+            said.append(
+                f"{inputs(len(held))} clearly failed {word} in the new version "
+                f"({inputs_named([r['config'] for r in held])})"
+            )
+    return "; " + " and ".join(said) if said else ""
+
+
 def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[str]]:
     d = p.d
     diff = d["difference"]
@@ -518,7 +547,7 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
             + (f" (here they are {how} alike)" if how is not None else "")
         )
     head += (", " + " and ".join(conditions) + ".") if conditions else "."
-    per_100 = f"{num(100.0 * diff['points'])} {word} per 100 tries"
+    per_100 = f"{gap(100.0 * diff['points'])} {word} per 100 tries"
     if small:
         per_100 += (
             f"; the {p.asked} points you set was for a drop, not a rise"
@@ -544,7 +573,7 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
             "; the one you gave as new started first, so if you swapped them, the newer run failed "
             + ("less" if more else "more")
         )
-    answer = f"{head} {p.counts} ({per_100}){carried}."
+    answer = f"{head} {p.counts} ({per_100}){carried}{_stand_out(p, diff['points'])}."
     sentence = (
         f"the new version failed {'slightly ' if small else ''}{'more' if more else 'less'} often"
     )
@@ -562,7 +591,7 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
             who = inputs_named(named)
             other = " the other way" if without * diff["points"] < 0 else ""
             line += (
-                f"{who}. Without {who}, the gap is {num(100.0 * without)} points{other} "
+                f"{who}. Without {who}, the gap is {gap(100.0 * without)} points{other} "
                 f"(p = {two_figures(unconfirmed['p_without'])})."
             )
         else:
@@ -570,8 +599,8 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
         caveats.append(line)
     if small and lo is not None and hi is not None:
         caveats.append(
-            f"The whole range is at most {num(100.0 * max(-lo, hi))} points, under the {p.asked} "
-            "points you set"
+            f"The whole range is at most {points(max(-lo, hi), p.ceiling)} points, under the "
+            f"{p.asked} points you set"
             + (" (you set it for a drop; this is a rise)" if more else "")
             + ", if tries of an input are independent."
         )
@@ -614,9 +643,9 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
     if d.get("_none_failed") and d["_decided_by"] == "range":
         # no run failed in either version: there is no gap, and no input that moved to list
         answer = (
-            f"Neither version failed. {p.counts}; the results fit "
-            f"{range_words(diff['lo'], diff['hi'])}, so a change of {p.asked} points or more "
-            "either way does not fit them (if tries of an input are independent)."
+            f"Neither version failed. {p.counts}; on these inputs, the results fit "
+            f"{range_words(diff['lo'], diff['hi'], p.ceiling)}, so a change of {p.asked} points "
+            "or more either way does not fit them (if tries of an input are independent)."
         )
         nxt = (
             f"If a change inside that range matters to you, {bigger}, then run "
@@ -626,9 +655,10 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
     if d["_decided_by"] == "range":
         sentence = "the gap could be chance"
         answer = (
-            f"No clear change. {p.counts}; the results fit {range_words(diff['lo'], diff['hi'])}, "
-            f"so a change of {p.asked} points or more either way does not fit them (if tries of an "
-            "input are independent)."
+            f"No clear change. {p.counts}; on these inputs, the results fit "
+            f"{range_words(diff['lo'], diff['hi'], p.ceiling)}, so a change of "
+            f"{p.asked} points or more either way does not fit them (if tries of an input are "
+            f"independent){_stand_out(p)}."
         )
         if block["together"] == 1:
             return sentence, answer, f"See which inputs moved: `{changes}`.", changes, caveats
@@ -639,10 +669,10 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
         return sentence, answer, nxt, "poisson-trace fix-check --help", caveats
     drop = points(limits["drop"], p.ceiling)
     seen = 100.0 * diff["points"]
-    gap = ""
+    between = ""
     if num(seen) not in ("0.00", "0.0"):
-        size = num(seen)
-        gap = (
+        size = gap(seen)
+        between = (
             f", {a_or_an(size)} {size}-point {'drop' if seen < 0 else 'rise'} that could be chance"
         )
     if p.weak:
@@ -667,7 +697,10 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             "its range is too rough here to say which sizes fit, though by Trace's rough estimate "
             f"it would catch a drop of {drop} points or more 4 times in 5"
         )
-    answer = f"No clear change, but this run says little. {p.counts}{gap}; {estimate}."
+    answer = (
+        f"No clear change, but this run says little. {p.counts}{between}; {estimate}"
+        f"{_stand_out(p)}."
+    )
     nxt = (
         "Plan a bigger run with your own harness (more tries per input on both versions), then run "
         "`poisson-trace fix-check` on it."
@@ -683,10 +716,13 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     lo, hi = diff["lo"], diff["hi"]
     ruled_out = d.get("_drop_ruled_out") is not None and lo is not None and hi is not None
     clean = bool(d.get("_none_failed") and d["_reliable"]) and lo is not None and hi is not None
+    fit = ""
+    if lo is not None and hi is not None:
+        fit = f"on these inputs, they fit {range_words(lo, hi, p.ceiling)}"
+        fit += " (if tries of an input are independent)"
     if clean:
         # no run failed in either version: the range is what is too wide, not a drop too small
         sentence = f"{NEITHER_FAILED}, on too few tries to rule out {article} {asked}-point change"
-        fit = f"they fit {range_words(lo, hi)} (if tries of an input are independent)"
         if ruled_out:
             answer = (
                 f"Can't tell yet. {p.counts}; {fit}: a drop of {asked} points or more does not "
@@ -719,15 +755,14 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             "does not fit the results"
         )
         answer = (
-            f"Can't tell yet. {p.counts}; they fit {range_words(lo, hi)} (if tries of an input are "
-            f"independent): a drop of {asked} points or more does not fit them, but a rise of "
-            f"{asked} or more still does"
+            f"Can't tell yet. {p.counts}; {fit}: a drop of {asked} points or more does not "
+            f"fit them, but a rise of {asked} or more still does"
         )
     elif d["_decided_by"] == "range" and d["_tries_enough"]:
         sentence = f"the results still fit {article} {asked}-point drop"
         answer = (
-            f"Can't tell yet. {p.counts}; they fit {range_words(lo, hi)} (if tries of an input are "
-            f"independent), so a drop of {asked} points or more still fits them"
+            f"Can't tell yet. {p.counts}; {fit}, so a drop of {asked} points or more still "
+            "fits them"
         )
     else:
         sentence = f"too few tries to see {article} {asked}-point drop"
@@ -741,7 +776,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
         )
     if p.no_outcome_gap:
         answer += "; the gap is no bigger than the gap in tries with no outcome"
-    answer += "."
+    answer += _stand_out(p) + "."
     follows: str | None = None
     selecting = d["_failing_from"]
     n = held["compared"]
@@ -877,6 +912,37 @@ def fix_check(d: Mapping[str, Any], verdict: str, changes: str) -> Plain:
 # ---------- compare ----------
 
 
+# compare's ratio is rough where more than this share of the tries still going fail at one step
+MANY_AT_ONE_STEP = 0.1
+
+
+def _without_failing(ends: Mapping[str, Any], held: tuple[int, int], often: str, unit: str) -> str:
+    """What besides failures can make this difference, as a sentence: passing tries that ended
+    sooner in the version that fails more often, since a try counts only up to its last step,
+    and more tries timed out in one version. Empty where neither is so."""
+    a, b = ends["a"], ends["b"]
+    causes = []
+    if a["passing"] is not None and b["passing"] is not None:
+        before, after = f"{a['passing']:.1f}", f"{b['passing']:.1f}"
+        if before != after and (b["passing"] < a["passing"]) == (often == "more"):
+            word = "sooner" if often == "more" else "later"
+            causes.append(
+                f"passing tries ended {word} after the change ({unit} {after} on average, "
+                f"{before} before)"
+            )
+    if a["timed_out"] * held[1] != b["timed_out"] * held[0]:
+        side = "after" if b["timed_out"] * held[0] > a["timed_out"] * held[1] else "before"
+        causes.append(
+            f"more tries timed out {side} the change ({count(b['timed_out'])} after, "
+            f"{count(a['timed_out'])} before)"
+        )
+    if not causes:
+        return ""
+    said = " and ".join(causes)
+    alone = "that" if len(causes) == 1 else "either"
+    return f" {said[0].upper()}{said[1:]}; {alone} alone can cause this result."
+
+
 def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     """compare's plain parts. ``fix_check`` is the command that compares the two runs' failure
     shares, without its ceiling."""
@@ -894,7 +960,8 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     )
     cells = c["cells"]
     excluded = c["excluded_cells"]
-    each = f"{count(na)} tries each" if na == nb else f"{count(na)} tries before, {count(nb)} after"
+    each = f"{tries(na)} each" if na == nb else f"{tries(na)} before, {count(nb)} after"
+    these, each_of = ("this input", "") if cells == 1 else (f"these {inputs(cells)}", "each of ")
     where = (
         f"on the same {inputs(cells)}"
         if not excluded["a_only"] and not excluded["b_only"]
@@ -936,13 +1003,14 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         else "these tries carry no information on that rate, so Trace can't say what change they "
         "would catch"
     )
-    later = c["observed_a"] > c["expected_a"]
+    often = "less" if c["observed_a"] > c["expected_a"] else "more"
     if verdict == "different":
-        sentence = f"failures come {'later' if later else 'sooner'} after the change"
+        sentence = f"over all {unit}s, tries still running fail {often} often after the change"
         answer = (
-            f"Failures come {'later' if later else 'sooner'}. {counts}; if each input failed "
+            f"{sentence[0].upper()}{sentence[1:]}. {counts}; if each input failed "
             "equally often under both versions, a gap at least this big, either way, would turn up "
             f"{chance(c['p'])} (counting tries as independent){estimate}."
+            + _without_failing(d["_ends"], (na, nb), often, unit)
         )
     elif verdict == "no significant difference":
         sentence = "the gap could be chance"
@@ -955,12 +1023,12 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     g = c.get("guidance")
     if verdict == "too small to tell" and g is not None and g["repeats"] is not None:
         nxt = (
-            f"Run each version {count(g['repeats'])} times on each of these {inputs(cells)} with "
-            "your own harness, then run `poisson-trace compare` on the two new runs."
+            f"Run each version {count(g['repeats'])} times on {each_of}{these} with your own "
+            "harness, then run `poisson-trace compare` on the two new runs."
         )
     elif verdict == "too small to tell":
         nxt = (
-            f"No number of tries per input on these {inputs(cells)} reaches a {asked}-fold change; "
+            f"No number of tries per input on {these} reaches a {asked}-fold change; "
             "plan a run on more inputs with your own harness, then run `poisson-trace compare` "
             "on it."
         )
@@ -973,6 +1041,13 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     caveats = [when_they_ran([a, b], d.get("_gap_seconds"))]
     if targets[0] == targets[1]:
         caveats.append(same_target(targets[0]))
+    share = d["_step_share"]
+    if c["hazard_ratio"] is not None and share is not None and share > MANY_AT_ONE_STEP:
+        caveats.append(
+            f"Read the {c['hazard_ratio']:.2f} as a rough figure. At a {unit} where tries fail, "
+            f"about {round(100 * share)} in 100 of the tries still going fail at once, and that "
+            "many can make the change look bigger than it is."
+        )
     caveats.append(
         f"A try that finished without failing counts as still going up to its last {unit}, so this "
         "mixes how often and how early tries fail. Tries of the same input are counted as separate "
@@ -985,7 +1060,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
             "failure counts."
         )
     caveats.append(
-        "This asks whether failures come sooner or later among tries still going. Whether a "
+        f"This asks whether tries still going fail more or less often over all {unit}s. Whether a "
         "version fails more often overall is fix-check's question, and on the same two runs the "
         "two can read differently."
     )

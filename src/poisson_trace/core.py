@@ -2466,6 +2466,8 @@ def where(ns: argparse.Namespace) -> Counted:
             "hi": None if band is None else band.timed_out[1],
         },
         "_half_step": aj.half(),
+        # the inputs the bands are drawn from
+        "_inputs": len({p.config_hash for p in placement.rows}),
         "_last_step": int(index_steps.max()) if len(index_steps) else None,
     }
     check = declaration_check(manifest, frame)
@@ -2605,6 +2607,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         information_limit,
         logrank_stratified,
         one_step,
+        step_share,
     )
 
     store, index = _named(ns)
@@ -2739,22 +2742,27 @@ def compare(ns: argparse.Namespace) -> Counted:
     # the limit from the log-rank's own information over the common cells
     mde = information_limit(lr.variance, alpha=ns.alpha)
     estimate = one_step(lr)
+    unit = summary.unit_of({"t_unit": manifest_a.t_unit})
+    # the document's direction keeps these words: programs that read it look for them
     if lr.observed_a < lr.expected_a:
         direction = "runs die later in A (before) than in B (after): runs die earlier in B"
-        in_b = "earlier"
+        often = "more"
     elif lr.observed_a > lr.expected_a:
         direction = "runs die earlier in A (before) than in B (after): runs die later in B"
-        in_b = "later"
+        often = "less"
     else:
         direction = "no direction"
-        in_b = "neither earlier nor later"
+        often = ""
+    # and the report's lines say what the test found
+    found = (
+        f"over all {unit}s, tries still running fail {often} often in B (after) than in A (before)"
+        if often
+        else direction
+    )
     p_text = f"{lr.p:.3f}" if lr.p >= 0.001 else f"{lr.p:.2e}"
     if lr.p < ns.alpha:
         verdict = "different"
-        sentence = (
-            f"runs die {in_b} in B (after) than in A (before) "
-            f"(log-rank, stratified by cell, p = {p_text})"
-        )
+        sentence = f"{found} (log-rank, stratified by cell, p = {p_text})"
         verdict_line = f"different: {sentence}"
     elif mde is not None and mde <= ns.max_mde_hr:
         verdict = "no significant difference"
@@ -2804,8 +2812,8 @@ def compare(ns: argparse.Namespace) -> Counted:
         per.append(
             {
                 "cause": k,
-                "deaths_a": portable.isum(1 for p in rows_a if p.died and p.cause == k),
-                "deaths_b": portable.isum(1 for p in rows_b if p.died and p.cause == k),
+                "deaths_a": portable.isum(1 for p in common_a if p.died and p.cause == k),
+                "deaths_b": portable.isum(1 for p in common_b if p.died and p.cause == k),
                 "statistic": lr_k.statistic,
                 "p": lr_k.p,
                 "q": None,
@@ -2867,6 +2875,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         "cannot_say": list(CANNOT_SAY),
         "_observed_b": float(portable.isum(p.died for p in common_b)),
         "_deaths_common": deaths_common,
+        "_direction": found,
         "_verdict_line": verdict_line,
         "_same_salt": manifest_a.run_salt == manifest_b.run_salt,
         "_event_notes": notes,
@@ -2882,6 +2891,11 @@ def compare(ns: argparse.Namespace) -> Counted:
             arm: {"tries": len(rows), "failed": portable.isum(1 for p in rows if p.died)}
             for arm, rows in (("a", common_a), ("b", common_b))
         },
+        # for the summary: how each run's tries that did not fail ended, over the common cells
+        "_ends": {"a": _ends_of(common_a), "b": _ends_of(common_b)},
+        # for the summary: the share of the tries still going that fail at a step, over the
+        # common cells of both runs, each step weighted by its failures
+        "_step_share": step_share([(p.index, p.died) for p in [*common_a, *common_b]]),
         "_gap_seconds": _gap_between(run_a, manifest_a, run_b, manifest_b),
         "_matching": _per_cell(common_a) == _per_cell(common_b),
         # for the summary: when a try counts as failed in each run
@@ -2927,6 +2941,16 @@ def _per_cell(rows: Sequence[Any]) -> dict[str, tuple[int, int]]:
         n, died = held.get(p.config_hash, (0, 0))
         held[p.config_hash] = (n + 1, died + int(p.died))
     return held
+
+
+def _ends_of(rows: Sequence[Any]) -> dict[str, Any]:
+    """How placed tries ended without failing: the average last step of those that finished,
+    None where none did, and how many timed out."""
+    finished = [int(p.index) for p in rows if p.reason == "ended"]
+    return {
+        "passing": portable.isum(finished) / len(finished) if finished else None,
+        "timed_out": portable.isum(1 for p in rows if p.reason == "timed out"),
+    }
 
 
 def _gap_between(run_a: Any, manifest_a: Any, run_b: Any, manifest_b: Any) -> float | None:
@@ -3300,7 +3324,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         verdict_line = f"different: {sentence}"
     elif reliable:
         decided = "range"
-        span = _range_text(lo, hi, ns.alpha)
+        span = _range_text(lo, hi, ns.alpha, ns.max_mde)
         if inside:
             verdict = "no significant difference"
             sentence = f"{p_is}; {span}, lies inside ±{asked}"
@@ -3474,13 +3498,17 @@ def fix_check(ns: argparse.Namespace) -> Counted:
     return counted
 
 
-def _range_text(lo: float | None, hi: float | None, alpha: float) -> str:
-    """``the 95% range, -6.0 to +8.1 points``, at the level the range was computed at."""
-    from poisson_trace.report import _points
+def _range_text(lo: float | None, hi: float | None, alpha: float, asked: float) -> str:
+    """``the 95% range, -6.0 to +8.1 points``, at the level the range was computed at; an end
+    that would print as the size asked, plus or minus, is given the decimals that tell them
+    apart."""
+    from poisson_trace.report import _apart, _points
 
     assert lo is not None and hi is not None
     places = 2 if all(abs(100.0 * x) < 1.0 for x in (lo, hi)) else 1
-    low, high = (_points(x, signed=True, places=places) for x in (lo, hi))
+    low, high = (
+        _points(x, signed=True, places=_apart(100.0 * x, 100.0 * asked, places)) for x in (lo, hi)
+    )
     return f"the {100.0 * (1.0 - alpha):g}% range, {low} to {high} points"
 
 
@@ -3575,8 +3603,8 @@ def _fix_check_next(
     again = "then poisson-trace fix-check on the two new runs"
     if guidance["repeats"] is not None:
         return (
-            f"run {count(guidance['repeats'])} repeats per arm on these {count(inputs)} "
-            f"{'input' if inputs == 1 else 'inputs'}, {again}"
+            f"run {count(guidance['repeats'])} repeats per arm on "
+            f"{'this input' if inputs == 1 else f'these {count(inputs)} inputs'}, {again}"
         )
     if guidance["inputs"] is not None:
         return f"run {count(guidance['inputs'])} inputs like these at the present repeats, {again}"

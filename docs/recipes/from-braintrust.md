@@ -92,9 +92,9 @@ ok  3 of 9 tries failed; each one's last step was another kind of step (not nece
 
 With `BRAINTRUST_API_KEY` set, an address goes where the file went: `braintrust:`, the project's name, a slash and the experiment's name. The pull saves a copy of what
 Braintrust returned under the store, in `.poisson/raw/`, with the input and output text left out,
-and reads that copy as it reads a file. On this page the pull is answered from Braintrust's own
-answers, saved with the example files, so it needs no key and no network. With your key the
-same command asks Braintrust.
+and reads that copy as it reads a file. What this page prints comes from Braintrust's own
+answers, saved with the example files. To run the pull yourself you need your own key and an
+experiment of yours; without a key it stops and says so.
 
 <!-- command pull -->
 ```

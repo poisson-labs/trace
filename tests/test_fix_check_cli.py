@@ -803,7 +803,7 @@ def test_tr63_no_banned_word_in_any_output(tmp_path: Path, two_run_store) -> Non
 # ---------- TR64 ----------
 
 
-def test_tr64_the_six_sentences_under_every_report() -> None:
+def test_tr64_the_seven_sentences_under_every_report() -> None:
     from poisson_trace.paired import CANNOT_SAY, LEFT_OUT
 
     assert CANNOT_SAY == CANNOT_SAY_LINES

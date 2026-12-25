@@ -75,7 +75,7 @@ FIX_CASES = {
 # the first line's sentence is plain; the bold line
 # inside the report keeps the technical sentence, and both carry the verdict word
 COMPARE_FIRST = {
-    "different": "failures come later after the change",
+    "different": "over all steps, tries still running fail less often after the change",
     "no significant difference": "the gap could be chance",
     "too small to tell": "too few failures to see a 1.3-fold change",
 }

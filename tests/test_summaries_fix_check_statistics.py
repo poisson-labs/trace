@@ -280,8 +280,8 @@ def test_tf15_s10_the_one_sided_answer_on_a_reliable_range() -> None:
         "too few tries to see a 7.5-point drop by Trace's rule; a drop that size does not fit the results",
     )
     assert summary(out)["Answer"] == (
-        "Can't tell yet. The new version failed 112 of 200 tries and the old 110 of 200; they fit anything "
-        "from 6.0 fewer failures per 100 tries to 8.1 more (if tries of an input are independent): a drop of "
+        "Can't tell yet. The new version failed 112 of 200 tries and the old 110 of 200; on these inputs, they fit "
+        "anything from 6.0 fewer failures per 100 tries to 8.1 more (if tries of an input are independent): a drop of "
         "7.5 points or more does not fit them, but a rise of 7.5 or more still does."
     )
     d = _json(fix_check(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, *ALL, "--max-mde", "0.075", "--json"))

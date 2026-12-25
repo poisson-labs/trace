@@ -22,7 +22,8 @@ steps
   header's count of it.
 - TS-6: the curve is ``steps`` where something died: the same steps, ``at_risk == reached`` and
   ``died == ends.died``.
-- TS-7: each cause's deaths are its ``died_by`` counts summed; ``per_cause`` likewise per side.
+- TS-7: each cause's deaths are its ``died_by`` counts summed; ``per_cause`` counts them per side
+  over the inputs both runs hold, as the comparison above it does.
 - TS-8: ``median_step`` is the step where the running deaths reach ``(D - 1) // 2 + 1``.
 - TS-9: ``died_by`` never passes ``labels`` for a label, and the labels sum to ``reached``.
 - TS-10: ``--by`` moves only ``died_by`` and ``labels``; the labels are kinds, or step names and
@@ -273,14 +274,20 @@ def test_ts_7_each_cause_has_the_deaths_its_label_has_over_the_steps(run: str, b
 
 @pytest.mark.parametrize("by", ["kind", "step"])
 @pytest.mark.parametrize("pair_", list(COMPARE_RUNS))
-def test_ts_7_compare_per_cause_has_each_side_s_deaths_over_its_steps(pair_: str, by: str) -> None:
+def test_ts_7_compare_per_cause_has_each_side_s_deaths_over_the_inputs_both_hold(pair_: str, by: str) -> None:
     document = doc(compare_argv(pair_, "--by", by))
-    for side in ("a", "b"):
-        sums: Counter[str] = Counter()
+    runs = dict(zip(("a", "b"), COMPARE_RUNS[pair_][1:], strict=True))
+    shared = {r.config_hash for r in placed_rows(runs["a"])} & {r.config_hash for r in placed_rows(runs["b"])}
+    for side, run in runs.items():
+        stepped: Counter[str] = Counter()
         for s in document["steps"][side]:
             for d in s["died_by"]:
-                sums[d["label"]] += d["count"]
-        assert {c["cause"]: c[f"deaths_{side}"] for c in document["per_cause"] if c[f"deaths_{side}"]} == dict(sums), side
+                stepped[d["label"]] += d["count"]
+        every, both = (Counter(label(leaves(r.spans)[-1], r.spans, by) for r in placed_rows(run)
+                               if placed(run, r)[0] == "died" and (r.config_hash in shared or not only))
+                       for only in (False, True))
+        assert stepped == every, side
+        assert {c["cause"]: c[f"deaths_{side}"] for c in document["per_cause"] if c[f"deaths_{side}"]} == dict(both), side
 
 
 @pytest.mark.parametrize("run", ALL)

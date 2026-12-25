@@ -68,7 +68,7 @@ too small to tell  too few tries to see a 10-point drop
 
 The fine-tuned model missed the cut a little less often, and these rows are too few to tell
 that from chance at the size asked for. The report's Guidance section says how many repeats of
-each question, or how many more questions, would settle it. The
+each question, or how many more questions, to run next. The
 [Ragas page](../integrations/ragas.md) reads the same two tables on their other two scores and
 has every flag.
 

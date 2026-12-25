@@ -15,10 +15,14 @@ whether each try failed, and work on any run.
 `compare` and `fix-check` end in one of three:
 
 - *different*: the test says the two runs differ, at the level `--alpha` sets (default 0.05).
-- *no significant difference*: the test does not say so, and the tries were enough to rule
-  out a change of the size you asked about.
-- *too small to tell*: the test does not say so, and the tries were not enough to rule that
-  size out. The report says how many more would be.
+- *no significant difference*: the test does not say so, and the tries were enough by the
+  command's own rule. In `compare`: these tries would have caught a change of the size you
+  asked about at least 4 times in 5. It does not say a change that size is impossible, and the
+  printed range may still hold one. In `fix-check`: the whole range of differences the results
+  fit is smaller than the size you asked about; where the report calls that range rough, it
+  means what it means in `compare`, for a drop.
+- *too small to tell*: the test does not say so, and the tries were not enough by that rule.
+  Where more tries would be, the report says how many.
 
 The size you ask about has no default, because only you know what change would matter. It is
 `--max-mde` on `fix-check` and `--max-mde-hr` on `compare`. Choose it before you look at a
@@ -37,7 +41,7 @@ ends in one of these ways:
 | failed | its outcome is one of the failures you named | a failure at its last step |
 | ended | it finished with any other outcome | leaves the curve at its last step, as an end of its own |
 | timed out | it has no outcome and Prove marked a timeout | leaves the curve at its last step, as an end of its own |
-| capped | its trace reached the recorder's limit on steps | censored at its last step: what came after is unknown |
+| capped | its trace reached the recorder's limit on steps | counted as still going up to its last step: what came after is unknown |
 | left out | it has no trace, an unreadable one, or no outcome and no timeout | not on the curve; counted by reason |
 
 The curve is the share of tries that had not failed by each step, by the Aalen–Johansen
@@ -50,9 +54,9 @@ The bands are a bootstrap: the inputs are drawn again with replacement, `--boot`
 (default 1,000), and the middle 95% of the results is the band. `--seed` (default 0) fixes the
 draws, so the same command prints the same band. Tries of one input are drawn together.
 
-## `compare`: sooner or later, between two runs
+## `compare`: how often tries still going fail, between two runs
 
-`compare` asks whether, step by step, tries still going fail at a different rate in one run
+`compare` asks whether, over all steps, tries still going fail at a different rate in one run
 than in the other. The test is the log-rank test, stratified by input, over the inputs both
 runs hold. It prints the hazard ratio of the after run against the before run with a 95%
 range, and the smallest ratio the test could have caught 4 times in 5 (80% power).
@@ -62,9 +66,16 @@ significant difference* when that smallest ratio is at or under `--max-mde-hr`, 
 to tell* when it is above. The same test is run for each kind of step on its own, and those
 are corrected together by the Benjamini–Hochberg rule.
 
-This is a question about when tries fail, not how often. A version whose tries finish sooner
-can differ in one and not in the other, which is why the report points to `fix-check` for the
-second question.
+This is a question about the tries still going, over all steps, not about how many fail in all.
+A try counts only up to its last step. So a version whose passing tries finish sooner can read
+as failing more often over all steps with the same number of failures, and one with more
+timeouts can read as failing less often. When the passing tries of the two runs differ in
+length that way, or one run timed out more, the report says that alone can cause the result.
+It points to `fix-check` for whether a version fails more often overall.
+
+The ratio is a rough figure on short tries. Where many of the tries still going fail at the
+same step, it can make a change look bigger than it is. The report says so when, counting each
+step by its failures, more than one in ten of the tries still going fail at a step.
 
 ## `fix-check`: fewer failures, with a control
 
@@ -99,7 +110,13 @@ neither the old nor the new run, because its failures on those inputs are there 
 - **The limit** is the smallest drop in the share of failures that the test would have caught
   4 times in 5, in points. It is printed under every verdict.
 - **The guidance** under a *too small to tell* is worked out by the same rule that stated the
-  limit, so the number of repeats it suggests is the number that would have passed.
+  limit: the repeats it suggests are the number that brings the limit to the size you asked
+  about, at the failure rates these runs had. A run built to them can still read *too small to
+  tell*, because its own rates will differ a little.
+- **The measures.** With `--measures`, each of time, length, tokens and cost has a verdict of
+  its own. When more than 20 inputs changed, its chance figure comes from random draws, and
+  the draws start from the two runs' names. Where that figure is close to the line, the
+  verdict can depend on the names: the same numbers under other names can read the other way.
 
 What is counted, and what is left out:
 
@@ -119,9 +136,9 @@ that times out where the old one failed, so the count is printed for each versio
 
 `changes` runs the Fisher exact test on each input by itself, old against new, and then
 corrects all the inputs together by the Benjamini–Hochberg rule at `--alpha`, so that of the
-inputs it flags, about one in twenty at most is a false alarm. The report also says what this
-design could not have flagged: with few repeats of an input, even a complete flip cannot stand
-out, and an input with no flag is not an input that did not change.
+inputs it flags, about one in twenty at most is a false alarm, on average. The report also
+says what this design could not have flagged: with few repeats of an input, even a complete
+flip cannot stand out, and an input with no flag is not an input that did not change.
 
 ## A try the harness failed
 

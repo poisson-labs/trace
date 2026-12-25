@@ -13,11 +13,12 @@ from poisson_trace.look import count
 from poisson_trace.stats import portable
 
 CANNOT_SAY: tuple[str, ...] = (
-    "The step index is where the run stopped, not why. A run that died at a tool step may "
+    "The step index is where the run stopped, not why. A run that failed at a tool step may "
     "have gone wrong three steps earlier.",
-    "Capped runs are censored at their last recorded step. If they would have died soon after, "
-    "the curve is optimistic by that much. A run that timed out ends where it stopped, counted "
-    "beside the kinds and not as a death; the header counts both.",
+    "A capped run is one whose recording hit the limit on steps, so what it did next is not "
+    "known. If it would have failed soon after, the share failed is higher than shown. A run "
+    "that timed out ends where it stopped, counted beside the kinds and not as a failure; the "
+    "header counts both.",
     "Excluded rows are not on the curve; the header counts them by reason.",
     "On one run, this is a description. Only a comparison of two stored runs on the same "
     "cells says whether anything moved, and only within what it could not have detected.",
@@ -25,18 +26,40 @@ CANNOT_SAY: tuple[str, ...] = (
 
 CURVE_CAPTION = (
     "Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of "
-    "their own, and only capped tries are censored; band: bootstrap 95%, resampling inputs, "
-    "B = {b}, seed = {seed}"
+    "their own, and a capped try is followed up to its last recorded step; {band}"
 )
 AJ_CAPTION = (
     "Aalen–Johansen: each kind's share of tries failed by {last}, and the share that timed "
-    "out; band: bootstrap 95%, resampling inputs, B = {b}, seed = {seed}"
+    "out; {band}"
 )
-SVG_CURVE_CAPTION = "Aalen–Johansen share not yet failed; band: bootstrap 95%, resampling inputs"
+SVG_CURVE_CAPTION = (
+    "Aalen–Johansen share not yet failed; band: bootstrap 95%, resampling inputs ({n} here)"
+)
 SVG_CAUSE_CAPTION = (
     "Aalen–Johansen share failed by kind; band at the last failure: bootstrap 95%, resampling "
     "inputs, B = {b}, seed = {seed}"
 )
+# under this many inputs, a band drawn by resampling them is narrower than it should be
+FEW_INPUTS = 10
+
+
+#: What a band drawn on under ``FEW_INPUTS`` inputs is, and what stands for one of a single input
+TOO_FEW = f"with under {FEW_INPUTS} inputs it is too narrow to rely on"
+NO_BAND = "no band: it would come from resampling inputs, and there is only 1"
+
+
+def _band_words(d: Mapping[str, Any]) -> str:
+    """How ``where``'s bands were made and on how many inputs, and that they are too narrow to
+    rely on where the inputs are few; with one input there is no band."""
+    n = d["_inputs"]
+    if n == 1:
+        return NO_BAND
+    boot = d["bootstrap"]
+    said = (
+        f"band: bootstrap 95%, resampling inputs ({count(n)} here), B = {count(boot['b'])}, "
+        f"seed = {boot['seed']}"
+    )
+    return f"{said}; {TOO_FEW}" if n < FEW_INPUTS else said
 
 
 def _unit(run: Mapping[str, Any]) -> str:
@@ -49,8 +72,8 @@ LOGRANK_CAPTION = (
     "(excluded: {a_only} in A only, {b_only} in B only), unpaired{salt}; α = {alpha}"
 )
 PER_CAUSE_CAPTION = (
-    "cause-specific log-rank, stratified by config cell, deaths of other {what} censored at "
-    "their step; Benjamini–Hochberg at q = {alpha}"
+    "cause-specific log-rank, stratified by config cell, a try that failed at another {what} "
+    "counted as still going up to its last step; Benjamini–Hochberg at q = {alpha}"
 )
 MDE_LINE = (
     "could not have detected a hazard ratio below {mde} (from the log-rank's own information, "
@@ -278,6 +301,16 @@ def _points(x: float, *, signed: bool = False, places: int | None = None) -> str
     return f"{value:+.{places}f}" if signed and value != 0.0 else f"{value:.{places}f}"
 
 
+def _apart(value: float, asked: float, places: int) -> int:
+    """The decimals ``value`` prints with: ``places``, or as many more as keep it, either sign,
+    from printing as ``asked`` when it is another number."""
+    while places < 6 and f"{abs(value):.{places}f}" == f"{asked:.{places}f}" and (
+        abs(abs(value) - asked) > 1e-9
+    ):
+        places += 1
+    return places
+
+
 def _percent(x: float) -> str:
     return f"{100.0 * x:.1f}%"
 
@@ -487,10 +520,9 @@ class WhereReport:
             lines += ["", d["note"], "", *_cannot_say_lines(), ""]
             return "\n".join(lines)
         unit = _unit(run)
-        boot = d["bootstrap"]
-        b, seed = count(boot["b"]), boot["seed"]
+        one = d["_inputs"] == 1
         lines += ["", f"## Share not yet failed, by {unit}", ""]
-        lines += [CURVE_CAPTION.format(b=b, seed=seed) + ".", ""]
+        lines += [CURVE_CAPTION.format(band=_band_words(d)) + ".", ""]
         lines += [
             f"| {unit} | at risk | failed | not yet failed | 95% band |",
             "|---|---|---|---|---|",
@@ -499,10 +531,10 @@ class WhereReport:
             lines.append(
                 f"| {count(row['step'])} | {count(row['at_risk'])} | {count(row['died'])} | "
                 f"{_f(row['survival'])} | "
-                f"{_band(row['lo'], row['hi'])} |"
+                f"{'–' if one else _band(row['lo'], row['hi'])} |"
             )
         if not d["curve"]:
-            lines.append("| – | – | 0 | 1.000 | 1.000 – 1.000 |")
+            lines.append(f"| – | – | 0 | 1.000 | {'–' if one else '1.000 – 1.000'} |")
         lines.append("")
         median = d["median_step"]
         lines.append(
@@ -520,12 +552,12 @@ class WhereReport:
         for row in d["at"]:
             lines.append(
                 f"not yet failed by {unit} {count(row['step'])}: {_f(row['survival'])} "
-                f"({_band(row['lo'], row['hi'])})"
+                f"({'no band' if one else _band(row['lo'], row['hi'])})"
             )
         lines += ["", f"## Where they die, by {by_label}", ""]
         last = d.get("_last_step")
         by_last = f"{unit} {count(last)}" if last is not None else f"the last {unit}"
-        lines += [AJ_CAPTION.format(b=b, seed=seed, last=by_last) + ".", ""]
+        lines += [AJ_CAPTION.format(band=_band_words(d), last=by_last) + ".", ""]
         lines += [
             f"| {cause_word} | tries | share by {by_last} | 95% band |",
             "|---|---|---|---|",
@@ -533,7 +565,7 @@ class WhereReport:
         for row in d["causes"]:
             lines.append(
                 f"| {row['cause']} | {count(row['deaths'])} | {_f(row['f'])} | "
-                f"{_band(row['lo'], row['hi'])} |"
+                f"{'–' if one else _band(row['lo'], row['hi'])} |"
             )
         if not d["causes"]:
             lines.append("| – | 0 | 0.000 | – |")
@@ -541,7 +573,7 @@ class WhereReport:
         if timed is not None:
             lines.append(
                 f"| timed out | {count(timed['count'])} | {_f(timed['f'])} | "
-                f"{_band(timed['lo'], timed['hi'])} |"
+                f"{'–' if one else _band(timed['lo'], timed['hi'])} |"
             )
         total = math.fsum(row["f"] for row in d["causes"])
         s_last = d["curve"][-1]["survival"] if d["curve"] else 1.0
@@ -594,7 +626,6 @@ class CompareReport:
         runs = d["runs"]
         c = d["comparison"]
         by = d["clock"]["by"]
-        what = "kinds" if by == "kind" else "steps"
         cause_word = "kind" if by == "kind" else "step"
         a, b = runs["a"], runs["b"]
         lines = [
@@ -637,7 +668,7 @@ class CompareReport:
             "",
             f"statistic: χ² = {_f(c['statistic'])} on 1 d.f., variance {_f(c['variance'])}, "
             f"p = {_p(c['p'])}",
-            f"direction: {c['direction']}",
+            f"direction: {d['_direction']}",
         ]
         if c["hazard_ratio"] is not None:
             lines.append(
@@ -660,7 +691,7 @@ class CompareReport:
                 f"({_f(row['lo'])} – {_f(row['hi'])})"
             )
         lines += ["", f"### Per {cause_word}", ""]
-        lines.append(PER_CAUSE_CAPTION.format(what=what, alpha=_g(c["alpha"])) + ".")
+        lines.append(PER_CAUSE_CAPTION.format(what=cause_word, alpha=_g(c["alpha"])) + ".")
         lines += [
             "",
             f"| {cause_word} | deaths A | deaths B | χ² | p | q | "
@@ -704,18 +735,17 @@ class CompareReport:
         c = d["comparison"]
         asked = _g(c["max_mde_hr"])
         lines = ["## Guidance", ""]
-        cells = count(c["cells"])
-        inputs = "input" if c["cells"] == 1 else "inputs"
+        these = "this input" if c["cells"] == 1 else f"these {count(c['cells'])} inputs"
         if g["repeats"] is None:
             lines.append(
-                f"- no number of tries per input per version on these {cells} {inputs} reaches a "
+                f"- no number of tries per input per version on {these} reaches a "
                 f"hazard ratio of {asked}"
             )
         else:
             info = d.get("_information") or {}
             have = d.get("_tries_per_input")
             line = (
-                f"- tries: {count(g['repeats'])} per input per version on these {cells} {inputs} "
+                f"- tries: {count(g['repeats'])} per input per version on {these} "
                 f"would bring the detectable hazard ratio to {asked}"
             )
             if info.get("expected") is not None and info.get("needed") is not None:
@@ -966,6 +996,7 @@ class FixCheckReport:
         d = self.data
         g = d["guidance"]
         compared = d["inputs"]["compared"]
+        these = "this input" if compared == 1 else f"these {count(compared)} inputs"
         asked = _g(100.0 * d["limits"]["max_mde"])
         lines = ["## Guidance", ""]
         if all(g[key] is None for key in ("repeats", "inputs", "accepts_at")) and d.get(
@@ -981,8 +1012,8 @@ class FixCheckReport:
             # no run failed in either version: the tries that bring the range inside
             if g["repeats"] is not None:
                 lines.append(
-                    f"- repeats: {count(g['repeats'])} per arm on these "
-                    f"{_count(compared, 'input')}, with no failure in either version, would "
+                    f"- repeats: {count(g['repeats'])} per arm on {these}"
+                    f", with no failure in either version, would "
                     f"bring the range inside ±{asked} points"
                 )
             if g["inputs"] is not None:
@@ -1014,8 +1045,8 @@ class FixCheckReport:
             lines.append(f"- no number of repeats on these inputs reaches {asked} points")
         else:
             lines.append(
-                f"- repeats: {count(g['repeats'])} per arm on these "
-                f"{_count(compared, 'input')} would bring the limit to {asked} points"
+                f"- repeats: {count(g['repeats'])} per arm on {these} "
+                f"would bring the limit to {asked} points"
             )
         if g["inputs"] is None:
             lines.append(f"- no number of inputs at the present repeats reaches {asked} points")
@@ -1128,7 +1159,8 @@ def _render_svg(report: WhereReport) -> str:
     d = report.data
     run = d["run"]
     last = max(report.last_step, 1)
-    boot = d["bootstrap"]
+    boot, n = d["bootstrap"], d["_inputs"]
+    one = n == 1
     curve = d["curve"]
     inner_w = _W - _PAD_L - _PAD_R
 
@@ -1203,16 +1235,22 @@ def _render_svg(report: WhereReport) -> str:
     upper = _steps_of([(r["step"], r["hi"]) for r in curve], last, 1.0)
     lower = _steps_of([(r["step"], r["lo"]) for r in curve], last, 1.0)
     poly = [(sx(x), sy_top(y)) for x, y in upper] + [(sx(x), sy_top(y)) for x, y in lower[::-1]]
-    parts.append(f'<polygon points="{pts(poly)}" fill="{_BAND}" opacity="0.7"/>')
+    if not one:
+        parts.append(f'<polygon points="{pts(poly)}" fill="{_BAND}" opacity="0.7"/>')
     centre = _steps_of([(r["step"], r["survival"]) for r in curve], last, 1.0)
     line = [(sx(x), sy_top(y)) for x, y in centre]
     parts.append(
         f'<polyline points="{pts(line)}" fill="none" stroke="{_CURVE}" stroke-width="2" '
         'stroke-linejoin="round"/>'
     )
-    parts.append(
-        f'<text x="{_PAD_L}" y="{_TOP_Y - 8}" fill="{_INK}">{escape(SVG_CURVE_CAPTION)}</text>'
-    )
+    of_curve = SVG_CURVE_CAPTION.format(n=count(n))
+    of_causes = SVG_CAUSE_CAPTION.format(b=count(boot["b"]), seed=boot["seed"])
+    if one:
+        of_curve = f"{of_curve.partition(';')[0]}; {NO_BAND}"
+        of_causes = of_causes.partition(";")[0]
+    elif n < FEW_INPUTS:
+        parts.append(f'<text x="{_PAD_L}" y="54" fill="{_INK2}">band: {escape(TOO_FEW)}</text>')
+    parts.append(f'<text x="{_PAD_L}" y="{_TOP_Y - 8}" fill="{_INK}">{escape(of_curve)}</text>')
     half = d.get("_half_step")
     if half is not None:
         parts.append(
@@ -1234,7 +1272,7 @@ def _render_svg(report: WhereReport) -> str:
             f'<polyline points="{pts([(sx(x), sy_bot(y)) for x, y in points])}" fill="none" '
             f'stroke="{colour}" stroke-width="2" stroke-linejoin="round"/>'
         )
-        if steps and row["lo"] is not None and row["hi"] is not None:
+        if steps and not one and row["lo"] is not None and row["hi"] is not None:
             xx = sx(steps[-1]) + 4 * i
             parts.append(
                 f'<line x1="{xx:.1f}" y1="{sy_bot(row["lo"]):.1f}" x2="{xx:.1f}" '
@@ -1250,10 +1288,7 @@ def _render_svg(report: WhereReport) -> str:
             f'<text x="{legend_x + 15}" y="{_LEGEND_Y}" fill="{_INK}">{escape(label)}</text>'
         )
         legend_x += 15 + 7 * len(label) + 20
-    parts.append(
-        f'<text x="{_PAD_L}" y="{_BOT_Y - 8}" fill="{_INK}">'
-        f"{escape(SVG_CAUSE_CAPTION.format(b=count(boot['b']), seed=boot['seed']))}</text>"
-    )
+    parts.append(f'<text x="{_PAD_L}" y="{_BOT_Y - 8}" fill="{_INK}">{escape(of_causes)}</text>')
     parts.append(
         f'<text x="{_PAD_L}" y="{_H - 10}" fill="{_INK2}">Poisson Trace · Prove '
         f"{escape(d['prove']['version'])} · {escape(d['clock']['unit'])}</text>"

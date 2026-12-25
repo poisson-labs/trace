@@ -393,8 +393,8 @@ usage: poisson-trace where [-h] [--store ROOT] [--event NAME] [--config PATH]
 The share of one stored run's episodes not yet failed at each step index, the
 median step of the failed ones, and where they stopped, by kind of step. An
 episode failed when its outcome is one of the --event names; finishing otherwise
-and timing out are ends of their own, and only episodes at the capture cap are
-censored.
+and timing out are ends of their own, and an episode at the capture cap counts as
+still going up to its last recorded step.
 
 positional arguments:
   RUN                   the run, by its name, latest, previous or its number
@@ -464,7 +464,7 @@ not take it.
 
 ## `poisson-trace compare`
 
-`compare` reads two runs, a before and an after, and says whether tries fail sooner or later along the workflow in one than in the other. It needs runs that carry traces.
+`compare` reads two runs, a before and an after, and says whether, over all steps, the tries still running fail more or less often in one than in the other. It needs runs that carry traces.
 
 <!-- command -->
 ```
@@ -481,11 +481,14 @@ usage: poisson-trace compare [-h] [--store ROOT] [--event NAME]
                              [--json] [--debug]
                              A B
 
-Two stored runs, a before (A) and an after (B), compared: the log-rank test
-stratified by config cell over the cells both runs carry, the direction, the
-smallest hazard ratio the design could have detected, and one of three lines:
-different, no significant difference, or too small to tell. --max-mde-hr is the
-largest detectable hazard ratio you accept, and it has no default.
+Two stored runs, a before (A) and an after (B), compared: whether, over all steps,
+tries still running fail more or less often after the change, by the log-rank test
+stratified by config cell over the cells both runs carry; the smallest hazard ratio
+the design could have detected; and one of three lines: different, no significant
+difference, or too small to tell. No significant difference means these tries would
+have caught a change of the size asked about at least 4 times in 5, not that none
+is there. --max-mde-hr is the largest detectable hazard ratio you accept, and it has
+no default.
 
 positional arguments:
   A                     the run before the change, by its name, latest,
@@ -601,9 +604,11 @@ An old and a new version, each re-run on the same inputs, compared input by inpu
 with the old version as the control: how often the old version failed again with
 nothing changed, the exact stratified test, the difference with its interval, the
 smallest change the design could have detected, and one of three lines: different,
-no significant difference, or too small to tell. An input is one config cell of the
-sweep. Which inputs are compared has no default (--failing-from or --inputs all),
-and neither has --max-mde.
+no significant difference, or too small to tell. No significant difference means the
+whole interval is smaller than --max-mde or, where the report calls the interval
+rough, that a drop that size would have been detected at least 4 times in 5. An
+input is one config cell of the sweep. Which inputs are compared has no default
+(--failing-from or --inputs all), and neither has --max-mde.
 
 positional arguments:
   OLD                   the old version's run, by its name, latest, previous

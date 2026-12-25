@@ -528,6 +528,14 @@ def curve_words(events: Sequence[str], bootstrap: Mapping[str, Any], unit: str) 
     )
 
 
+def _banded(curve: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether a curve has a band to draw: a range at every step, and one that is not the curve
+    itself at all of them, as it is when there was one input to resample."""
+    return all(p.get("lo") is not None and p.get("hi") is not None for p in curve) and any(
+        p["lo"] != p["hi"] for p in curve
+    )
+
+
 def curves_svg(
     ident: str,
     series: Sequence[Mapping[str, Any]],
@@ -561,7 +569,7 @@ def curves_svg(
     )
     for s in series:
         curve = s["curve"]
-        if not curve or any(p.get("lo") is None or p.get("hi") is None for p in curve):
+        if not _banded(curve):
             continue
         up = f"M{_n(x(0))},{_n(y(1.0))}"
         for p in curve:
@@ -583,11 +591,13 @@ def curves_svg(
         d += f" H{_n(x(last))}"
         tip = f"{name}: {_f(share)} not yet failed by {unit} {look.count(last)}"
         body.append(f'<path class="line {cls}" d="{d}"><title>{esc(tip)}</title></path>')
+        banded = _banded(curve)
         for p in curve:
+            band = f"{_f(p['lo'])} – {_f(p['hi'])}" if banded else "no band"
             tip = (
                 f"{name}, {unit} {look.count(p['step'])}: at risk {look.count(p['at_risk'])}, "
                 f"failed {look.count(p['died'])}, not yet failed {_f(p['survival'])} "
-                f"({_f(p.get('lo'))} – {_f(p.get('hi'))})"
+                f"({band})"
             )
             body.append(
                 f'<circle class="mark {cls}" cx="{_n(x(p["step"]))}" cy="{_n(y(p["survival"]))}" '
@@ -628,7 +638,7 @@ def curve_rows(series: Sequence[Mapping[str, Any]], unit: str) -> list[list[str]
             else:
                 band = (
                     "–"
-                    if p.get("lo") is None or p.get("hi") is None
+                    if not _banded(s["curve"])
                     else f"{_f(p['lo'])} – {_f(p['hi'])}"
                 )
                 row += [look.count(p["at_risk"]), look.count(p["died"]), _f(p["survival"]), band]

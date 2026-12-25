@@ -34,10 +34,10 @@ NINE_VARY = [
 def test_the_range_caveat_names_the_level_the_range_was_built_at(tmp_path: Path) -> None:
     root = pair_store(tmp_path, POWER_SAYS_YES)
     at_90 = [c for c in caveats(ok(fix_check(root, "old", "new", ["fail"], "--inputs", "all", "--max-mde", "0.24", "--alpha", "0.1")).out)
-             if c.startswith("These results fit")]
+             if c.startswith("On these inputs, the results fit")]
     assert len(at_90) == 1 and "about 90 times in 100" in at_90[0] and "95" not in at_90[0], at_90
     at_95 = [c for c in caveats(ok(fix_check(root, "old", "new", ["fail"], "--inputs", "all", "--max-mde", "0.24")).out)
-             if c.startswith("These results fit")]
+             if c.startswith("On these inputs, the results fit")]
     assert len(at_95) == 1 and "about 95 times in 100" in at_95[0], at_95
 
 

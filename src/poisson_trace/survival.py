@@ -11,6 +11,7 @@ no function of the platform's math library.
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -526,6 +527,20 @@ def one_step(lr: LogRank, *, level: float = 0.95) -> tuple[float, float, float] 
         float(portable.exp(log_h - half)),
         float(portable.exp(log_h + half)),
     )
+
+
+def step_share(rows: Sequence[tuple[int, bool]]) -> float | None:
+    """Of the tries still going at a step where one failed, the share that fails there, as an
+    average over those steps weighted by their failures; ``rows`` are ``(step, died)``. The
+    one-step hazard ratio is nearer a ratio of odds than of rates, and the two part as this share
+    grows. ``None`` where no try failed."""
+    steps = np.sort(np.array([s for s, _ in rows], dtype=np.int64))
+    failed = Counter(int(s) for s, died in rows if died)
+    total = portable.isum(failed.values())
+    if total == 0:
+        return None
+    going = {s: len(steps) - int(np.searchsorted(steps, s, side="left")) for s in failed}
+    return math.fsum(d * d / going[s] for s, d in sorted(failed.items())) / total
 
 
 def fit_cells(rows: Sequence[tuple[str, int, bool]]) -> dict[str, tuple[int, float, float]]:

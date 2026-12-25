@@ -69,7 +69,7 @@ no significant difference  the gap could be chance
 ```
 
 Four fewer failures in 656 tests run is a gap chance makes easily, and the verdict says so: *no
-significant difference*, with tries enough to rule out a change of the size asked about. The
+significant difference*, on tries enough to look for a change of the size asked about. The
 [JUnit page](../integrations/junit.md) has every flag and what the reader refuses.
 
 ## What this does not do

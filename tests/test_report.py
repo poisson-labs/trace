@@ -52,13 +52,14 @@ def _pair_identical(two_run_store):  # type: ignore[no-untyped-def]
     return two_run_store(deaths_rows(list(range(1, 11))), deaths_rows(list(range(1, 11))))
 
 
-def test_tr21_direction_names_the_arm_that_dies_earlier(two_run_store) -> None:  # type: ignore[no-untyped-def]
+def test_tr21_direction_says_how_often_tries_still_running_fail(two_run_store) -> None:  # type: ignore[no-untyped-def]
     later_in_a = compare(_pair_a_later(two_run_store), "a", "b", ["fail"], 100.0)
     earlier_in_a = compare(_pair_a_later(two_run_store), "b", "a", ["fail"], 100.0)
     assert later_in_a.code == 0 and earlier_in_a.code == 0, later_in_a.text + earlier_in_a.text
     a_text, b_text = norm(later_in_a.out), norm(earlier_in_a.out)
-    assert "earlier in B" in a_text and "later in A" in a_text
-    assert "later in B" in b_text and "earlier in A" in b_text
+    more, less = (f"over all steps, tries still running fail {often} often in B (after) than in A (before)" for often in ("more", "less"))
+    assert more in a_text and less not in a_text
+    assert less in b_text and more not in b_text
     a_json = compare(_pair_a_later(two_run_store), "a", "b", ["fail"], 100.0, "--json").json()["comparison"]
     assert a_json["observed_a"] < a_json["expected_a"]
     assert "earlier in B" in a_json["direction"]

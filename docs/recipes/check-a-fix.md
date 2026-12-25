@@ -2,7 +2,7 @@
 
 You have a run of your agent with failures in it, and a new version that is meant to fix
 them. This recipe checks whether the new version fails less, with a control beside it. It ends
-with one of three verdicts, and with what would settle the question if it is not yet clear.
+with one of three verdicts, and with how many more tries to run if it is not yet clear.
 
 The usual check is to run the failed inputs again on the new version and count how many now
 pass. That count has no control. Run the old version again on the same inputs and some of them
@@ -135,8 +135,9 @@ proportional change on every input, 80% power, α = 0.05, continuity-corrected n
 - repeats: 16 per arm on these 6 inputs would bring the limit to 20 points
 ```
 
-So the patch is not shown to work and not shown to fail. The Guidance block says what would
-settle a 20-point question: 16 repeats of each of these 6 inputs on each version.
+So the patch is not shown to work and not shown to fail. The Guidance block says what to run
+next for a 20-point question: 16 repeats of each of these 6 inputs on each version. A run that
+size can still read *too small to tell*.
 [How it decides](../how-it-decides.md) gives the test behind each of the three verdicts.
 
 ## What this does not do

@@ -13,9 +13,10 @@ the CSV from the experiment's page. The [LangSmith page](../integrations/langsmi
 what each one holds.
 
 Here the two experiments are a small stock-desk agent on ten examples, before and after a
-change. On this page the pulls are answered from LangSmith's own answers, saved with the
-example files in a clone of the repository, so they need no key and no network. With your key
-the same commands ask LangSmith. The commands run from the clone's root.
+change. What this page prints comes from LangSmith's own answers, saved with the example files
+in a clone of the repository. To run the pulls yourself you need your own key, in
+`LANGSMITH_API_KEY`, and the names of two experiments of yours; without a key a pull stops and
+says so. The commands run from the clone's root.
 
 ## 2. Pull each experiment as a version
 
@@ -60,7 +61,7 @@ The report gives the share of tries that had not failed by each step where one d
 ```
 ## Share not yet failed, by step
 
-Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and only capped tries are censored; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (10 here), B = 1,000, seed = 0.
 
 | step | at risk | failed | not yet failed | 95% band |
 |---|---|---|---|---|
@@ -74,7 +75,7 @@ and the kind of step each failed try stopped at:
 ```
 ## Where they die, by kind of step
 
-Aalen–Johansen: each kind's share of tries failed by step 4, and the share that timed out; band: bootstrap 95%, resampling inputs, B = 1,000, seed = 0.
+Aalen–Johansen: each kind's share of tries failed by step 4, and the share that timed out; band: bootstrap 95%, resampling inputs (10 here), B = 1,000, seed = 0.
 
 | kind | tries | share by step 4 | 95% band |
 |---|---|---|---|

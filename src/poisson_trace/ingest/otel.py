@@ -1494,6 +1494,9 @@ def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str])
         # OpenLLMetry's older tool spans name their tool here alone: the stored span carries the
         # name the row's tool call has
         kept["tool.name"] = stored_name(entity)
+    if "tool.name" in kept and not _blank(attrs.get("gen_ai.tool.name")):
+        # a span that names its tool twice is named by the first, as the row's tool call is
+        kept["tool.name"] = kept["gen_ai.tool.name"]
     return kept
 
 
@@ -1534,6 +1537,10 @@ def _rewritten(kept: dict[str, Any], attrs: Mapping[str, Any]) -> tuple[dict[str
             kept["source.type"] = stored_name(own)
             if "gen_ai.operation.name" not in kept and own_type in _MLFLOW_OPERATION:
                 kept["gen_ai.operation.name"] = _MLFLOW_OPERATION[own_type]
+            if own_type == "CHAIN" and not any(k in kept for k in _KIND_KEYS):
+                # no operation of the GenAI conventions is a chain; OpenInference's span kind is,
+                # and Prove reads it as it reads MLflow's type in a capture
+                kept["openinference.span.kind"] = "CHAIN"
     # OpenInference's counts, under the key Prove reads into the stored span's tokens, on a
     # span that carries neither of OpenTelemetry's own spellings
     for theirs, ours, older in (

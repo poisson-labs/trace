@@ -125,8 +125,8 @@ def test_tf15_p15_compare_different(two_run_store) -> None:  # type: ignore[no-u
     out = _ok(compare(root, "a", "b", ["fail"], 100.0))
     s = summary(out)
     assert s["Answer"].startswith(
-        "Failures come later. Each version failed 20 of 20 tries; if each input failed equally often under both "
-        "versions, a gap at least this big, either way, would turn up less than once in 1,000 (counting tries as "
+        "Over all steps, tries still running fail less often after the change. Each version failed 20 of 20 tries; "
+        "if each input failed equally often under both versions, a gap at least this big, either way, would turn up less than once in 1,000 (counting tries as "
         "independent)"), s["Answer"]
     assert "Before putting the difference down to the version, run both versions side by side." in caveats(out)
 

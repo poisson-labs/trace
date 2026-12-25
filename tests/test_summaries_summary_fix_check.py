@@ -95,8 +95,8 @@ def test_tf15_p3_no_clear_change_on_a_reliable_range() -> None:
         "catch a 12-point drop in how often it fails."
     )
     assert s["Answer"] == (
-        "No clear change. The new version failed 112 of 200 tries and the old 110 of 200; the results fit "
-        "anything from 6.0 fewer failures per 100 tries to 8.1 more, so a change of 12 points or more either "
+        "No clear change. The new version failed 112 of 200 tries and the old 110 of 200; on these inputs, the "
+        "results fit anything from 6.0 fewer failures per 100 tries to 8.1 more, so a change of 12 points or more either "
         "way does not fit them (if tries of an input are independent)."
     )
     # no lone input can be flagged on this design (it would need 7 tries per input on each side)
@@ -111,18 +111,19 @@ def test_tf15_p3_no_clear_change_on_a_reliable_range() -> None:
         "what you tell it."
     )
     assert c[2] == (
-        "These results fit anything from 6.0 fewer failures per 100 tries to 8.1 more (ranges built this way "
-        "hold the true difference about 95 times in 100, if tries are independent), which does not include a "
+        "On these inputs, the results fit anything from 6.0 fewer failures per 100 tries to 8.1 more (ranges "
+        "built this way hold the true difference about 95 times in 100, if tries are independent), which does not include a "
         "12-point drop."
     )
-    assert c[3] == (
+    assert c[3] == "This answer is about these inputs only. More tries on them do not make it hold for other inputs."
+    assert c[4] == (
         "Tries of the same input are counted as separate chances; here they are fairly alike (agreement "
         "0.53, where 0 is no more alike than chance and 1 is identical), and if they are near copies the "
         "answer is more confident than it should be."
     )
     # the rise sentence and the single-input sentence (their facts, not their words)
-    rest = " ".join(c[4:])
-    assert "11-point rise" in rest and "7 tries per input" in rest, c[4:]
+    rest = " ".join(c[5:])
+    assert "11-point rise" in rest and "7 tries per input" in rest, c[5:]
 
 
 # ---------- too small to tell, on the failing-from design ----------
@@ -160,16 +161,17 @@ def test_tf15_p4_cant_tell_yet_on_the_patch_example() -> None:
     assert c[3].endswith(
         "Trace compares the new version's passes with the old version's, allowing for chance."
     ), c[3]
-    assert c[4].startswith("These results fit anything from 62 fewer failures per 100 tries to 11 more, but that "
-                           "range is only a rough guide here and may be off either way ("), c[4]
+    assert c[4].startswith("On these inputs, the results fit anything from 62 fewer failures per 100 tries to 11 more, but "
+                           "that range is only a rough guide here and may be off either way ("), c[4]
     assert c[4].endswith("): don't use it to rule sizes in or out."), c[4]
-    assert c[5].startswith("This design is weak at spotting the new version failing more: even if it failed every "
-                           "try, Trace would catch that less than 4 times in 5."), c[5]
-    assert c[6] == (
+    assert c[5] == "This answer is about these inputs only. More tries on them do not make it hold for other inputs."
+    assert c[6].startswith("This design is weak at spotting the new version failing more: even if it failed every "
+                           "try, Trace would catch that less than 4 times in 5."), c[6]
+    assert c[7] == (
         "Tries of the same input are counted as separate chances, and if they are near copies the answer is "
         "more confident than it should be."
     )
-    assert c[7] == (
+    assert c[8] == (
         "The 16 times per input is an estimate from these runs' failure rates (one try per input on one "
         "version, so rough). 55 inputs like these at the present tries would do the same, but only 37 such "
         "inputs exist. Even with good estimates, about half of runs built to it end up a little too small. Make "
@@ -178,8 +180,8 @@ def test_tf15_p4_cant_tell_yet_on_the_patch_example() -> None:
     assert re.fullmatch(
         r"If a 64-point drop is the smallest that matters to you \(the old version failed \S+ of tries\), and you "
         r"would have said so before seeing this, `--max-mde 0\.6430` accepts this design as it stands\. That "
-        r"changes the label only, not the evidence\.", c[8]), c[8]
-    assert len(c) == 9, c
+        r"changes the label only, not the evidence\.", c[9]), c[9]
+    assert len(c) == 10, c
 
 
 # ---------- different, not confirmed input by input ----------
@@ -206,29 +208,30 @@ def test_tf15_p5_slightly_more_failures_resting_on_one_task() -> None:
     c = caveats(out)
     assert c[0] == f"They started 56 min apart. {SIDE}"
     assert c[2] == (
-        "These results fit anything from 0.04 to 0.93 more failures per 100 tries (ranges built this way hold "
-        "the true difference about 95 times in 100, if tries are independent), which does not include a 5-point "
-        "drop."
+        "On these inputs, the results fit anything from 0.04 to 0.93 more failures per 100 tries (ranges built "
+        "this way hold the true difference about 95 times in 100, if tries are independent), which does not "
+        "include a 5-point drop."
     )
-    assert c[3] == (
+    assert c[3] == "This answer is about these inputs only. More tries on them do not make it hold for other inputs."
+    assert c[4] == (
         "Tries of the same input are counted as separate chances; here they are much alike (agreement 0.78, "
         "where 0 is no more alike than chance and 1 is identical), and if they are near copies the answer is "
         "more confident than it should be."
     )
-    assert c[4] == (
+    assert c[5] == (
         "If each input failed equally often under both versions, a gap at least this big, either way, would "
         "turn up about 4 times in 100 (counting tries as independent)."
     )
-    assert c[5].startswith(
+    assert c[6].startswith(
         "A check of which inputs went up and which went down can't rule out chance on its own (p = 0.127 in "
         "the report)"
-    ), c[5]
-    assert c[6] == (
+    ), c[6]
+    assert c[7] == (
         "The whole range is at most 0.93 points, under the 5 points you set (you set it for a drop; this is a "
         "rise), if tries of an input are independent."
     )
-    assert c[7] == "Before putting the difference down to the version, run both side by side."
-    assert len(c) == 8, c
+    assert c[8] == "Before putting the difference down to the version, run both side by side."
+    assert len(c) == 9, c
 
 
 # ---------- no clear change, but the run says little ----------

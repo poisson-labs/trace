@@ -6,14 +6,15 @@ no significant difference  neither version failed
 
 - Compared: old sound-agent 2026-11-10 a against new sound-agent 2026-11-10 c, on the same 6 inputs: 30 tries of each. A try counts as failed when it ended failed.
 - Question: Did the new version fail more or less often than the old? You asked that the run be able to catch a 20-point drop in how often it fails.
-- Answer: Neither version failed. The new version failed 0 of 30 tries and the old 0 of 30; the results fit anything from 12 fewer failures per 100 tries to 12 more, so a change of 20 points or more either way does not fit them (if tries of an input are independent).
+- Answer: Neither version failed. The new version failed 0 of 30 tries and the old 0 of 30; on these inputs, the results fit anything from 12 fewer failures per 100 tries to 12 more, so a change of 20 points or more either way does not fit them (if tries of an input are independent).
 - Next: If a change inside that range matters to you, plan a bigger run with your own harness, then run `poisson-trace fix-check` on it.
 
 ## Before you act on this
 
 - They started 2 min apart. Trace can't tell whether they were run side by side, so anything else that changed between them (the provider, the model behind the API, the day) may be part of the difference, in either direction.
 - Both runs name the same target (sound-agent); Trace can't tell what differs between them, only what you tell it.
-- These results fit anything from 12 fewer failures per 100 tries to 12 more (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which does not include a 20-point drop.
+- On these inputs, the results fit anything from 12 fewer failures per 100 tries to 12 more (ranges built this way hold the true difference about 95 times in 100, if tries are independent), which does not include a 20-point drop.
+- This answer is about these inputs only. More tries on them do not make it hold for other inputs.
 - Tries of the same input are counted as separate chances, and if they are near copies the answer is more confident than it should be.
 - Trace would catch a 28-point rise 4 times in 5, a smaller rise less often.
 
@@ -100,5 +101,6 @@ A lone changed input is flagged only if its p is below α / M = 0.00833, and the
 - Rows with no outcome are left out of both arms and counted in the header. A new version that times out where the old one failed does not show as a failure here.
 - Trace reads the runs it is given. If the inputs were chosen by the old arm's own outcomes, or the more favourable of several runs was handed over, the confidence printed does not hold.
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
+- The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 
 next: poisson-trace fix-check --help
