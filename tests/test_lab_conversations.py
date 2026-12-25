@@ -315,14 +315,14 @@ def _otlp_spans() -> list[dict[str, Any]]:
     return out
 
 
-def test_lc_15_the_import_stores_a_handoff_as_the_word_handoff() -> None:
+def test_lc_15_the_import_stores_a_handoff_under_its_own_name() -> None:
     raw = {s["spanId"]: s for s in _otlp_spans()}
     for row, pairs in (("R1", R1_HANDOFFS), ("R4", R4_HANDOFFS)):
         spans = _spans("otlp", row)
         written = [raw[s["span_id"]]["name"] for s in spans if raw[s["span_id"]]["name"].startswith("handoff to ")]
         assert written == [f"handoff to {handed}" for _, handed in pairs]
         stored = [s for s in spans if raw[s["span_id"]]["name"].startswith("handoff to ")]
-        assert [s["name"] for s in stored] == ["handoff"] * len(pairs)
+        assert [s["name"] for s in stored] == written
         assert not any(s["name"].startswith("sha256:") for s in stored)
 
 
