@@ -73,9 +73,9 @@ timeouts, or more tries cut off at the step limit, can read as failing less ofte
 three cases the report says that alone can cause the result:
 
 - the passing tries of the two runs differ in length that way;
-- the shares of tries that timed out differ by more than 5 in 100;
-- the shares of tries cut off at the step limit differ by more than 5 in 100, and the version
-  with more of them is the one that reads as failing less often.
+- the shares of tries that timed out differ by more than 5 tries in 100;
+- the shares of tries cut off at the step limit differ by more than 5 tries in 100, and the
+  version with more of them is the one that reads as failing less often.
 
 It points to `fix-check` for whether a version fails more often overall.
 
