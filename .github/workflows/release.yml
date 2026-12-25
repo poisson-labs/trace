@@ -18,13 +18,14 @@
 # - lane-j, on the same Pythons: the built wheel installed into a clean environment
 #   brings a Prove at or above its floor and reads a store; and lane J's own clean-install test.
 # - testpypi: uploads `dist` to TestPyPI by trusted publishing; testpypi-check then checks
-#   TestPyPI serves those files byte for byte and that they install and run.
+#   TestPyPI serves those files byte for byte and that they install and run; pip asks again
+#   every 30 seconds, for up to 12 minutes, until the index gives it the version.
 # By hand on the tag (workflow_dispatch, version typed in):
 # - check, as above, and the version typed is the tag's.
 # - pypi-ready: a run on this tag's push passed every job; its `dist` is the one TestPyPI
 #   serves, byte for byte.
 # - pypi: uploads that `dist` to PyPI by trusted publishing; pypi-check then checks PyPI
-#   serves those files and that they install and run.
+#   serves those files and that they install and run, pip asking again as above.
 #
 # Only testpypi and pypi may ask for an OIDC token, and only in the environment `pypi`. No
 # password or API token is stored anywhere. Every action is pinned to a full commit SHA.
@@ -232,7 +233,8 @@ jobs:
     if: github.event_name == 'push'
     needs: testpypi
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the index check's waits, up to 20 minutes, then pip's, up to 12
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,7 +252,8 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           python .github/release/release_check.py index testpypi dist "$version" | tee -a "$GITHUB_STEP_SUMMARY"
           # Trace from TestPyPI alone; what it requires from PyPI
-          python -m pip download --quiet --no-deps --only-binary :all: --dest "$RUNNER_TEMP/from-test" \
+          python .github/release/release_check.py wait testpypi "$version" -- \
+            python -m pip download --quiet --no-cache-dir --no-deps --only-binary :all: --dest "$RUNNER_TEMP/from-test" \
             --index-url https://test.pypi.org/simple/ "poisson-trace==$version"
           python -m venv "$RUNNER_TEMP/clean"
           "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "$RUNNER_TEMP"/from-test/*.whl
@@ -322,7 +325,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: [pypi-ready, pypi]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # the index check's waits, up to 20 minutes, then pip's, up to 12
+    timeout-minutes: 35
     permissions:
       contents: read
       actions: read
@@ -345,5 +349,6 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           python .github/release/release_check.py index pypi dist "$version" | tee -a "$GITHUB_STEP_SUMMARY"
           python -m venv "$RUNNER_TEMP/clean"
-          "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet "poisson-trace==$version"
+          python .github/release/release_check.py wait pypi "$version" -- \
+            "$RUNNER_TEMP/clean/bin/python" -m pip install --quiet --no-cache-dir "poisson-trace==$version"
           cd "$RUNNER_TEMP" && "$RUNNER_TEMP/clean/bin/poisson-trace" --version | tee -a "$GITHUB_STEP_SUMMARY"
