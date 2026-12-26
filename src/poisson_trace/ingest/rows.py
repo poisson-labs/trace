@@ -55,8 +55,21 @@ ERROR_SPAN_KINDS: tuple[str, ...] = (
     "step",
     "lifecycle",
 )
-#: What a tool call ended as.
+#: What a tool call, or a memory call, ended as.
 TOOL_STATUSES: tuple[str, ...] = ("ok", "error")
+#: The operations of OpenTelemetry's GenAI conventions that call a memory store. An open list:
+#: the conventions may add to theirs, so a record that holds another word is read as it is.
+MEMORY_OPERATIONS: tuple[str, ...] = (
+    "search_memory",
+    "create_memory",
+    "update_memory",
+    "upsert_memory",
+    "delete_memory",
+    "create_memory_store",
+    "delete_memory_store",
+)
+#: The operation of a memory call whose source says only that it is one.
+MEMORY = "memory"
 
 #: The signal fields that are counts (whole numbers from zero).
 COUNT_SIGNALS: tuple[str, ...] = (
@@ -314,6 +327,26 @@ class ToolCallRecord:
 
 
 @dataclass(frozen=True)
+class MemoryCallRecord:
+    """One call to a memory store: its operation, how it ended, its time and the error's type.
+    Never what was asked for, what was stored or returned, or the store's id."""
+
+    operation: str
+    status: str
+    duration_s: float | None = None
+    error_type: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.operation, str) or not self.operation:
+            raise ValueError(f"a memory call's operation is text, not {self.operation!r}")
+        _word("a memory call's status", self.status, TOOL_STATUSES)
+        if self.status is None:
+            raise ValueError("a memory call's status is ok or error")
+        object.__setattr__(self, "duration_s", amount("duration_s", self.duration_s))
+        _text("error_type", self.error_type)
+
+
+@dataclass(frozen=True)
 class SpanRecord:
     """One span as the Prove Trace reads stores it: its identity, kind, name and times,
     then every optional field Prove's span has, ``None`` where the span did not record it.
@@ -420,6 +453,14 @@ class Row:
     source_id: str | None = None
     started_at: str | None = None
     ended: bool | None = None
+    # the service the conversation ran in, for a reader whose source names one, each value as
+    # ``written_name`` writes it; and its calls to a memory store, None for a reader whose source
+    # has no way to mark one
+    service_name: str | None = None
+    service_namespace: str | None = None
+    service_version: str | None = None
+    deployment_environment: str | None = None
+    memory_calls: tuple[MemoryCallRecord, ...] | None = None
 
     def __post_init__(self) -> None:
         put = object.__setattr__
@@ -454,6 +495,11 @@ class Row:
         _text("started_at", self.started_at)
         if self.ended is not None and not isinstance(self.ended, bool):
             raise TypeError(f"ended is true, false or None, not {self.ended!r}")
+        for name in (
+            "service_name", "service_namespace", "service_version", "deployment_environment"
+        ):
+            _text(name, getattr(self, name))
+        put(self, "memory_calls", _records("memory_calls", self.memory_calls, MemoryCallRecord))
 
 
 @dataclass(frozen=True)
