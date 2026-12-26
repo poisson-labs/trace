@@ -1173,3 +1173,11 @@ d5072c25bdbea92e20f4c5d960ec7d140265cea140d8973ea2928bbcad89cbdb  ./conversation
 5e469c30dfcd79813ed4debc1bfbb3e8e5f8cea67693234f0cbf1a790db2fb6b  ./otel-names/make.py
 b440baacc9cac96a37e8b6f577aad392e7c0b7a3d8539e598a067a6079fa891c  ./otel-names/mlflow-chain.jsonl
 4da206397112b5b1cb3ef1123ead612d909b504f0380a14f9ae19d4baa1a171e  ./otel-names/two-tool-names.jsonl
+2adebb142191e7e0b67067c24dd100cc62d19a3d290a71553410de5737b10211  ./service-fields/MADE.md
+f16c237da5e74d41acc355a162e06a55aae86b13b2644b6b20f6d6528c8a9e05  ./service-fields/store-0.6.0/.poisson/store.json
+f176f51c17edc47491733ea9a083e88804660fd784125d32998daf666200621b  ./service-fields/store-0.6.0/new/episodes/part-00000.parquet
+726909f5b3d80a030f5eeb295675b50ef0d46f6d0abeb404feb0a673baef03e5  ./service-fields/store-0.6.0/new/events.jsonl
+91bf8ea0eb590b2d408c25773f6073578f7eead136e6f31be870bd97c103a2e0  ./service-fields/store-0.6.0/new/manifest.json
+d5258ab59cde961946cf79742fc9d452604d669fe10a98b4c0c2bde443164764  ./service-fields/store-0.6.0/old/episodes/part-00000.parquet
+ce88042f98d34d90c11b054c7c2e4e10388d095969ad956b52185529fb528708  ./service-fields/store-0.6.0/old/events.jsonl
+35d12b5b10ed4442734c70d6ee85583705a9b888923f1a2d7e37a30dbccf371e  ./service-fields/store-0.6.0/old/manifest.json
