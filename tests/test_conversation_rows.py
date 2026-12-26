@@ -2,9 +2,10 @@
 a store written before them, the promise that names the documents stable, the two readers'
 pages, and the command lines' imports.
 
-- CV.36: ``RECORD_KEYS`` is today's 29 keys and then the three; ``Row`` has them as keyword fields
-  that default to None; every reader's rows carry all 32, and a reader that reads no
-  conversations writes the three as null.
+- CV.36: ``RECORD_KEYS`` is the 29 keys of 0.5.3, then the three, then the six of the service a
+  conversation ran in and its memory calls; ``Row`` has the three as keyword fields that default
+  to None; every reader's rows carry all 38, a reader that reads no conversations writes the
+  three as null, and every reader but ``otel`` writes the six as null.
 - CV.37: ``source_id`` is the trace id, the shared value in its written form, or the root run's
   id, as the tests' own extractor reads it, and null on the experiment page's CSV; ``started_at``
   is the conversation's first start; ``ended`` is false exactly when the agent's last root never
@@ -63,6 +64,8 @@ TODAY = ("schema", "case", "repeat", "outcome", "failure_kind", "error_type", "e
          "reasoning_tokens", "total_tokens", "cost_usd", "steps", "horizon", "llm_calls", "tool_call_count",
          "tool_error_count", "tool_calls", "retries", "score", "scores", "feedback", "signals")
 THREE = ("source_id", "started_at", "ended")
+SIX = ("service_name", "service_namespace", "service_version", "deployment_environment", "memory_call_count",
+       "memory_calls")
 STARTED = "2026-11-30T15:00:00Z"
 
 
@@ -112,10 +115,10 @@ READERS_ALL = ("deepeval", "ragas", "table", "junit", "promptfoo", "inspect", "o
 # ---------- CV.36 ----------
 
 
-def test_cv_36_record_keys_are_today_s_and_then_the_three() -> None:
+def test_cv_36_record_keys_are_the_32_and_then_the_six() -> None:
     from poisson_trace.ingest.writer import RECORD_KEYS
 
-    assert tuple(RECORD_KEYS) == (*TODAY, *THREE)
+    assert tuple(RECORD_KEYS) == (*TODAY, *THREE, *SIX)
 
 
 def test_cv_36_a_row_has_the_three_as_keyword_fields_defaulting_to_none() -> None:
@@ -128,7 +131,7 @@ def test_cv_36_a_row_has_the_three_as_keyword_fields_defaulting_to_none() -> Non
 
 
 @pytest.mark.parametrize("reader", READERS_ALL)
-def test_cv_36_every_reader_s_rows_carry_all_32(tmp_path: Path, reader: str) -> None:
+def test_cv_36_every_reader_s_rows_carry_all_38(tmp_path: Path, reader: str) -> None:
     argv, cwd = _reader_imports(tmp_path)[reader]
     with chdir(cwd):
         ran = trace_import(argv)
@@ -137,9 +140,11 @@ def test_cv_36_every_reader_s_rows_carry_all_32(tmp_path: Path, reader: str) -> 
     records = _records(store, run)
     assert records
     for record in records:
-        assert set(record) == {*TODAY, *THREE}, sorted(set(record) ^ {*TODAY, *THREE})
+        assert set(record) == {*TODAY, *THREE, *SIX}, sorted(set(record) ^ {*TODAY, *THREE, *SIX})
         if reader not in ("langsmith", "otel"):
             assert [record[k] for k in THREE] == [None, None, None]
+        if reader != "otel":
+            assert [record[k] for k in SIX] == [None] * 6
 
 
 # ---------- CV.37 ----------
