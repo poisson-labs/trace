@@ -14,6 +14,8 @@ from poisson_trace.ingest.writer import RECORD_KEYS
 
 REPO = Path(__file__).resolve().parent.parent
 THREE = ("source_id", "started_at", "ended")
+SIX = ("service_name", "service_namespace", "service_version", "deployment_environment", "memory_call_count",
+       "memory_calls")
 
 
 def _flat(name: str) -> str:
@@ -27,7 +29,7 @@ def test_the_handover_page_lists_every_key_of_the_record_in_its_order() -> None:
     listing = text[start:text.index("| key |", start)]
     named = [key for key in re.findall(r"`([a-z_]+)`", listing) if key in RECORD_KEYS]
     assert tuple(dict.fromkeys(named)) == RECORD_KEYS
-    assert RECORD_KEYS[-3:] == THREE
+    assert RECORD_KEYS[-9:] == (*THREE, *SIX)
 
 
 #: Each form a LangSmith export takes, and whether its rows name their conversation.
