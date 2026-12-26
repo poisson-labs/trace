@@ -117,6 +117,7 @@ NEW_FIELDS = (
     "cached_tokens", "reasoning_tokens", "total_tokens", "cost_usd", "steps", "horizon",
     "llm_calls", "tool_calls", "retries", "scores", "feedback", "signals", "span_records",
     "source_id", "started_at", "ended",
+    "service_name", "service_namespace", "service_version", "deployment_environment", "memory_calls",
 )
 OLD_FIELDS = ("case", "outcome", "error", "score", "spans", "detail")
 
