@@ -450,10 +450,15 @@ def test_rf_38_an_errored_handoff_on_import_is_no_crash(tmp_path: Path) -> None:
 # ---------- what a reader hands the classifier is kept nowhere ----------
 
 
+#: What a row gained since those pins: where it came from, the service it ran in and its memory calls.
+GAINED = ("source_id", "started_at", "ended", "service_name", "service_namespace", "service_version",
+          "deployment_environment", "memory_calls")
+
+
 def test_rf_39_a_row_has_the_fields_it_had() -> None:
     from poisson_trace.ingest.rows import Row
 
-    assert sorted(f.name for f in dataclasses.fields(Row)) == sorted([*pins()["row_fields"], "source_id", "started_at", "ended"])
+    assert sorted(f.name for f in dataclasses.fields(Row)) == sorted([*pins()["row_fields"], *GAINED])
 
 
 @pytest.mark.parametrize("name", ["limit-interior.jsonl", "handoff-recovered.jsonl"])
@@ -465,6 +470,6 @@ def test_rf_39_an_imported_store_holds_the_records_it_held(tmp_path: Path, name:
     for record in stored(tmp_path / "imp", "kept").to_dict("records"):
         meta = record["meta"]
         assert set(meta) <= set(held["meta"]) | {"cost_usd"}, sorted(meta)
-        assert list(meta["trace_signals"]) == sorted([*held["trace_signals"], "source_id", "started_at", "ended"])
+        assert list(meta["trace_signals"]) == sorted([*held["trace_signals"], *GAINED, "memory_call_count"])
     manifest = json.loads((tmp_path / "imp" / "kept" / "manifest.json").read_text(encoding="utf-8"))
     assert sorted(manifest["environment"]["import"]) == held["import"]
