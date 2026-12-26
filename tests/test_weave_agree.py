@@ -159,7 +159,8 @@ def test_tf26_29_what_every_export_agrees_on() -> None:
     """Written out, so that a key dropped from the differences above is seen to be one of
     these: every export of one evaluation gives the same of each."""
     agreed = {"outcome", "score", "wall_time_s", "output_chars", "total_tokens", "cached_tokens", "reasoning_tokens", "scores", "repeat",
-              "ttft_s", "working_time_s", "horizon", "schema", "source_id", "started_at", "ended"}
+              "ttft_s", "working_time_s", "horizon", "schema", "source_id", "started_at", "ended",
+              "service_name", "service_namespace", "service_version", "deployment_environment", "memory_call_count", "memory_calls"}
     named = {"input_chars", *NOT_ASKED, *NO_CALLS, "llm_calls", *NO_EXCEPTION, "signals", *NO_PARTS}
     from signals_support import RECORD_KEYS
 
