@@ -129,6 +129,9 @@ poisson-trace import braintrust FILE [FILE ...] --store ROOT --run NAME
   all are each summed over the model calls that recorded any of the three, and are known only
   when every one of them has it, a call's total being the one it recorded, else its own tokens
   in and out added: a model call that left one out leaves it not recorded for the case.
+- A span names no service and has no memory type, so `service_name`, `service_namespace`,
+  `service_version`, `deployment_environment`, `memory_call_count` and `memory_calls` are null
+  in every row.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root span holds that value.
 - The start is the earliest span's start.
 - A line of a `.jsonl` file, a `.json` document and each JSON cell of the CSV are read to 512

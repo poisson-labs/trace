@@ -133,6 +133,9 @@ poisson-trace import langsmith FILE [FILE ...] --store ROOT --run NAME
   any of the three, and are known only when every one of them has it, a call's total being the
   one it recorded, else its own tokens in and out added: a model call that left one out leaves
   it not recorded for the trace.
+- A run names no service and has no memory type, so `service_name`, `service_namespace`,
+  `service_version`, `deployment_environment`, `memory_call_count` and `memory_calls` are null
+  in every row.
 - `--select metadata:KEY=VALUE` keeps only the traces whose root run holds that value, for a
   file that holds more than one version.
 - The start is the earliest run's start. LangSmith's times with no zone are UTC.

@@ -361,9 +361,10 @@ reads by name:
 `error_span_kind`, `wall_time_s`, `working_time_s`, `ttft_s`, `input_chars`, `output_chars`,
 `input_tokens`, `output_tokens`, `cached_tokens`, `reasoning_tokens`, `total_tokens`,
 `cost_usd`, `steps`, `horizon`, `llm_calls`, `tool_call_count`, `tool_error_count`,
-`tool_calls`, `retries`, `score`, `scores`, `feedback`, `signals`, `source_id`, `started_at` and
-`ended`. This is the order Trace writes them in. A stored row may hold them in another, so read
-them by name. Every key of it is public. The ones a product reads:
+`tool_calls`, `retries`, `score`, `scores`, `feedback`, `signals`, `source_id`, `started_at`,
+`ended`, `service_name`, `service_namespace`, `service_version`, `deployment_environment`,
+`memory_call_count` and `memory_calls`. This is the order Trace writes them in. A stored row may
+hold them in another, so read them by name. Every key of it is public. The ones a product reads:
 
 | key | what it is |
 |---|---|
@@ -374,13 +375,41 @@ them by name. Every key of it is public. The ones a product reads:
 | `source_id` | the conversation's id in the files, the word `poisson-trace conversation --conversation` takes; null for a reader that reads no conversations, and for the CSV an experiment's page downloads from LangSmith |
 | `started_at` | when the conversation started, in UTC, or null; null wherever `source_id` is |
 | `ended` | whether the conversation ended: true, false, or null; null wherever `source_id` is |
+| `service_name` | the conversation's own service: `service.name` where the conversation started, or null |
+| `service_namespace` | `service.namespace` there, or null |
+| `service_version` | `service.version` there, or null: the version the import was checked on |
+| `deployment_environment` | `deployment.environment.name` there, else the older `deployment.environment`, or null |
+| `memory_call_count` | how many calls to a memory store the conversation made; null where the reader cannot tell |
+| `memory_calls` | the list of them in the order they started, each `{operation, status, duration_s, error_type}`; null with the count |
+
+Only `otel` fills the last six. Every other reader writes null in them, since its files name no
+service and have no way to mark a memory call. For `otel`, null in one of the first four means
+none was held where the conversation started, and an empty `memory_calls` means no span was marked
+as a memory call. A `status` is `ok` or `error`, a `duration_s` is null for a call with no
+recorded end, and an `error_type` is null for a call that did not fail.
+
+An `otel` import also keeps, on each stored span that had them, `service.name`,
+`service.namespace`, `service.version` and `deployment.environment.name`, each read on the span,
+then its scope, then its resource. So a conversation that crossed services says which call ran in
+which, and the row says where it started.
+
+The words a memory call's `operation` takes are an open list. Today it is one of the seven
+operations of OpenTelemetry's GenAI conventions (`search_memory`, `create_memory`,
+`update_memory`, `upsert_memory`, `delete_memory`, `create_memory_store` and
+`delete_memory_store`), or `memory` where the source says only that the span is a memory call, as
+MLflow does. A reader that meets a word it does not know counts it as a memory call of an unnamed
+operation.
 
 The row's own `outcome` column is `met`, `missed` or null. A run imported by an earlier
-version has no `source_id`, `started_at` or `ended`; it reads as it did, and Trace does not
-rewrite it. Import the files again to name a conversation back from a row.
+version has none of `service_name`, `service_namespace`, `service_version`,
+`deployment_environment`, `memory_call_count` and `memory_calls`, and one imported before 0.6.0
+has no `source_id`, `started_at` or `ended` either; it reads as it did, and Trace does not
+rewrite it. Import the files again to write them, or to name a conversation back from a row.
 
 An id is written whole when it is printable and at most 80 characters long, and as `sha256:`
-and 16 hex digits otherwise, so the word a row holds is always a word the command takes.
+and 16 hex digits otherwise, so the word a row holds is always a word the command takes. The four
+of a service are written the same way, on the row and on the span, and one with a space at either
+end is a digest too.
 
 ## Checking a bundle
 

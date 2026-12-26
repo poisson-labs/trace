@@ -155,6 +155,9 @@ poisson-trace import weave FILE [FILE ...] --store ROOT --run NAME
   Tokens in, tokens out and tokens in all are each summed over the models in the call's summary
   that recorded any of the three, and are known only when every one of them has it, a model's
   total being the one it recorded, else its own tokens in and out added.
+- A call names no service and has no memory type, so `service_name`, `service_namespace`,
+  `service_version`, `deployment_environment`, `memory_call_count` and `memory_calls` are null
+  in every row.
 - The start is the first row's start.
 - A line of a `.jsonl` file and a `.json` document are read to 512 levels of arrays and
   objects and refused when they nest deeper, on every Python. An exception written as JSON
