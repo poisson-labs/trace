@@ -47,12 +47,19 @@ past that error, and the error does not make it a crash.
 
 What is kept of a span is a fixed list: what it is, its model, tool and agent names, its
 numbers, its finish reason, its error's type, what it talked to (a URL cut to scheme, host and
-port) and the keys the command line names. Every other attribute, every event, link and status
-message, and every resource and scope attribute is dropped as the span is read: a status
-message is read only for whether it says the turn limit, and never kept. Input and
-output text is measured, keyed and dropped in the function that reads the span. A name of more
-than two words or 80 characters is stored as a digest. No prompt, message, tool argument, tool
-result, document or error text is kept.
+port), the service it ran in and the keys the command line names. Every other attribute, every
+event, link and status message, and every other resource and scope attribute is dropped as the
+span is read: a status message is read only for whether it says the turn limit, and never kept.
+Input and output text is measured, keyed and dropped in the function that reads the span. A name
+of more than two words or 80 characters is stored as a digest. No prompt, message, tool argument,
+tool result, document or error text is kept.
+
+The service a span ran in is its name, its namespace, its version and its deployment
+environment, each looked for on the span, then its scope, then its resource, and kept on the
+stored span in the one form ``rows.written_name`` gives. A row holds the four of the span its
+conversation started on. A memory call is a span whose operation is one of
+``rows.MEMORY_OPERATIONS``, or whose MLflow type is ``MEMORY``: a row lists the agent's, whatever
+kind Prove gives each span, and nothing they asked for, stored or returned is kept.
 
 Input that cannot be taken as written is read by a rule, never by a traceback. A text that
 cannot be encoded as UTF-8 (it holds a lone surrogate) is compared as it is and written as its
@@ -86,6 +93,9 @@ from poisson_trace.ingest.rows import (
     CUSTOMER_MARKERS,
     HANDOFF,
     HANDOFF_TO,
+    MEMORY,
+    MEMORY_OPERATIONS,
+    MemoryCallRecord,
     Refusal,
     Row,
     Run,
@@ -96,6 +106,7 @@ from poisson_trace.ingest.rows import (
     handoff_named,
     is_handoff,
     source_id,
+    written_name,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
 from poisson_trace.look import option, why, word
@@ -143,6 +154,20 @@ CONVERSATION_IDS: tuple[str, ...] = (
 )
 #: The resource attribute that says which build of the service ran.
 VERSION = "service.version"
+#: The environment a service was deployed to: the key in use now, and the older one, which is
+#: read only where no level holds the newer.
+ENVIRONMENT = "deployment.environment.name"
+OLDER_ENVIRONMENT = "deployment.environment"
+#: What is kept of the service a span ran in, in the order a row holds it: the name each value is
+#: stored under, and the keys it is read from, the first that any level holds.
+SERVICE: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("service.name", ("service.name",)),
+    ("service.namespace", ("service.namespace",)),
+    (VERSION, (VERSION,)),
+    (ENVIRONMENT, (ENVIRONMENT, OLDER_ENVIRONMENT)),
+)
+_SERVICE_NAMES = frozenset(name for name, _ in SERVICE)
+_SERVICE_KEYS = tuple(key for _, keys in SERVICE for key in keys)
 
 #: The reader's counts, every one printed, in this order.
 COUNTS: tuple[str, ...] = (
@@ -399,6 +424,8 @@ _MLFLOW_OPERATION = {
     "WORKFLOW": "invoke_workflow",
     "TASK": "execute_task",
 }
+# MLflow's span type for a call to a memory store
+_MLFLOW_MEMORY = "MEMORY"
 # OpenLLMetry's older request types, as the words in use now
 _REQUEST_TYPE = {"completion": "text_completion", "embedding": "embeddings"}
 # the kind of the step that failed, where it is a word Prove's kinds do not have
@@ -1171,6 +1198,46 @@ def _measure_output(
     return _text_of(attrs.get("output.value")), as_root, _joined(found)
 
 
+# ---------- the service a span ran in ----------
+
+#: A service's four values, in the order of ``SERVICE``, each as it is written: None where no
+#: level holds one, the empty text where the one found is blank, which is stored nowhere.
+_Service = tuple[str | None, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class _Level:
+    """A resource or a scope: its attributes, and what they say of the service. The second is
+    worked out once, for every span under it."""
+
+    attrs: Mapping[str, Any]
+    service: Mapping[str, str]
+
+
+def _level(attrs: Mapping[str, Any]) -> _Level:
+    return _Level(attrs, _service_said(attrs))
+
+
+def _service_said(attrs: Mapping[str, Any]) -> dict[str, str]:
+    """What a span, a scope or a resource says of the service: each key of the service that
+    ``attr:KEY`` would find a value under there, with the value as it is written."""
+    said = {}
+    for key in _SERVICE_KEYS:
+        value = _lookup(key, attrs)
+        if value is not None:
+            said[key] = written_name(_spelt(value)) or ""
+    return said
+
+
+def _service(*levels: Mapping[str, str]) -> _Service:
+    """The service of a span, from what the span, its scope and its resource say of it, in that
+    order: each value from the first level that holds its key."""
+    return tuple(
+        next((level[key] for key in keys for level in levels if key in level), None)
+        for _, keys in SERVICE
+    )
+
+
 # ---------- one span ----------
 
 
@@ -1188,6 +1255,8 @@ class _Span:
     status: int
     flags: int | None
     kept: dict[str, Any]
+    #: the service the span ran in, one object for every span of the run that ran in it
+    service: _Service
     #: the keys the command line names and the service's version, read on the span, then its
     #: scope, then its resource
     named: dict[str, Any]
@@ -1201,6 +1270,8 @@ class _Span:
     attempt: int | None
     #: the kind of step this is where Prove's kinds do not say: gate, grader or parser
     step_kind: str | None
+    #: the operation of a call to a memory store; None for a span that is not one
+    memory: str | None
     #: (the span's input.value, its input as a root, its input as a model call), then the same
     #: three for its output: each a text's characters and its key, or None
     measured: tuple[_Measure, ...]
@@ -1239,8 +1310,15 @@ class _Span:
         self.kind_words = ()
         self.tokens = None
 
-    def stored(self) -> dict[str, Any]:
-        """The span as the writer hands it to Prove: an OTLP-shaped mapping of what is kept."""
+    def attributes(self) -> list[dict[str, Any]]:
+        """What is kept of the span's attributes and of the service it ran in, as OTLP's."""
+        return _otlp_attributes(self.kept) + _otlp_attributes(
+            {name: held for (name, _), held in zip(SERVICE, self.service, strict=True) if held}
+        )
+
+    def head(self) -> dict[str, Any]:
+        """The span's ids, name, times and status, as OTLP's: what is stored of it but for its
+        attributes."""
         out: dict[str, Any] = {
             "traceId": self.trace,
             "spanId": self.id,
@@ -1250,15 +1328,19 @@ class _Span:
         }
         if self.end is not None:
             out["endTimeUnixNano"] = self.end
-        out["attributes"] = [{"key": k, "value": _otlp(v)} for k, v in self.kept.items()]
         out["status"] = {"code": self.status}
         return out
+
+    def stored(self) -> dict[str, Any]:
+        """The span as the writer hands it to Prove: an OTLP-shaped mapping of what is kept."""
+        return {**self.head(), "attributes": self.attributes()}
 
 
 class _Stored(Mapping[str, Any]):
     """A span's stored form, made when the writer reads it and not before: a run's rows are
     all held until they are written, and holding every span's OTLP-shaped mapping beside the
-    span itself would double what a large import holds."""
+    span itself would double what a large import holds. Its attributes are most of it, so they
+    are made only when they are the key read."""
 
     __slots__ = ("_span",)
 
@@ -1266,18 +1348,18 @@ class _Stored(Mapping[str, Any]):
         self._span = span
 
     def __getitem__(self, key: str) -> Any:
-        span = self._span
-        if key == "attributes":
-            return [{"key": k, "value": _otlp(v)} for k, v in span.kept.items()]
-        if key == "endTimeUnixNano" and span.end is None:
-            raise KeyError(key)
-        return span.stored()[key]
+        return self._span.attributes() if key == "attributes" else self._span.head()[key]
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self._span.stored())
+        yield from self._span.head()
+        yield "attributes"
 
     def __len__(self) -> int:
         return 7 if self._span.end is None else 8
+
+
+def _otlp_attributes(held: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [{"key": key, "value": _otlp(value)} for key, value in held.items()]
 
 
 def _otlp(value: Any) -> dict[str, Any]:
@@ -1317,6 +1399,9 @@ class _Reading:
     #: of each conversation id key some span carries: each trace that carries it, with the
     #: digests of its values there. Compared when the files are read, never written
     ids: dict[str, dict[str, set[bytes]]]
+    #: the services the spans ran in, each held once however many spans, scopes and documents
+    #: name it: a file of one span a line names its service on every line
+    services: dict[_Service, _Service]
     #: the values nested too deeply to read that no held span counts: a resource's, a scope's,
     #: a log record's, and those of a span that is not held
     not_read: int = 0
@@ -1445,9 +1530,14 @@ def _words(value: Any) -> list[str] | None:
 
 def _kept(attrs: Mapping[str, Any], declared: Sequence[str], left_out: set[str]) -> dict[str, Any]:
     """The attributes kept of a span, each cut to what it may hold; the keys of the rest are
-    counted and nothing of their values is."""
+    counted and nothing of their values is. The keys of the service are neither: the span's
+    service is looked for on its scope and its resource too, and kept beside these."""
     kept: dict[str, Any] = {}
     for key, value in attrs.items():
+        if key in _SERVICE_NAMES or (key == OLDER_ENVIRONMENT and key not in declared):
+            # the older environment is kept under the name in use now; a command line that names
+            # it has it under its own name as well, as any key it names
+            continue
         found: Any = None
         if key in CUSTOMER_MARKERS:
             # the mark of a simulated user's turn: kept only as the boolean true
@@ -1680,8 +1770,8 @@ def _lookup(key: str, *held: Mapping[str, Any]) -> Any:
 
 def _read_span(
     raw: Mapping[str, Any],
-    resource: Mapping[str, Any],
-    scope: Mapping[str, Any],
+    resource: _Level,
+    scope: _Level,
     reading: _Reading,
 ) -> None:
     """Read one span into what is held of it. Everything the span carries that is not kept or
@@ -1709,11 +1799,11 @@ def _read_span(
     # a key counts as carried only on a span of the run: not on a placeholder, nor on a span
     # with no start, both left out above
     for named in how.declared:
-        if _lookup(named, attrs, scope, resource) is not None:
+        if _lookup(named, attrs, scope.attrs, resource.attrs) is not None:
             reading.carried.add(named)
     if how.episode_key is None:
         for id_key in CONVERSATION_IDS:
-            value = _lookup(id_key, attrs, scope, resource)
+            value = _lookup(id_key, attrs, scope.attrs, resource.attrs)
             if value is not None:
                 # noted as a digest and compared when the files are read; never written
                 said = _spelt(value).encode("utf-8", "surrogatepass")
@@ -1730,8 +1820,13 @@ def _read_span(
     named_values = {
         name: value
         for name in (*how.declared, VERSION)
-        if (value := _lookup(name, attrs, scope, resource)) is not None
+        if (value := _lookup(name, attrs, scope.attrs, resource.attrs)) is not None
     }
+    service = _service(_service_said(attrs), scope.service, resource.service)
+    operation = kept.get("gen_ai.operation.name")
+    memory = MEMORY if own_type == _MLFLOW_MEMORY else None
+    if operation in MEMORY_OPERATIONS:
+        memory = operation
     conventions = 0
     for held in attrs:
         if held.startswith("gen_ai."):
@@ -1776,6 +1871,7 @@ def _read_span(
         status=_status(raw),
         flags=flags if isinstance(flags, int) and not isinstance(flags, bool) else None,
         kept=kept,
+        service=reading.services.setdefault(service, service),
         named=named_values,
         tokens=_tokens(attrs, missed),
         cost=_cost(attrs, how.cost_field, missed),
@@ -1787,6 +1883,7 @@ def _read_span(
         if isinstance(attempt, int) and not isinstance(attempt, bool) and attempt >= 1
         else None,
         step_kind=step_kind,
+        memory=memory,
         measured=(*_measure_input(attrs, events), *_measure_output(attrs, events)),
         evaluations=_evaluations(trace, attrs, raw, start if no_end or backwards else end or start)
         if how.evaluation is not None
@@ -1821,11 +1918,18 @@ def _read_span(
         reading.not_read += deep[0]
 
 
-def _order(span: _Span) -> tuple[bool, str]:
-    return span.end is None, json.dumps(span.stored(), sort_keys=True, separators=(",", ":"))
+def _order(span: _Span) -> tuple[bool, str, str]:
+    """What the copies of one span are told apart by. The service is last: it decides only
+    between copies that hold the same of everything else."""
+    held = {**span.head(), "attributes": _otlp_attributes(span.kept)}
+    form = json.dumps(held, sort_keys=True, separators=(",", ":"))
+    return span.end is None, form, json.dumps(span.service)
 
 
 # ---------- the files ----------
+
+#: The scope and the resource of a span that has neither.
+_NOWHERE = _Level({}, {})
 
 
 def _scope_spans(resource_spans: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
@@ -1840,14 +1944,16 @@ def _read_document(doc: Mapping[str, Any], reading: _Reading) -> int:
         for raw in doc.get("data") or ():
             if isinstance(raw, Mapping):
                 held += 1
-                _read_span(raw, {}, {}, reading)
+                _read_span(raw, _NOWHERE, _NOWHERE, reading)
     for resource_spans in _get(doc, *otel_files.SPANS) or ():
         if not isinstance(resource_spans, Mapping):
             continue
-        resource = resource_spans.get("resource")
+        held_resource = resource_spans.get("resource")
         deep = [0]
-        resource_attrs = (
-            _attributes(resource.get("attributes"), deep) if isinstance(resource, Mapping) else {}
+        resource = _level(
+            _attributes(held_resource.get("attributes"), deep)
+            if isinstance(held_resource, Mapping)
+            else {}
         )
         url = _get(resource_spans, "schemaUrl", "schema_url")
         if isinstance(url, str) and url:
@@ -1861,10 +1967,10 @@ def _read_document(doc: Mapping[str, Any], reading: _Reading) -> int:
             spans = [raw for raw in scope_spans.get("spans") or () if isinstance(raw, Mapping)]
             if spans and not _blank(scope.get("name")):
                 reading.scopes.add(_typed(f"{scope['name']} {scope.get('version') or ''}".strip()))
-            scope_attrs = _attributes(scope.get("attributes"), deep)
+            scope_level = _level(_attributes(scope.get("attributes"), deep))
             for raw in spans:
                 held += 1
-                _read_span(raw, resource_attrs, scope_attrs, reading)
+                _read_span(raw, resource, scope_level, reading)
         reading.not_read += deep[0]
     if reading.how.evaluation is not None:
         _read_log_results(doc, reading)
@@ -1930,6 +2036,7 @@ def _new_reading(how: _How) -> _Reading:
         scopes=set(),
         carried=set(),
         ids={},
+        services={},
     )
 
 
@@ -2013,15 +2120,30 @@ class _Conversation:
         value its traces share."""
         return source_id(self.first.id if self.episode is None else self.episode)
 
-    def at_root(self, key: str) -> Any:
-        """The value of ``key`` where the conversation started: on its first root, else on its
-        first trace's top spans, the earliest first."""
+    @property
+    def started_on(self) -> list[_Span]:
+        """The spans the conversation started on: its first root, else its first trace's top
+        spans, the earliest first."""
         first = self.first
-        for span in [first.root] if first.root is not None else first.tops:
+        return [first.root] if first.root is not None else first.tops
+
+    def at_root(self, key: str) -> Any:
+        """The value of ``key`` where the conversation started."""
+        for span in self.started_on:
             value = span.named.get(key)
             if value is not None:
                 return value
         return None
+
+    @property
+    def service(self) -> _Service:
+        """The conversation's own service: each of its values where the conversation started, as
+        ``at_root`` finds it, None for one that is blank there."""
+        return tuple(
+            next((s.service[at] for s in self.started_on if s.service[at] is not None), None)
+            or None
+            for at in range(len(SERVICE))
+        )
 
 
 def _traces(reading: _Reading) -> list[_Trace]:
@@ -2354,6 +2476,21 @@ def _tool_calls(read: _Read) -> tuple[tuple[ToolCallRecord, ...], int]:
     return tuple(calls), retries
 
 
+def _memory_calls(read: _Read) -> tuple[MemoryCallRecord, ...]:
+    """The agent's calls to a memory store, in start order, whatever kind Prove gives each: one
+    that is a tool call too is in both lists."""
+    return tuple(
+        MemoryCallRecord(
+            operation=span.memory,
+            status="error" if span.status == 2 else "ok",
+            duration_s=None if span.end is None else (span.end - span.start) / 1e9,
+            error_type=span.error_type if span.status == 2 else None,
+        )
+        for span in read.agent
+        if span.memory is not None
+    )
+
+
 def _text(conversation: _Conversation, read: _Read, output: bool) -> _Measure:
     """The conversation's input text as measured (or its output's): its root's, where the root
     is no model call, by ``input.value`` and then by the conventions' message keys; else its
@@ -2547,6 +2684,7 @@ def _row(
     # was never handed it
     counts["spans Prove dropped"] += read.dropped + conversation.dropped
     recovered = typed_by is not None and typed_by.id not in ending
+    service_name, namespace, version, environment = conversation.service
     row = Row(
         case,
         outcome,
@@ -2570,6 +2708,11 @@ def _row(
         source_id=conversation.source_id,
         started_at=_instant(conversation.first.start),
         ended=ended,
+        service_name=service_name,
+        service_namespace=namespace,
+        service_version=version,
+        deployment_environment=environment,
+        memory_calls=_memory_calls(read),
         **signals,
     )
     return row, (limit_found, recovered), closing if ended else None
@@ -3067,7 +3210,8 @@ def _read_text(
             return
         key = (trace, span_id)
         before = again.spans.get(key)
-        _read_span(raw, _resource_attributes(resource), _scope_attributes(scope), again)
+        where = _level(_resource_attributes(resource)), _level(_scope_attributes(scope))
+        _read_span(raw, *where, again)
         kept = again.spans.get(key)
         if kept is not None and kept is not before:
             texts[key] = _span_text(raw, key in turns, key in tools)
