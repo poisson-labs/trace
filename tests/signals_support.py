@@ -129,6 +129,8 @@ RECORD_KEYS = (
     "output_tokens", "cached_tokens", "reasoning_tokens", "total_tokens", "cost_usd", "steps",
     "horizon", "llm_calls", "tool_call_count", "tool_error_count", "tool_calls", "retries",
     "score", "scores", "feedback", "signals", "source_id", "started_at", "ended",
+    "service_name", "service_namespace", "service_version", "deployment_environment",
+    "memory_call_count", "memory_calls",
 )
 TOOL_CALL_KEYS = ("name", "status", "duration_s", "error_type", "attempt")
 ERROR_MAX = 240
