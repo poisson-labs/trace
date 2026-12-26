@@ -1,0 +1,5 @@
+{"schema": "poisson.run-event/1", "at": "2026-12-26T18:48:16.032278Z", "kind": "planned", "detail": {"run_id": "old", "reader": "otel", "files": ["old.jsonl"], "rows": 16}}
+{"schema": "poisson.run-event/1", "at": "2026-12-26T18:48:16.032296Z", "kind": "started", "detail": {"run_id": "old"}}
+{"schema": "poisson.run-event/1", "at": "2026-12-26T18:48:16.032485Z", "kind": "progress", "detail": {"done": 1, "kept": 1, "errored": 0, "total": 16}}
+{"schema": "poisson.run-event/1", "at": "2026-12-26T18:48:21.530132Z", "kind": "progress", "detail": {"done": 16, "kept": 16, "errored": 0, "total": 16}}
+{"schema": "poisson.run-event/1", "at": "2026-12-26T18:48:21.530204Z", "kind": "finished", "detail": {"status": "complete", "kept": 16}}

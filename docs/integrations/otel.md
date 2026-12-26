@@ -261,9 +261,34 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   so rows from Strands and from OpenLIT have no time to first token.
 - **What is kept of a span.** A fixed list: what it is, its model, tool and agent names, its
   token and cost numbers, its finish reason, its error's type, the mark of a simulated user's
-  turn, and the attributes you named with `attr:KEY`. Every other attribute is dropped, whatever tool wrote it, and the summary
-  counts the keys left out. A name of more than two words or 80 characters is stored as a
-  digest, since some frameworks put a person's words in a span's name.
+  turn, the service it ran in (`service.name`, `service.namespace`, `service.version` and
+  `deployment.environment.name`), and the attributes you named with `attr:KEY`. Every other
+  attribute is dropped, whatever tool wrote it, and the summary counts the keys left out. No
+  other attribute of a resource or a scope is kept. A name of more than two words or 80
+  characters is stored as a digest, since some frameworks put a person's words in a span's name.
+- **The service each call ran in.** Each of the four is looked for on the span, then on its
+  instrumentation scope, then on its resource, and the stored span holds the one found. The
+  row holds the four of the conversation's own service, as `service_name`,
+  `service_namespace`, `service_version` and `deployment_environment`: the values where the
+  conversation started, on its first root span, else on the earliest top span that holds each.
+  A tool that ran in another service has that service on its own span. One import is still one
+  version: the versions of the conversations' roots are compared, not those of the spans under
+  them. The environment is stored as `deployment.environment.name`; the older
+  `deployment.environment` is read where no level holds the newer, and is stored under its own
+  name as well only when you name it with `attr:KEY`. A value is written whole when it is
+  printable, at most 80 characters and has no space at either end, else as `sha256:` and 16 hex
+  digits. A value of only spaces is written as none. A version with a space at an end is
+  such a digest on the row, where `--select attr:service.version=VALUE` takes it as it was
+  written.
+- **Memory calls.** The row lists the conversation's calls to a memory store as `memory_calls`,
+  in the order they started, each with its operation, whether it failed, how long it took and
+  its error's type. A span is one when its `gen_ai.operation.name` is `search_memory`,
+  `create_memory`, `update_memory`, `upsert_memory`, `delete_memory`, `create_memory_store` or
+  `delete_memory_store`, or when its MLflow span type is `MEMORY`, whose operation is written
+  `memory`. A retrieval is not one, and neither is a tool whose name says memory. An empty list
+  means no span was marked as a memory call, not that the agent has no memory: OpenInference and
+  OpenLLMetry have no such mark. The kind of the step does not change, so `where` and `compare`
+  print what they did. The store's id, the query and the records are not kept.
 - **Input that cannot be taken as written.** The import reads it by a rule or refuses the
   file; it does not stop in a traceback. A text that is not valid Unicode (it holds half of
   a surrogate pair) is compared as it is and stored as a digest; a URL with such a host is
@@ -286,8 +311,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   number, an attribute value nested more than 64 levels deep, and JSON text in an attribute
   nested more than 64 levels deep.
 - **Runs imported before.** A run imported by an earlier release keeps what that import
-  stored: no mark of a simulated user's turns, and a handoff under its earlier name. Import
-  the files again to read them as above.
+  stored: no mark of a simulated user's turns, no service, no memory calls, and a handoff
+  under its earlier name. Import the files again to read them as above.
 - **Large files.** Measured, not promised: a JSON Lines file of 1.47 GB, holding 1,000,032
   spans in 181,824 conversations, was imported in 108 seconds with a peak of 6.2 GB of memory,
   on a laptop with an Apple M4 Max and 48 GB of memory, on macOS with Python 3.12.13. The

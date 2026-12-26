@@ -2,6 +2,23 @@
 
 ## 0.7.0 — unreleased
 
+### Added
+
+- **A row says which service, version and environment its conversation ran in.** The record of an
+  imported row, `poisson.trace-signals/1`, gains `service_name`, `service_namespace`,
+  `service_version` and `deployment_environment`, read where the conversation started. `import
+  otel` fills them; every other reader writes null.
+- **Each stored span says which service its call ran in.** `import otel` keeps `service.name`,
+  `service.namespace`, `service.version` and `deployment.environment.name` on each span that has
+  them, read on the span, then its scope, then its resource. They are no longer counted among the
+  attribute keys left out.
+- **A row lists its memory calls.** The record gains `memory_call_count` and `memory_calls`: the
+  spans of OpenTelemetry's seven memory operations, or of MLflow's type `MEMORY`, each with how it
+  ended, how long it took and its error's type. The store's id, the query and the records are not
+  kept.
+- **Nothing a command prints changes**, but for that count of keys left out. A store an earlier
+  version wrote reads as it did and holds none of these until its files are imported again.
+
 ### Fixed
 
 - **`fix-check` no longer says a range includes a drop it is wholly past.** From 6 to 11 fewer

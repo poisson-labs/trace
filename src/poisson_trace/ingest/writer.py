@@ -85,6 +85,12 @@ RECORD_KEYS: tuple[str, ...] = (
     "source_id",
     "started_at",
     "ended",
+    "service_name",
+    "service_namespace",
+    "service_version",
+    "deployment_environment",
+    "memory_call_count",
+    "memory_calls",
 )
 #: The fields of the record copied from the row under their own name.
 _COPIED: tuple[str, ...] = (
@@ -166,6 +172,25 @@ def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
     record["source_id"] = None if row.source_id is None else source_id(row.source_id)
     record["started_at"] = row.started_at
     record["ended"] = row.ended
+    record["service_name"] = row.service_name
+    record["service_namespace"] = row.service_namespace
+    record["service_version"] = row.service_version
+    record["deployment_environment"] = row.deployment_environment
+    memory = row.memory_calls
+    record["memory_call_count"] = None if memory is None else len(memory)
+    record["memory_calls"] = (
+        None
+        if memory is None
+        else [
+            {
+                "operation": c.operation,
+                "status": c.status,
+                "duration_s": c.duration_s,
+                "error_type": c.error_type,
+            }
+            for c in memory
+        ]
+    )
     return record
 
 
