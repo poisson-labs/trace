@@ -13,7 +13,8 @@ remain: tokens are summed from their ``in`` and ``out``, and where Prove recorde
 side on an ``llm`` span, from the OpenInference count its attributes carry
 (``llm.token_count.prompt`` and ``.completion``); the total is the two sides added when both
 are read; the LLM calls are the ``llm`` spans; the tool calls are the ``tool`` spans that are
-not a handoff between agents, each named by its ``tool.name``, else by its span's name. Error
+not a handoff between agents, each named by its ``tool.name``, else by its span's name; the
+memory calls are the spans whose stored operation is one of the GenAI conventions' seven. Error
 fields are set only on a failed or errored try: the type is the last line's class of a
 traceback, else the fixed word ``span_error`` when a span failed, and the span kind is the kind
 of the step it failed at, ``agent`` for a handoff: the last leaf span that ended in error, else
@@ -54,7 +55,9 @@ from typing import Any
 
 from poisson_trace.ingest.rows import (
     FAILURE_KINDS,
+    MEMORY_OPERATIONS,
     SPAN_ERROR,
+    MemoryCallRecord,
     Row,
     SpanRecord,
     ToolCallRecord,
@@ -324,9 +327,13 @@ def _str(x: Any) -> str | None:
     return None if x is None else str(x)
 
 
-def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
+def _duration(span: Mapping[str, Any]) -> float | None:
+    """How long a stored span took, in seconds; None with no end, or a time that is no number."""
     start, end = _ns(span.get("start_ns")), _ns(span.get("end_ns"))
-    duration = None if end is None or start is None else max(0.0, (end - start) / 1e9)
+    return None if end is None or start is None else max(0.0, (end - start) / 1e9)
+
+
+def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
     failed = bool(span.get("error"))
     name = tool_name(span)
     if name is None:
@@ -336,9 +343,19 @@ def _tool_call(span: Mapping[str, Any]) -> ToolCallRecord:
     return ToolCallRecord(
         name=name,
         status="error" if failed else "ok",
-        duration_s=duration,
+        duration_s=_duration(span),
         error_type=SPAN_ERROR if failed else None,
         attempt=_count(span.get("attempt")) or 1,
+    )
+
+
+def _memory_call(span: Mapping[str, Any]) -> MemoryCallRecord:
+    failed = bool(span.get("error"))
+    return MemoryCallRecord(
+        operation=str(span["operation"]),
+        status="error" if failed else "ok",
+        duration_s=_duration(span),
+        error_type=SPAN_ERROR if failed else None,
     )
 
 
@@ -431,6 +448,11 @@ def _swept(
         if every
         else None,
         retries=sum(a - 1 for a in attempts) if attempts else None,
+        memory_calls=tuple(
+            _memory_call(s) for s in spans if s.get("operation") in MEMORY_OPERATIONS
+        )
+        if every
+        else None,
         # every stored span, a simulated user's among them: the records mirror the trace
         span_records=_span_records(every) if every else None,
     )
@@ -455,8 +477,10 @@ def _shown(row: Row, named: str | None) -> Row:
 def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
     """A row of a run Trace imported, from the record the writer kept."""
     calls = signals.get("tool_calls")
-    # a record written before the three keys of where a row came from has none of them
+    # a record written before the three keys of where a row came from has none of them, and one
+    # written before the six of its service and its memory calls none of those
     ended = signals.get("ended")
+    memory = signals.get("memory_calls")
     return Row(
         str(signals["case"]),
         _str(record.get("outcome")),
@@ -491,6 +515,18 @@ def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
         source_id=_str(signals.get("source_id")),
         started_at=_str(signals.get("started_at")),
         ended=ended if isinstance(ended, bool) else None,
+        service_name=_str(signals.get("service_name")),
+        service_namespace=_str(signals.get("service_namespace")),
+        service_version=_str(signals.get("service_version")),
+        deployment_environment=_str(signals.get("deployment_environment")),
+        memory_calls=None
+        if memory is None
+        else tuple(
+            MemoryCallRecord(
+                c["operation"], c["status"], c.get("duration_s"), c.get("error_type")
+            )
+            for c in memory
+        ),
     )
 
 
