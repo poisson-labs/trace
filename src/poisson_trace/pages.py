@@ -528,6 +528,23 @@ def curve_inputs(comparison: Mapping[str, Any]) -> tuple[int, int] | None:
         return None
 
 
+def inputs_said(sections: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
+    """The inputs a where report's curve is drawn on, read from its caption, which gives their
+    number; None where the report was saved before captions gave it."""
+    for section in sections:
+        for line in section["lines"]:
+            if report.NO_BAND in line:
+                return 1, 1
+            m = _INPUTS_HERE.search(line)
+            if m:
+                n = int(m.group(1).replace(",", ""))
+                return n, n
+    return None
+
+
+_INPUTS_HERE = re.compile(r"resampling inputs \(([\d,]+) here\)")
+
+
 def curve_words(
     events: Sequence[str],
     bootstrap: Mapping[str, Any],
@@ -969,7 +986,7 @@ def _where_curve(v: Mapping[str, Any], lines: Sequence[str], ident: str) -> str:
     rest = [line for line in kept[1 if caption else 0 :] if not line.startswith("|")]
     unit = str(c["unit"])
     series = [{"cls": "after", "name": c["name"], "curve": c["curve"]}]
-    title = curve_words(c["events"], c["bootstrap"], unit)
+    title = curve_words(c["events"], c["bootstrap"], unit, inputs=c.get("inputs"))
     svg = curves_svg("curve", series, unit=unit, title=title, standalone=False)
     rows = table or curve_rows(series, unit)
     return (

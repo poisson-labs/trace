@@ -4015,6 +4015,7 @@ def verdict_view(folder: Path, store: str) -> View:
             "events": list(result.get("events") or ()),
             "bootstrap": dict(result.get("bootstrap") or {}),
             "unit": _unit_of(result["run"]),
+            "inputs": pages.inputs_said(sections),
         }
     if kind == "compare":
         charts = folder / "charts"
