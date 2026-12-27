@@ -369,7 +369,7 @@ def test_tf26_36_the_summary_says_what_was_pulled(tmp_path: Path) -> None:
     said = [line for line in text.out.splitlines() if line.startswith("- pulled: ")]
     assert len(said) == 1 and address("baseline") in said[0] and str(raw_folder(root, "old")) in said[0], text.out
     assert "calls 78" in said[0] and "left out" in said[0], said[0]
-    assert text.out.rstrip("\n").splitlines()[-1].startswith("next: poisson-trace fix-check OLD NEW"), text.out
+    assert text.out.rstrip("\n").splitlines()[-1].startswith("next: poisson-trace fix-check old new "), text.out
     # an import of files says nothing of a pull
     plain = run_import(by_status(export("baseline", "pull"), tmp_path / "other", "r"))
     assert plain.code == 0 and "- pulled: " not in plain.out
