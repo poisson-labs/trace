@@ -396,6 +396,21 @@ def check(given: str | None) -> dict[str, Any]:
     }
 
 
+def config_step(held: config.Config | None) -> str:
+    """The step a verb with no store ends on: the one ``doctor`` names for the config."""
+    if held is None:
+        return look.command("poisson-trace", "init")
+    reach = held.flags()
+    if held.imports:
+        from poisson_trace import imports
+
+        if imports.pending(held, imports.imports_store(held).path):
+            return look.command("poisson-trace", "init", *reach)
+    beside = None if held.named else _store_beside(held.path, held.names_from)
+    store = [] if beside is None else [look.option("--store", beside[1])]
+    return look.command("poisson-trace", "init", "--force", *store, *reach)
+
+
 def _loaded(given: str | None) -> config.Config | None:
     try:
         return config.load(given)

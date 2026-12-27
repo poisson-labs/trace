@@ -114,6 +114,13 @@ def by_start(word: str) -> bool:
     return text in ("latest", "previous") or text.startswith(("latest:", "previous:"))
 
 
+def _set_up(held: Any) -> str:
+    """The step that gives a verb its store, as doctor names it."""
+    from poisson_trace.doctor import config_step
+
+    return config_step(held)
+
+
 def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     """The store, the failures and the ceilings a verb takes from the config when no flag gives
     them; a store name the config holds is that store. What neither gives is a wrong command
@@ -158,7 +165,7 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
             )
         raise look.Usage(
             f"{' and '.join(flags)} {'is' if len(flags) == 1 else 'are'} required: {why}",
-            f"poisson-trace {ns.verb} --help",
+            _set_up(held) if "--store" in flags else f"poisson-trace {ns.verb} --help",
         )
     if held is not None:
         if ns.verb == "compare" and ns.max_mde_hr is None:
