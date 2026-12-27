@@ -19,7 +19,7 @@ import json
 import math
 import re
 import zlib
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -113,18 +113,18 @@ def _text(path: Path, fmt: str, body: bytes) -> str:
         raise _not_a_table(path, fmt, "it is not UTF-8 text") from None
 
 
-def _named(columns: tuple[str, ...]) -> str:
+def named(columns: Sequence[str]) -> str:
     """The columns for a refusal; a name that is not valid Unicode is written with escapes."""
     names = (column.encode("utf-8", "backslashreplace").decode("utf-8") for column in columns)
     return ", ".join(name if name else "(a column with no name)" for name in names)
 
 
-def _columns_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, str]) -> None:
-    """Both named columns are in the file, each once; else the refusal lists the file's."""
+def _columns_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, ...]) -> None:
+    """Each column wanted is in the file, once; else the refusal lists the file's."""
     for column in wanted:
         if column not in columns:
             raise Refusal(
-                f"{path} has no column named {column}; its columns are: {_named(columns) or 'none'}"
+                f"{path} has no column named {column}; its columns are: {named(columns) or 'none'}"
             )
         if columns.count(column) > 1:
             raise Refusal(
@@ -136,7 +136,7 @@ def _columns_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, st
 Read = tuple[tuple[str, ...], list[Line]]
 
 
-def _csv(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
+def _csv(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     """Every cell of a CSV is text. A line with nothing on it, or with spaces alone, is not a
     row. A row shorter than the header leaves its last cells empty."""
     source = csv.reader(io.StringIO(_text(path, "csv", body), newline=""), strict=True)
@@ -165,7 +165,7 @@ def _csv(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
     return columns, rows
 
 
-def _objects(path: Path, rows: list[Any], wanted: tuple[str, str]) -> Read:
+def _objects(path: Path, rows: list[Any], wanted: tuple[str, ...]) -> Read:
     """The rows of a JSON table. A row need not carry every key another row has (an
     ``@experiment`` row is whatever the function returned), so the file's columns are the
     keys of all its rows, and a key a row lacks is an empty cell."""
@@ -177,7 +177,7 @@ def _objects(path: Path, rows: list[Any], wanted: tuple[str, str]) -> Read:
     return tuple(columns), [dict(row) for row in rows]
 
 
-def _jsonl(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
+def _jsonl(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     """One object a line. A line that is not one refuses the file: a line cut short is a table
     cut short, and the rows that happened to parse say nothing about the rest."""
     rows: list[Any] = []
@@ -197,7 +197,7 @@ def _jsonl(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
     return _objects(path, rows, wanted)
 
 
-def _json(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
+def _json(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     try:
         rows = loads(_text(path, "json", body))
     except ValueError:
@@ -209,7 +209,7 @@ def _json(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
     return _objects(path, rows, wanted)
 
 
-def _parquet(path: Path, body: bytes, wanted: tuple[str, str]) -> Read:
+def _parquet(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -241,10 +241,10 @@ def _gunzipped(path: Path, raw: bytes) -> bytes:
         raise Refusal(f"{path} is named .gz and is not a gzip file that can be read") from None
 
 
-def table(path: Path, fmt: str, gzipped: bool, raw: bytes, wanted: tuple[str, str]) -> Read:
-    """The file's columns and every row whole, in the order the file holds them, the two
-    columns ``wanted`` names (the result's and the case's) checked to be there once each. A file
-    with no row is refused."""
+def table(path: Path, fmt: str, gzipped: bool, raw: bytes, wanted: tuple[str, ...]) -> Read:
+    """The file's columns and every row whole, in the order the file holds them, the columns
+    ``wanted`` names (an import's: the result's and the case's) checked to be there once each. A
+    file with no row is refused."""
     body = _gunzipped(path, raw) if gzipped else raw
     columns, rows = _READ[fmt](path, body, wanted)
     if not rows:
@@ -273,7 +273,7 @@ def signal_columns(
         if cost_field not in columns:
             raise Refusal(
                 f"{path} has no column named {cost_field}, which [signals] cost_field names; its "
-                f"columns are: {_named(columns) or 'none'}"
+                f"columns are: {named(columns) or 'none'}"
             )
         if cost_field in apart:
             raise Refusal(
