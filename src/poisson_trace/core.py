@@ -2125,6 +2125,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     rows = []
     carried: set[str] = set()
     declared: set[str] = set()
+    held_inputs: dict[str, frozenset[str]] = {}
     read: list[Any] = []
     for run in listed:
         try:
@@ -2139,6 +2140,10 @@ def runs(ns: argparse.Namespace) -> Listed:
         read.append(run)
         outcomes = [o for o in frame["outcome"] if not _no_value(o)]
         carried.update(outcomes)
+        held_inputs[run.run_id] = frozenset(
+            str(h) for h, o in zip(frame["config_hash"], frame["outcome"], strict=True)
+            if not _no_value(o)
+        )
         if events:
             try:
                 manifest = store.manifest(run.run_id)
@@ -2178,8 +2183,20 @@ def runs(ns: argparse.Namespace) -> Listed:
         (index.by_id(r["run_id"]) for r in rows if r["traced"] and r["status"] == "complete"),
         None,
     )
+    order = None
     if traced is None:
         following = look.command("poisson-trace", "fix-check", "--help")
+
+        def with_outcome(run: Any) -> frozenset[str]:
+            return held_inputs.get(run.run_id, frozenset())
+
+        pairs = (index.pair_with(run, with_outcome) for run in read if run.complete)
+        pair = next((found for found in pairs if found is not None), None)
+        failed = _events_to_check(pair, events) if pair is not None else None
+        if pair is not None and failed is not None:
+            size = look.size_words("fix-check", ns.settings)
+            following = _next(index, "fix-check", pair, ns, *failed, "--inputs", "all", *size)
+            order = index.order_words(*pair)
     elif events:
         following = _next(index, "where", (traced,), ns)
     else:
@@ -2215,8 +2232,24 @@ def runs(ns: argparse.Namespace) -> Listed:
             f"  {_plural(hidden, 'partial run is', 'partial runs are')} not listed; "
             "--all lists them"
         )
+    if order is not None:
+        ns.notes.append(order)
+        lines += ["", order]
     report = "\n".join(lines) + "\n\n" if lines else ""
     return Listed(doc, f"ok  {sentence}\n\n{report}next: {following}\n", sentence, following)
+
+
+def _events_to_check(pair: Sequence[Any], events: Sequence[str]) -> list[str] | None:
+    """What the fix check's line adds to name the failures: nothing where they are given, the
+    import's own word where an import wrote both runs, else None: which outcomes are failures is
+    not for this verb to choose."""
+    if events:
+        return []
+    if all(run.imported for run in pair):
+        from poisson_trace.ingest.cut import MISSED
+
+        return [look.option("--event", MISSED)]
+    return None
 
 
 def _runs_table(rows: Sequence[Mapping[str, Any]], started: Sequence[str]) -> list[str]:

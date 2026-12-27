@@ -1095,10 +1095,13 @@ def _with_config(kwargs: dict[str, Any]) -> dict[str, Any]:
 
 
 def _printed(result: Any, as_json: bool) -> int:
-    """What the result gives, printed: its notes on stderr, then its JSON or its text."""
+    """What the result gives, printed: its notes on stderr, but for one its text says itself,
+    then its JSON or its text."""
+    text = result.to_json() if as_json else result.to_markdown()
     for note in result.notes:
-        look.err(f"note: {note}\n")
-    look.out(result.to_json() if as_json else result.to_markdown())
+        if as_json or note not in text:
+            look.err(f"note: {note}\n")
+    look.out(text)
     return int(result.exit_code)
 
 
