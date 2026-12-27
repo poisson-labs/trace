@@ -73,7 +73,7 @@ def test_tf15_l3_run_times_keep_the_gap() -> None:
 def test_tf15_l4_runs_marks_a_file_time(tmp_path: Path) -> None:
     folder = _file_time_pair(tmp_path)
     out = here(folder, ["runs"]).out
-    rows = [line for line in _lines(out) if "before" in line or "after" in line]
+    rows = [line for line in _lines(out) if re.match(r"\s*\d+  (before|after) ", line)]
     assert rows and all(re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} \(file\)", row) for row in rows), out
     assert "(file): the start is when the file was written or copied, not when the run ran" in _lines(out), out
     tau2 = here(folder, ["runs", "--store", str(TAU2)]).out
