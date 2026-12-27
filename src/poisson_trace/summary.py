@@ -241,7 +241,9 @@ def same_target(target: str) -> str:
     )
 
 
-def targets_differ(a: str, b: str, *, matching: bool) -> str:
+def targets_differ(a: str, b: str, *, matching: bool, no_replay: bool = False) -> str:
+    if no_replay:
+        return f"Their targets differ ({a}, {b})."
     every = ", and every input failed the same number of times in both" if matching else ""
     return (
         f"Their targets differ ({a}, {b}){every}: if one replays the other, this is not a "
@@ -323,7 +325,11 @@ class _Pair:
 
     @property
     def replay(self) -> bool:
-        return self.targets[0] != self.targets[1] and self.matching
+        return (
+            self.targets[0] != self.targets[1]
+            and self.matching
+            and not self.d.get("_no_replay")
+        )
 
     @property
     def no_outcome(self) -> tuple[int, int]:
@@ -381,7 +387,9 @@ def _compared(p: _Pair) -> str:
             "the old one."
         )
     if p.targets[0] != p.targets[1]:
-        said += " " + targets_differ(*p.targets, matching=p.matching)
+        said += " " + targets_differ(
+            *p.targets, matching=p.matching, no_replay=bool(d.get("_no_replay"))
+        )
     return said
 
 
@@ -1001,8 +1009,9 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     compared = f"before {_name(a)} against after {_name(b)}, {where}: {each}. {rule}"
     targets = str(a["target_id"]), str(b["target_id"])
     matching = bool(d.get("_matching"))
+    no_replay = bool(d.get("_no_replay"))
     if targets[0] != targets[1]:
-        compared += " " + targets_differ(*targets, matching=matching)
+        compared += " " + targets_differ(*targets, matching=matching, no_replay=no_replay)
     question = (
         f"{unit.capitalize()} by {unit}, among tries still going, did the after version fail more "
         f"or less often? You asked to see that rate change {asked}-fold, either way."
@@ -1060,7 +1069,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         nxt = (
             f"Compare how often each version fails overall: `{fix_check} --max-mde X`, {CHOOSE_X}."
         )
-    if targets[0] != targets[1] and matching:
+    if targets[0] != targets[1] and matching and not no_replay:
         nxt = replay_check(*targets, "compare a real second version instead. ") + nxt
     caveats = [when_they_ran([a, b], d.get("_gap_seconds"))]
     if targets[0] == targets[1]:

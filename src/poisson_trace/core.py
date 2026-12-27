@@ -2957,6 +2957,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         "_step_share": step_share([(p.index, p.died) for p in [*common_a, *common_b]]),
         "_gap_seconds": _gap_between(run_a, manifest_a, run_b, manifest_b),
         "_matching": _per_cell(common_a) == _per_cell(common_b),
+        "_no_replay": _no_replay(manifest_a, manifest_b),
         # for the summary: when a try counts as failed in each run
         "_rules": {
             "a": summary.failed_when(manifest_a, sorted(events)),
@@ -3258,6 +3259,19 @@ def _number(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def _no_replay(a: Any, b: Any) -> bool:
+    """Whether two runs, by their manifests, cannot be one replaying the other. A replay plays back
+    a run's own tries under their own seeds, and a sweep makes its seeds from the run's
+    ``run_salt``, so two sweeps with different salts are not one. A run no sweep made, an import
+    among them, has no such seeds, and nothing is ruled out for it."""
+    return _swept(a) and _swept(b) and a.run_salt != b.run_salt
+
+
+def _swept(manifest: Any) -> bool:
+    environment = manifest.environment
+    return isinstance(environment, Mapping) and isinstance(environment.get("sweep"), Mapping)
+
+
 def fix_check(ns: argparse.Namespace) -> Counted:
     import poisson_prove
 
@@ -3526,6 +3540,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             "new": summary.failed_when(manifest_new, sorted(events)),
         },
         "_new_first": started_new < started_old,
+        "_no_replay": _no_replay(manifest_old, manifest_new),
         "_no_outcome": {
             name: portable.isum(arm[h].no_outcome + arm[h].timed_out for h in selected if h in arm)
             for name, arm in (("old", arm_old), ("new", arm_new))
