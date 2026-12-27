@@ -265,7 +265,12 @@ def _read(
         # is a file of the line, after the -- that ends the options where there is one
         folder, rest = args[at], args[at + 1 :]
         end = _end(rest) + 1 if "--" in rest else 0
-        args = [*args[:at], api._import_folder_tool(folder), *rest[:end], folder, *rest[end:]]
+        named = _config_word(args)
+        settings = api.load_config(named) if named is not None else api._config_here()
+        tool = api._import_folder_tool(
+            folder, api._typed(args).get("store"), None if settings is None else settings._held
+        )
+        args = [*args[:at], tool, *rest[:end], folder, *rest[end:]]
     if at is not None and args[at] not in subs:
         raise look.Refused(
             f"unknown tool {look.shown(args[at])}; this install reads: "

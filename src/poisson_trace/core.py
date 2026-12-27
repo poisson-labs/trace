@@ -328,12 +328,21 @@ class Plan:
     tool: str | None = None
 
 
+def _imports_store(settings: Any) -> str:
+    """The store an import writes into where none is named: the one ``init`` imports into."""
+    from poisson_trace import config
+    from poisson_trace.imports import IMPORTED_STORE
+
+    path = config.path_of(None) if settings is None else settings.path
+    return config.beside(path, IMPORTED_STORE)
+
+
 def plan_folders(ns: argparse.Namespace) -> Plan:
     """The verb's run words sorted into stored runs and folders, with the refusals the command
     line gives in its order: a word that reaches a stored run is that run; a word
     that reaches none and names a folder is the folder; runs from two places on one report are
     refused, so are folders of two tools and two folders of one name."""
-    from poisson_trace.ingest.folder import resolve
+    from poisson_trace.ingest.folder import SeveralTools, resolve
     from poisson_trace.ingest.rows import Refusal
 
     words = run_words(ns)
@@ -361,6 +370,9 @@ def plan_folders(ns: argparse.Namespace) -> Plan:
         )
     try:
         found = [(attr, word, resolve(Path(word))) for attr, word in given]
+    except SeveralTools as e:
+        store = ns.typed_store or ns.store or _imports_store(ns.settings)
+        raise _Refusal(str(e), *e.lines(store)) from None
     except Refusal as e:
         raise _Refusal(str(e), *e.nexts) from None
     prove = [(a, w, r) for a, w, r in found if r.kind in ("run", "store")]

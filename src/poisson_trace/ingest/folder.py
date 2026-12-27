@@ -257,6 +257,24 @@ def claims(folder: Path) -> list[tuple[Path, str]]:
     return found
 
 
+class SeveralTools(Refusal):
+    """A folder of several tools' files, given with no tool named. What imports each depends on
+    the store, which is the caller's to know: ``lines`` gives them for it."""
+
+    def __init__(self, sentence: str, found: Sequence[tuple[Path, str]]) -> None:
+        super().__init__(sentence)
+        self.found = found
+
+    def lines(self, store: str) -> list[str]:
+        """One import line for each file, as ``init`` prints them."""
+        from poisson_trace.setup import FoundFile, shown_lines
+
+        return shown_lines(
+            [FoundFile(str(path), str(path.parent), tool, "", 0.0) for path, tool in self.found],
+            store,
+        )
+
+
 def _files(folder: Path, name: str, tool: str | None) -> Resolved:
     found = claims(folder)
     if tool is not None:
@@ -272,10 +290,11 @@ def _files(folder: Path, name: str, tool: str | None) -> Resolved:
         )
     tools = list(dict.fromkeys(owner for _, owner in found))
     if len(tools) > 1:
-        raise Refusal(
+        raise SeveralTools(
             f"{folder} holds the files of {len(tools)} tools, {_held(found)}; one import reads "
-            "one tool's: name the tool before the folder",
-            *(f"poisson-trace import {t} {_file_word(folder)}" for t in tools),
+            "one tool's: import each file with its line below (a word in capitals is yours to "
+            "fill in), or name the tool before the folder to read its files as one run",
+            found,
         )
     return Resolved("files", folder, name, tool=tools[0], files=tuple(p for p, _ in found))
 
