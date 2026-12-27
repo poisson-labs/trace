@@ -619,7 +619,7 @@ ok  wrote run new to ./store: 16 rows, 8 cases, 2 repeats each; 14 passed, 2 fai
 - Wrote: new into ./store, from new.jsonl (otel): 16 tries on 8 inputs.
 - Failures: 2 failed and 14 passed. A try counts as failed when its root span ended in error.
 - Compared: Nothing yet. One import is one version.
-- Next: Import the other version's file the same way: `poisson-trace import otel OTHER.jsonl --store ./store --run OTHER --episode-from trace --case-from attr:case.id --outcome-from status`.
+- Next: Compare the two versions: `poisson-trace fix-check old new --store ./store --event missed --inputs all --max-mde 0.2`.
 
 ## Before you act on this
 
@@ -660,9 +660,9 @@ ok  wrote run new to ./store: 16 rows, 8 cases, 2 repeats each; 14 passed, 2 fai
 - log and metric batches skipped: 0
 - evaluation results read: 0
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+The command below compares old with new, the version that ran later.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # new is OLD or NEW
+next: poisson-trace fix-check old new --store ./store --event missed --inputs all --max-mde 0.2
 ```
 
 <!-- command -->

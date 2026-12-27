@@ -151,7 +151,7 @@ poisson-trace import deepeval tests/fixtures/ingest/deepeval/humaneval-b.json.gz
 - Wrote: humaneval-b into ./store, from humaneval-b.json.gz (deepeval): 10,496 tries on 328 inputs.
 - Failures: 1,387 failed and 9,109 passed. A try counts as failed when DeepEval marked its Tests Passed metric as not passed.
 - Compared: Nothing yet. One import is one version.
-- Next: Import the other version's file the same way: `poisson-trace import deepeval OTHER.json.gz --store ./store --run OTHER --metric "Tests Passed" --cut recorded --case name`.
+- Next: Compare the two versions: `poisson-trace fix-check humaneval-a humaneval-b --store ./store --event missed --inputs all --max-mde 0.2`.
 
 ## Before you act on this
 

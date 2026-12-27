@@ -331,6 +331,11 @@ examples:
   poisson-trace runs --store prove-runs --event unsolved
 ```
 
+Where the runs carry no traces and two of them ran the same inputs, the last line is the
+`fix-check` of those two, the older first, and runs as printed. When the start times cannot tell
+which is older, as when they are the files' own times, a line above it says so: put the older
+one first.
+
 ## `poisson-trace name`
 
 `name` gives a run a name of yours, takes one back, or lists them. The names are kept in `trace-names.toml` at the store's root ([the config page](config.md)).

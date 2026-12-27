@@ -9,6 +9,10 @@ does not yet do what a rule says, with the release that recorded it and what end
 - `where` means where runs fail: the step of a run's tries at which they fail. In Prove,
   `where` means where runs can execute. The two tools share the verb's name and not its
   meaning.
+- At a terminal, `fix-check`, `compare`, `where` and `changes` print their first line once more
+  just above `next:`. Their reports are longer than a screen, so the answer is still in view when
+  the command ends. To a pipe or a file the first line is printed once, and `--json` is the same
+  everywhere.
 
 ## Open differences
 

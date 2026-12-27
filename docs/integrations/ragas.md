@@ -153,7 +153,7 @@ poisson-trace import ragas tests/fixtures/ingest/ragas/rag-raft.jsonl \
 - Wrote: rag-raft-faithfulness into ./store, from rag-raft.jsonl (ragas): 150 tries on 146 inputs.
 - Failures: 47 failed and 95 passed; 8 had no outcome. A try counts as failed when its faithfulness score is below 0.5.
 - Compared: Nothing yet. One import is one version.
-- Next: Import the other version's file the same way: `poisson-trace import ragas OTHER.jsonl --store ./store --run OTHER --metric faithfulness --cut 0.5 --below --case-column case`.
+- Next: Compare the two versions: `poisson-trace fix-check rag-base-faithfulness rag-raft-faithfulness --store ./store --event missed --inputs all --max-mde 0.2`.
 
 ## Before you act on this
 
