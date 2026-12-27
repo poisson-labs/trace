@@ -80,45 +80,45 @@ MAIN_FAST: dict[str, str] = {
     "import junit-a --json":
         "d9beff6b683e25ffb3afeb218c74b40d6d50e34851aa63d346976eba29ea089a",
     "import junit-b":
-        "8cb33da6d96f74df674436d5da426272e74a11f078f1f3b6a8b69b7c4dd63222",
+        "9683fc75c6c113aac9571a10862a974646550be3e664b3e518e87eccdc3cb09e",
     "import junit-b --json":
-        "27fa906fec3f4d8c5cebc7563d62f6f679627f0b218ccfb48d6b3fff54f77e6f",
+        "3aeec21e56e70d1eb909cd4d9d9d6efe7396741c622a3e5906ee8259b27c2ac4",
     "import ragas-base":
         "98ea91370794f4ffcccdeafd7e1b684f0ea1422581a37d30cfd0074d5eb6345e",
     "import ragas-base --json":
         "00ee38d2f1e7632cc15764450238e444229383e3bb8bf7d74a390b8f95db26b1",
     "import ragas-raft":
-        "162d20e131eef40f5f74dd071efc6fb6f886fc6a37c0bd0a7b5d672682d4886d",
+        "9a61d877553fc04f49bc0d9d3f6319f4c6544bf781658a98c6c7e49912932f30",
     "import ragas-raft --json":
-        "afb723719353563aef0222345a10bee284843594cb8cebafb296ebff1ae29ada",
+        "4a344b5dc892b379773f674375e772c37bf4fd0152d579aff9ef55de4a7debb3",
     "import promptfoo-old":
         "85192864a8f3a4ba520d832e48096a95521485adea0e3e827a9dea9bf3b84014",
     "import promptfoo-old --json":
         "87b886035b7824d77d8d183bda3d7719629e670890efbc9ceee9f6e7c0a38e20",
     "import promptfoo-new":
-        "ab59b12ad34c970a844cc5453f6437353f79f06e835f1eb4fdb5e9e236615a09",
+        "a5070fb7d9e06e2e58c32c01c3f8be976a328c18f646e1d17ade6b76c571bac8",
     "import promptfoo-new --json":
-        "b1ac265d7e7398643cdda316728991803cf41a0ad3ed4b9198879037e6b9287c",
+        "00227c9ee5b35bd646a606802ba8ed30a2634a7b5aeef79329193b473e4bff2d",
     "import openai-evals-old":
         "086c0784cf053cba430d2d36941b37626b0837637cc8ce054c0bb75b814139c2",
     "import openai-evals-old --json":
         "a73b3ec219e84ea69eb576745780c93b48595b9b561c31346e5e795b2298ad2b",
     "import openai-evals-new":
-        "703a33969d1cc8cc4052cabb24831372ec8fa2ceaf2b0539041632186a020b55",
+        "1a86729714e034bd6703520189b691afe77ca1d065ed213dd098e4ff3f4de1db",
     "import openai-evals-new --json":
-        "76b37ffaf67f032d6a0e76975239643b16933dcccc095ded45e3d1d1f4923e7c",
+        "94d3cf1fa8f14775383615948be970e7ebca1cd04d6684faf1b661b93cb9d751",
     "import inspect-eval":
         "96c058e29961a48cb62af02a4d8e64c9ae85592844ec719c74cfd914f11f31e5",
     "import inspect-eval --json":
         "015de7c1d33d413f63f7144b55f85119a3a66fd35c087bb0dbe9f90b8a61ae99",
     "import inspect-json":
-        "31a17614c6f94a38cd01ce2e9473bdc57ac0bd61b88aa6667e18dd63b3aa6399",
+        "80992d44e5576d940f62fc6525a44541a0b993135720c487a2aea1524ccff5b6",
     "import inspect-json --json":
-        "1c38edd4448693127313b26570ba620bb62448806c747236d114d795eb21a815",
+        "0265d87ff80d044e43262b3de211f0df1f5d777aa93c1bb98cfb90872d51c392",
     "runs":
-        "ef15f9360ef1cdbde073d6be062c92f817b29cecad35a06ab2cd25fea4e0f710",
+        "b17fc8aefec9eb3277e41e1324a017d81bf9e02e231545baba5e30628b7f00a8",
     "runs --json":
-        "b9f1e0098417ab62ddc0436108c95ac8590d367b3c34da171694741d7ea1c0f8",
+        "b2b995407dc0b548f9e7766e49ca27632d4f54423e779921e05566ff4d019d80",
     "name --list":
         "0a863737c0d3a332eb329ecb83bef0509b2b7b269a9b2075383e44a02c5fc3f0",
     "name --list --json":
@@ -178,21 +178,21 @@ MAIN_SLOW: dict[str, str] = {
     "import deepeval-a --json":
         "70452f30955b9fd0e9bcd817776622a0baa458f14072da4e1ab772671be87564",
     "import deepeval-b":
-        "ec23a1251fa28e637e33e5484a61ac762d34338c310576f56e805ab563041daa",
+        "36d4078cf66ce614a975225968825bd87b078ca75308c07df61fe39568db89c7",
     "import deepeval-b --json":
-        "5da09b26077d9de0255067d853a331691487a95166a072933bbae28f7427202f",
+        "5d9675bf8ce9c98995c4e3f2346fd3d261195e23fbd6fa1321f52a897f65dc60",
     "import table-a":
         "ff3127e2a1f6f89deba65a9614f9b4bb671726869d746004c5e0fc5c25c19d0e",
     "import table-a --json":
         "68809e9ec527ab3fdcf474cdfd54cc36c04af07d4f1ec209999f1d95541dffbe",
     "import table-b":
-        "08d9adb1874b87364d186c2f0c34677a285a1828179b43204a2c3beb37238941",
+        "023a1a567c13f3d0a6b2776a17d596381c023354bd508169ee304b5823b16eaf",
     "import table-b --json":
-        "1671b0fde50229997779c7b9a954fde9ca24913bffe78288b2505c3bf83c416a",
+        "b717f66e79d73072b2b808f99e51f19d59c0cabea9a23b449eb1689c9c534539",
     "runs":
-        "edf3c3f57cd221b631dcd544d0fe6e8e7ef449d4e4230887e4792056578024f8",
+        "081dfc05181e389dd93a594869d5619d8dcfc9f6b9cbb85c3daf386e19d222a7",
     "runs --json":
-        "1846724915730817c36e08acc2624126f9cad7ac03fa9b275cc0747b5b9d223c",
+        "1de69a6381b3c2819470321d105739bbefa96acfa91cfd95428ee2a77e325d07",
     "name --list":
         "0a863737c0d3a332eb329ecb83bef0509b2b7b269a9b2075383e44a02c5fc3f0",
     "name --list --json":

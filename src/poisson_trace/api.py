@@ -1123,7 +1123,7 @@ def import_run(
         if ns.tool is None:
             if len(held_files) != 1 or not folders:
                 raise ValueError("tool is None, and files is not one folder of a tool's results")
-            ns.tool = _import_folder_tool(held_files[0])
+            ns.tool = _import_folder_tool(held_files[0], ns.store, settings)
         if ns.tool not in present:
             raise look.Refused(
                 f"unknown tool {look.shown(ns.tool)}; this install reads: "
@@ -1435,13 +1435,20 @@ def _typed(words: Sequence[str]) -> dict[str, Any]:
     return out
 
 
-def _import_folder_tool(path: str) -> str:
-    """The tool whose files a folder given in the tool's place holds."""
+def _import_folder_tool(path: str, store: Any = None, settings: Any = None) -> str:
+    """The tool whose files a folder given in the tool's place holds; ``store`` as it was typed
+    and the config are what the lines of a folder of several tools' files import into."""
+    from poisson_trace import core
     from poisson_trace.ingest import importing
+    from poisson_trace.ingest.folder import SeveralTools
 
     with _calling():
         importing._prove_present()
-        found = importing._resolved(path, None)
+        try:
+            found = importing._resolved(path, None)
+        except SeveralTools as e:
+            into = store or (settings.store if settings is not None else None)
+            raise look.Refused(str(e), *e.lines(into or core._imports_store(settings))) from None
     assert found.tool is not None
     return str(found.tool)
 

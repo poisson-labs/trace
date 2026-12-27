@@ -187,6 +187,16 @@ def out(text: str) -> None:
         _rendering.out(text)
 
 
+def answer_again(text: str) -> str:
+    """A report as a terminal shows it: its first line once more just above its ``next:``, since
+    a long report leaves only its end on the screen. Elsewhere it is given as it is."""
+    if _rendering is None:
+        return text
+    first, _, _ = text.partition("\n")
+    body, found, following = text.rpartition("\nnext: ")
+    return f"{body}\n{first}{found}{following}" if found else text
+
+
 def out_utf8(text: str) -> None:
     """A piece of stdout written as UTF-8 whatever encoding the stream has: a JSON document
     that holds text as it was written, which a stream in another encoding would spell in
@@ -706,6 +716,7 @@ class _Rendering:
         self._out = ""  # the part of a stdout line not yet ended
         self._err = ""
         self._lines = 0  # stdout lines rendered
+        self._first = ""  # the verdict line, drawn the same where it is printed again
         self._detail = False  # between the verdict line and the first blank line
         self._continued = False  # the last stdout line was a command ending in a backslash
         self._table: list[str] = []  # the rows of a table not yet drawn
@@ -731,14 +742,15 @@ class _Rendering:
             self._continued = False
             _write(sys.stdout, line + "\n")
             return
-        if n == 0:
+        if n == 0 or line == self._first:
             m = VERDICT_LINE.match(line)
-            if m:
+            if m and n == 0:
+                self._first = line
                 self._detail = True
+            rows = [line] if n == 0 else wrap(line, self.width, 2)
             if self.pretty is not None and m:
-                _write(sys.stdout, self.pretty.verdict(m.group(1), m.group(2)) + "\n")
-            else:
-                _write(sys.stdout, line + "\n")
+                rows[0] = self.pretty.verdict(m.group(1), rows[0][len(m.group(1)) + 2 :])
+            _write(sys.stdout, "".join(r + "\n" for r in rows))
             return
         if self.pretty is None:
             self._plain_line(line)

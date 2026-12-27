@@ -38,6 +38,7 @@ from typing import Any
 
 from poisson_trace import config, imports, look, names
 from poisson_trace.imports import IMPORTED_STORE
+from poisson_trace.ingest.cut import TOOLS_MET
 from poisson_trace.look import count
 from poisson_trace.stats import portable
 
@@ -51,6 +52,7 @@ SUCCESS_WORDS: tuple[str, ...] = (
     "solved",
     "resolved",
     "passed",
+    TOOLS_MET,
     "met",
     "ok",
     "success",
@@ -628,9 +630,111 @@ class Answers:
         return words
 
 
-def import_answers(readers: Sequence[str], answers: Answers, terminal: bool) -> Answers:
-    """Each reader's questions, in the order its flags read, each asked once and only when its
-    flag was not given; with no terminal, a missing answer is a refusal."""
+class _Tables:
+    """The tables a setup is about to import, as its questions read them: the columns every file
+    has, the outcome column its listing named, and the cells of one. A file that cannot be read
+    is left out: its reader says why."""
+
+    def __init__(self, files: Sequence[FoundFile]) -> None:
+        from poisson_trace.ingest import tabular
+        from poisson_trace.ingest.rows import Refusal
+
+        self.read: list[tuple[str, tuple[str, ...], list[Any]]] = []
+        for f in files:
+            if f.reader not in _COLUMN_QUESTIONS:
+                continue
+            path = Path(f.path)
+            try:
+                fmt, gzipped = tabular.format_of(path)
+                raw, _ = tabular.read_bytes(path)
+                columns, rows = tabular.table(path, fmt, gzipped, raw, ())
+            except (Refusal, OSError):
+                continue
+            self.read.append((f.path, columns, rows))
+
+    @property
+    def columns(self) -> list[str]:
+        first = self.read[0][1] if self.read else ()
+        return [c for c in dict.fromkeys(first) if all(c in held for _, held, _ in self.read)]
+
+    def outcome_column(self) -> str | None:
+        """The one column every file has that is named as an outcome's is, as the listing says."""
+        from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+        named = [c for c in self.columns if c in OUTCOME_COLUMNS]
+        return named[0] if len(named) == 1 else None
+
+    def lacks(self, column: str) -> str | None:
+        """What the question says of a column some file does not have; None where all do."""
+        from poisson_trace.ingest.tabular import named
+
+        for path, columns, _ in self.read:
+            if column not in columns:
+                return f"{path} has no column named {column}; its columns are: {named(columns)}"
+        return None
+
+    def matches_none(self, values: Sequence[str], column: str) -> str | None:
+        """What the question says of failure values no cell of ``column`` holds, with the values
+        there; None where every one is held."""
+        from poisson_trace.ingest.table import spelt
+
+        cells: Counter[str] = Counter()
+        for _, _, rows in self.read:
+            cells.update(t for row in rows if (t := spelt(row.get(column))) is not None)
+        missing = [v for v in values if cells[v] == 0]
+        if not missing or not cells:
+            return None
+        return (
+            f"no cell of the column {column} reads {_or_words(missing)}; its values are "
+            f"{_cells_said(cells)}"
+        )
+
+
+def _or_words(values: Sequence[str]) -> str:
+    return " or ".join(f'"{v}"' for v in values)
+
+
+def _cells_said(cells: Counter[str]) -> str:
+    """A column's values with their rows, the most first, and how many more there are."""
+    held = [f'"{v}" ({_plural(n, "row", "rows")})' for v, n in cells.most_common(_CELLS_SHOWN)]
+    more = len(cells) - len(held)
+    if more > 0:
+        held.append(f"{count(more)} more")
+    return ", ".join(held) or "all empty"
+
+
+# the questions a column of the file answers, by reader
+_COLUMN_QUESTIONS: dict[str, tuple[str, ...]] = {
+    "table": ("case_column", "outcome_column"),
+    "ragas": ("metric", "case_column"),
+}
+
+
+def _refused_answer(
+    reader: str, dest: str, answer: str, values: Mapping[str, str], tables: _Tables
+) -> str | None:
+    """Why the files cannot be read by an answer, for the question to say before it asks again."""
+    if dest in _COLUMN_QUESTIONS.get(reader, ()):
+        lacks = tables.lacks(answer)
+        if lacks is not None:
+            return lacks
+        if dest == "outcome_column" and answer == values.get("case_column"):
+            return f"the case is read from {answer}; the outcome is another column"
+    if reader == "table" and dest == "failed" and "outcome_column" in values:
+        return tables.matches_none(_values(answer), values["outcome_column"])
+    return None
+
+
+def import_answers(
+    readers: Sequence[str],
+    answers: Answers,
+    terminal: bool,
+    files: Sequence[FoundFile] = (),
+) -> Answers:
+    """Each reader's questions, in the order its flags read, each only when its flag was not
+    given, and again until its answer is one ``files`` can be read by; with no terminal, a
+    missing answer is a refusal."""
+    tables = _Tables(files if terminal else ())
     got = Answers(dict(answers.values), answers.failed)
     values = got.values
     missing: list[str] = []
@@ -644,8 +748,23 @@ def import_answers(readers: Sequence[str], answers: Answers, terminal: bool) -> 
             if not terminal:
                 missing.append(_FLAG[dest])
                 continue
+            default = None
+            if dest in _COLUMN_QUESTIONS.get(reader, ()) and tables.columns:
+                from poisson_trace.ingest.tabular import named
+
+                look.err(f"  columns: {named(tables.columns)}\n")
+                if dest == "outcome_column":
+                    default = tables.outcome_column()
+                    if default is not None and default != values.get("case_column"):
+                        question = f"{question} [{default}]"
+                    else:
+                        default = None
             while True:
-                answer = look.ask(question)
+                answer = look.ask(question) or default or ""
+                wrong = _refused_answer(reader, dest, answer, values, tables) if answer else None
+                if wrong is not None:
+                    look.err(f"  {wrong}\n")
+                    continue
                 if _fits(reader, dest, answer):
                     if dest == "failed":
                         got.failed = _values(answer)
@@ -801,15 +920,11 @@ def _failed_carried(made: Sequence[Imported], answers: Answers) -> None:
     if not missing:
         return
     column = answers.values.get("outcome_column", "")
-    held = [f'"{v}" ({_plural(n, "row", "rows")})' for v, n in cells.most_common(_CELLS_SHOWN)]
-    more = len(cells) - len(held)
-    if more > 0:
-        held.append(f"{count(more)} more")
     files = "the file found" if len(tables) == 1 else f"the {count(len(tables))} files found"
     values = " and ".join(f'"{v}"' for v in missing)
     raise Refused(
         f"--failed {values} matches no cell of the column {column} in {files}, so no row "
-        f"would count as a failure; its cells are {', '.join(held) or 'all empty'}: give "
+        f"would count as a failure; its cells are {_cells_said(cells)}: give "
         "--failed with the values that mean a failure",
         _HELP,
     )
@@ -1439,7 +1554,7 @@ def init(ns: argparse.Namespace, written: Callable[[str], None] = _no_hook) -> D
                     "Import them as runs Trace can read? [Y/n]"
                 )
             if imported:
-                answers = import_answers(readers, answers, terminal)
+                answers = import_answers(readers, answers, terminal, found.files)
                 made = read_imports(found.files, answers)
     imported_store = config.beside(path, IMPORTED_STORE)
     if made:

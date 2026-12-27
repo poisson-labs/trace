@@ -472,6 +472,12 @@ def stored(root: Path, name: str) -> Any:
     return Store(root).read(name, meta=True, trace="full")
 
 
+def opened(root: Path) -> Any:
+    """The store at ``root`` as Prove opens it. Here so that the import (``ingest/importing.py``)
+    looks at the runs beside the one it wrote without importing Prove."""
+    return Store(root)
+
+
 def runs_in(root: Path) -> list[str]:
     """The runs Prove reads in the folder ``root`` as a store, by their folders' names in
     order; none for a folder Prove does not read as one. A name starting with a dot (the store's

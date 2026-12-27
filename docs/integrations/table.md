@@ -182,8 +182,10 @@ like results (a `.csv`, `.jsonl` or `.json` file with a column named exactly `ou
 `passed`, `result` or `status` within its first 4 KB, and no column named like a Ragas metric;
 a `.json` file is a list of rows) and offers to import them. It asks the import's questions in
 the order of its flags: the case column, the outcome column, and the values that mean a
-failure, separated by commas. With `--yes` it takes them as `--case-column`,
-`--outcome-column` and `--failed` instead. Each file becomes one run, named after the file, in
+failure, separated by commas. It lists the columns at each column question and offers the
+outcome column it found as the default, and an answer that is not in the files is asked for
+again. With `--yes` it takes them as `--case-column`, `--outcome-column` and `--failed` instead,
+and an answer that is not in the files ends the setup. Each file becomes one run, named after the file, in
 a store `trace-store` beside `trace.toml`, and `trace.toml` names that store with `missed` as
 the failure. Here it is on the two worked tables:
 

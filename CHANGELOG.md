@@ -18,6 +18,12 @@
   kept.
 - **Nothing a command prints changes**, but for that count of keys left out. A store an earlier
   version wrote reads as it did and holds none of these until its files are imported again.
+- **The answer is on the screen when a long report ends.** At a terminal, `fix-check`, `compare`,
+  `where` and `changes` print their first line once more just above `next:`. Piped output, files
+  and `--json` are unchanged.
+- **`runs` and `import` end on a `fix-check` line that runs as printed.** With two runs of the same
+  inputs in the store, the line names both, the older first. Where the start times cannot tell
+  which is older, a sentence says so.
 
 ### Fixed
 
@@ -36,6 +42,20 @@
 - **A Prove dashboard rebuilt in the same store no longer breaks a build of Trace's pages.**
 - **Two imports are not said to share a `run_salt`.** Every import has the same one, so it said
   nothing about the runs.
+- **The app opens in a folder whose `trace.toml` names no store.** It ended in a traceback. It now
+  gives the commands that import results and set up again.
+- **`init` asks again after a wrong answer.** At a terminal, one column name or failure word that
+  was not in the tables ended the whole setup. It now shows the columns or the values that are
+  there. Each column question lists the columns and offers the outcome column found.
+- **`pass` is a word for success.** `init` suggested counting both `fail` and `pass` as failures.
+- **The import lines for a folder of two tools' files run as printed.** There is one for each file,
+  with the flags its tool needs.
+- **A verb with no store to read ends on the step that gives it one**, as `doctor` does. It ended
+  on its own help page.
+- **The curve on `where`'s page says in its title how many inputs its band rests on**, as its
+  caption does. With one input, it no longer promises a band.
+- **`fix-check` and `compare` say one run may replay the other only where it can.** Two sweeps with
+  different seeds are two sets of tries, and are read as such.
 
 ### Changed
 

@@ -29,7 +29,7 @@ import os
 import re
 import tomllib
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -600,6 +600,37 @@ class Index:
         if self.holder(run.name) == {run.run_id}:
             return run.name
         return f"#{run.number}" if run.number is not None else run.run_id
+
+    def pair_with(
+        self, run: Named, inputs: Callable[[Named], frozenset[str]]
+    ) -> tuple[Named, Named] | None:
+        """``run`` and the newest other complete run that ran one of its inputs, of its own target
+        where one is, the older first by their start times; None where no run shares an input. An
+        import pairs only with an import of the same tool: two tools' files are not two versions."""
+        mine = inputs(run)
+        ranked = self.complete
+        others = [
+            r
+            for r in ranked
+            if r.run_id != run.run_id
+            and (r.target_id == run.target_id or not (r.imported or run.imported))
+        ]
+        others.sort(key=lambda r: (r.target_id != run.target_id, r.target != run.target))
+        other = next((r for r in others if mine & inputs(r)), None)
+        if other is None:
+            return None
+        newer, older = (r for r in ranked if r.run_id in (run.run_id, other.run_id))
+        return older, newer
+
+    def order_words(self, older: Named, newer: Named) -> str | None:
+        """What a next command that names two runs says beside it where their start times cannot
+        tell which is the older: a start that is a file's modification time, or one moment."""
+        if FILE_TIME not in (older.started_from, newer.started_from) and (
+            older.started != newer.started
+        ):
+            return None
+        a, b = (look.word(self.word_for(r)) for r in (older, newer))
+        return f"Trace can't tell which of {a} and {b} is older: put the older one first."
 
     # ---------- what the names file allows ----------
 

@@ -6,7 +6,7 @@
   "fix-check": "poisson-trace \u00b7 fix-check  pick two runs                                                                      trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  before    agent before\n  after     agent after\n  max-mde   0.1, from trace.toml [check]\n  failures  violated, timeout, from trace.toml [events]\n\n          #  name          id                     rows  traces  started           status\n\u203a after   1  agent after   20261104T162928Z-1596   160  yes     <TIME>  complete\n  before  2  agent before  20261104T162926Z-b4d5   160  yes     <TIME>  complete\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter fix-check   esc back   space choose   l previous and latest   h limit   ? help   q quit",
   "help": "poisson-trace \u00b7 help                                                                                          trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  keys on every screen\n  \u2191 \u2193                 move the focus one row; behind m, k or t, scroll the lines one row\n  PgUp PgDn Home End  move it a page, or to the first or last row; behind m, k or t, a page\n  enter               open the focused row's screen, or its link in the browser\n  esc                 back, with the focus where it was; during a question, no\n  tab                 move the focus between the links and the table\n  /                   filter the table's rows by text; esc clears it\n  y                   copy the focused link's file:// address, or the focused command\n  m                   the lines above the table the window has no room for; m again, the table\n  ?                   this help\n  q                   quit (exit 0); during a question, no\n  ctrl-c              quit (exit 130), saying what was kept; work under way is let go, unsaved\n  keys of one screen\n  c       home, runs, run                   compare two runs (the curves): the picker\n  f       home, runs, compare               fix-check two runs (how often they fail): the picker\n  r       home                              the runs\n  i       home                              the imports\n  n       runs                              name the focused run, after a question\n  s       runs, imports                     the next store the config names\n  space   compare, fix-check                choose the focused run, before then after\n  l       compare, fix-check                choose previous and latest\n  h       compare, fix-check                set the limit asked for, when trace.toml gives none\n  k       compare, fix-check, changes       the failures by kind, in place of the table\n  t       run, fix-check                    the second table: the share not yet failed by step, or the inputs that\n                                            changed\n  d       run, compare, fix-check, changes  what this cannot say\n  g       fix-check                         the changes: the inputs whose failure share moved\n  y       imports                           yes, to the question asked; n, esc or enter is no\n  screens\n  home \u00b7 runs \u00b7 run \u00b7 imports \u00b7 compare \u00b7 fix-check \u00b7 verdict (compare, fix-check) \u00b7 changes \u00b7 could not say \u00b7 help\n  every verdict shown is saved, and its page is a link into the pages: poisson-trace ui --open\n\n\n\n\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   esc back   q quit",
   "home": "poisson-trace \u00b7 home                                                                                          trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  ok  this environment is ready\n\n  stores    store store (2 runs, 2 complete, 0 partial); store imported at jstore (2 runs, 2 complete, 0 partial)\n  failures  violated, timeout\n  next      poisson-trace runs\n  pages     trace/index.html\n\n  kind       name                        result     rows  id                     saved or started\n\u203a where      agent after                 ok               050d77ae273bcc8e       <TIME>\n  where      agent before                ok               047ff5cece4640b3       <TIME>\n  fix-check  agent before \u2192 agent after  different        3a3c523df11817ed       <TIME>\n  compare    agent before \u2192 agent after  different        c033f3ceda7a98eb       <TIME>\n  changes    agent before \u2192 agent after  ok               69abe06456eb4636       <TIME>\n  run        agent after                 complete    160  20261104T162928Z-1596  <TIME>\n  run        agent before                complete    160  20261104T162926Z-b4d5  <TIME>\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter open   tab links   c compare   f fix-check   r runs   i imports   y copy   ? help   q quit",
-  "imports": "poisson-trace \u00b7 imports  jstore                                                                               trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  ok  2 runs in jstore (newest first); 2 named by you, 0 named from their manifests\n\n  store     jstore, named imported in trace.toml; written by poisson-trace import\n  failures  violated, timeout; not among this store's outcomes, so its failed column is not counted\n\n  #  name  tool   file             rows  failed  started           status\n  1  jb    junit  humaneval-b.xml   656       \u2013  <TIME>  complete\n  2  ja    junit  humaneval-a.xml   656       \u2013  <TIME>  complete\n\n  found by init, not imported: enter runs the line after a question\n  file                      what it is\n\u203a grades.csv                a CSV table with the outcome column outcome\n  conf/no-match.csv         a CSV table with the outcome column outcome\n  files/2026-\u2026W3kXknY.json  an Inspect .json log of the task trace_fixture, 6 samples\n  files/new.jsonl           an OpenAI Evals record of test-match.s1.simple-v0\n  files/old.jsonl           an OpenAI Evals record of test-match.s1.simple-v0\n  files/rag-base.jsonl      a JSON Lines table with the Ragas metrics faithfulness, answer_relevancy, answer_correctness\n  files/rag-raft.jsonl      a JSON Lines table with the Ragas metrics faithfulness, answer_relevancy, answer_correctness\n  files/results.json        promptfoo results, 8 results of 2 prompts\n  files/trace-suite-1.xml   a JUnit XML report, its root <testsuites>\n  files/trace-suite-2.xml   a JUnit XML report, its root <testsuites>\n  results/202\u2026b3zj3m2.eval  an Inspect .eval log, 6 samples\n  results/new.jsonl         an OpenAI Evals record of test-match.s1.simple-v0\n  results/old.jsonl         an OpenAI Evals record of test-match.s1.simple-v0\n  results/results.json      promptfoo results, 8 results of 2 prompts\n  results/tra\u2026-suite-2.xml  a JUnit XML report, its root <testsuites>\n  files/junit\u2026-suite-1.xml  a JUnit XML report, its root <testsuites>\n\n  next  poisson-trace fix-check --help\n\n\n\n\n\n\nnote: no --event was given, so the failed column is not counted\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter open   esc back   / filter   s store   y copy   ? help   q quit",
+  "imports": "poisson-trace \u00b7 imports  jstore                                                                               trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  ok  2 runs in jstore (newest first); 2 named by you, 0 named from their manifests\n\n  store     jstore, named imported in trace.toml; written by poisson-trace import\n  failures  violated, timeout; not among this store's outcomes, so its failed column is not counted\n\n  #  name  tool   file             rows  failed  started           status\n  1  jb    junit  humaneval-b.xml   656       \u2013  <TIME>  complete\n  2  ja    junit  humaneval-a.xml   656       \u2013  <TIME>  complete\n\n  found by init, not imported: enter runs the line after a question\n  file                      what it is\n\u203a grades.csv                a CSV table with the outcome column outcome\n  conf/no-match.csv         a CSV table with the outcome column outcome\n  files/2026-\u2026W3kXknY.json  an Inspect .json log of the task trace_fixture, 6 samples\n  files/new.jsonl           an OpenAI Evals record of test-match.s1.simple-v0\n  files/old.jsonl           an OpenAI Evals record of test-match.s1.simple-v0\n  files/rag-base.jsonl      a JSON Lines table with the Ragas metrics faithfulness, answer_relevancy, answer_correctness\n  files/rag-raft.jsonl      a JSON Lines table with the Ragas metrics faithfulness, answer_relevancy, answer_correctness\n  files/results.json        promptfoo results, 8 results of 2 prompts\n  files/trace-suite-1.xml   a JUnit XML report, its root <testsuites>\n  files/trace-suite-2.xml   a JUnit XML report, its root <testsuites>\n  results/202\u2026b3zj3m2.eval  an Inspect .eval log, 6 samples\n  results/new.jsonl         an OpenAI Evals record of test-match.s1.simple-v0\n  results/old.jsonl         an OpenAI Evals record of test-match.s1.simple-v0\n  results/results.json      promptfoo results, 8 results of 2 prompts\n  results/tra\u2026-suite-2.xml  a JUnit XML report, its root <testsuites>\n  files/junit\u2026-suite-1.xml  a JUnit XML report, its root <testsuites>\n\n  next  poisson-trace fix-check ja jb --store jstore --event missed --inputs all --max-mde 0.2\n\n\n\n\n\n\nnote: no --event was given, so the failed column is not counted\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter open   esc back   / filter   s store   y copy   ? help   q quit",
   "run": "poisson-trace \u00b7 run  agent after                                                                              trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  ok  41 of 160 tries failed; each one's last step was a tool call (not necessarily the cause)\n\n  Read      agent after (mock-agent): 160 tries, each placed at the step where it stopped.\n  Question  At which step do failing tries stop?\n  Answer    41 of 160 failed. Each failure's last step was a tool call (not necessarily the cause), between step 3 and\n            step 20.\n  Next      See whether a change moved this: `poisson-trace compare \"agent before\" \"agent after\" --max-mde-hr X`,\n            choosing X before you look.\n  next  poisson-trace compare \"agent before\" \"agent after\"\n\n  before you act on this\n  - The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause.\n    Check what passing tries end on before reading it as one part's fault.\n  - One run shows where tries stop, not whether a change moved anything.\n\n  run\n  run            agent after (20261104T162928Z-1596) \u00b7 target: mock-agent \u00b7 t_unit: tool_calls \u00b7 status: complete \u00b7 no\n                 cap\n  Prove's tally  rows 160 \u00b7 with outcome 160 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n  placement      placed 160 \u00b7 died 41 \u00b7 ended 119 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n  events         timeout, violated\n\n  where they die, by kind of step\n  Aalen\u2013Johansen: each kind's share of tries failed by step 20, and the share that timed out; band: bootstrap 95%,\n  resampling inputs (4 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n  the kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.256 (1 \u2212 0.744); timed out is an end of its own and\n  not among them\n  kind       tries  share by step 20  95% band\n\u203a tool          41             0.256  0.000 \u2013 0.581\n  timed out      0             0.000  0.000 \u2013 0.000\n\n  curve  trace/where/050d77ae273bcc8e.html#curve\n  page   trace/where/050d77ae273bcc8e.html\n  saved  where 050d77ae273b\n\nsaved  where 050d77ae273b\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter open   esc back   c compare   t table   d could not say   tab links   y copy   ? help   q quit",
   "runs": "poisson-trace \u00b7 runs  store                                                                                   trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  ok  2 runs in store (newest first); 2 named by you, 0 named from their manifests\n\n  #  name          id                     target or tool  rows  failed  traces  started           status\n\u203a 1  agent after   20261104T162928Z-1596  mock-agent       160      41  yes     <TIME>  complete\n  2  agent before  20261104T162926Z-b4d5  mock-agent       160      72  yes     <TIME>  complete\n\n  saved verdicts\n  where      agent after: ok, saved <TIME> (050d77ae273b)\n  where      agent before: ok, saved <TIME> (047ff5cece46)\n  fix-check  agent before \u2192 agent after: different, saved <TIME> (3a3c523df118)\n  compare    agent before \u2192 agent after: different, saved <TIME> (c033f3ceda7a)\n  changes    agent before \u2192 agent after: ok, saved <TIME> (69abe06456eb)\n\n  next  poisson-trace where \"agent after\"\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193 move   enter open   esc back   / filter   n name   c compare   f fix-check   s store   ? help   q quit",
   "verdict compare": "poisson-trace \u00b7 compare  agent before \u2192 agent after                                                           trace.toml\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  different  over all steps, tries still running fail less often after the change\n\n  Compared  before agent before against after agent after, on the same 4 inputs: 160 tries each. A try counts as failed\n            when it ended timeout or violated.\n  Question  Step by step, among tries still going, did the after version fail more or less often? You asked to see that\n            rate change 1.5-fold, either way.\n  Answer    Over all steps, tries still running fail less often after the change. 41 of 160 tries failed after and 72 of\n            160 before; if each input failed equally often under both versions, a gap at least this big, either way,\n            would turn up less than once in 1,000 (counting tries as independent); after against before, the per-step\n            failure rate is 0.22 times as high (0.14 to 0.35).\n  Next      Compare how often each version fails overall: `poisson-trace fix-check \"agent before\" \"agent after\" --inputs\n            all --max-mde X`, choosing X before you look.\n  next  poisson-trace fix-check \"agent before\" \"agent after\" --inputs all\n\n  before you act on this\n  - They started 2 s apart. Trace can't tell whether they were run side by side, so anything else that changed between\n    them (the provider, the model behind the API, the day) may be part of the difference, in either direction.\n  - Both runs name the same target (mock-agent); Trace can't tell what differs between them, only what you tell it.\n  - Read the 0.22 as a rough figure. At a step where tries fail, about 23 in 100 of the tries still going fail at once,\n    and that many can make the change look bigger than it is.\n  29 more lines above the table: m shows them\n  arm         placed  died  observed  expected\n\u203a A (before)     160    72        72    43.075\n  B (after)      160    41        41    69.925\n\n  statistic           \u03c7\u00b2 = 43.174 on 1 d.f., variance 19.379, p = 5.01e-11\n  direction           over all steps, tries still running fail less often in B (after) than in A (before)\n  hazard ratio        after against before: 0.22 (0.14 to 0.35, 95%); Peto's one-step estimate from the observed,\n                      expected and variance above\n  limit               could not have detected a hazard ratio below 1.890 (from the log-rank's own information, its\n                      variance 19.379 over the common cells; 80% power, \u03b1 = 0.05)\n  curves              trace/compare/c033f3ceda7a98eb.html#curves\n  hazard ratio chart  trace/compare/c033f3ceda7a98eb.html#hazard-ratio\n  page                trace/compare/c033f3ceda7a98eb.html\n  saved               compare c033f3ceda7a\nsaved  compare c033f3ceda7a\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  \u2191\u2193   enter open   esc back   k kinds   d could not say   f fix-check   tab links   y copy   m more   ? help   q quit",
@@ -1214,9 +1214,9 @@
   "store/index.html": "ad77f01212eeb23ce0351bda4c964d8d2fded6ecd34e6e4b7c8593c7e6ab18f0",
   "store/style.css": "6902e40411767403b52d469b6ae7c4affb4296aa2ba94d87ede61aff815ab043",
   "store/ui.js": "ca9a0195520b58fe64665deb3e6ff8cb0e04beddb8d1cf691872134b220c9ccc",
-  "store/where/047ff5cece4640b3.html": "5e7ed0ae93c6a79f656069bab4436baecc564748f93a78ca8d9430347e206779",
+  "store/where/047ff5cece4640b3.html": "32921ca33797d4803f89ed164bcf6cf11ef8f52e1edfaa0b4041071b74cb65dc",
   "store/where/047ff5cece4640b3/could-not-say.html": "21b61bfaa6d8fc662fd1fe9134f5e7c37813bf9daf8ed701fdd3314c588ff264",
-  "store/where/050d77ae273bcc8e.html": "a1af1cf405896d7b9088cc6864885d8bbf9a819ae56a0a35db1d8183583c05c3",
+  "store/where/050d77ae273bcc8e.html": "fb70032f23aaf963a8106c8df064e19cf86e6d4d770dc260f16fdce817bd9cc2",
   "store/where/050d77ae273bcc8e/could-not-say.html": "5bd313801fcb1741199c214c9befaed957572c4e78f04e278864f4546de30a89",
   "tables/changes/e2ebf8388c4d4406.html": "90ada4c26a64748613b9d05d4661db748e8d052c092844f9c1c0f71476a57e47",
   "tables/changes/e2ebf8388c4d4406/could-not-say.html": "a590f3908fce67d05e22b600b65dceb1b90afd90cf7c8ed363a9ab551aafa2fa",
@@ -1291,7 +1291,7 @@
    ],
    [
     0,
-    "d2b4fb2fb3dc8e16c45599d5af29f6efb17606b93dd6cada9f9fcc4ab0db8d51",
+    "ad5b35fd7c9b9ceb989e60487582d52de072d6b717363ba3b0e509886d493e7c",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -1301,7 +1301,7 @@
    ],
    [
     0,
-    "945fa09c751e76d471714fc7d97683d14f4a470049fbec03eeba976e9e0992a1",
+    "b148dbdeb46179959e0016bd47e4b75e42afa61bd7a6115a86d236b21bbc6290",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -1318,7 +1318,7 @@
    ],
    [
     0,
-    "e0307db0ed61ab5d15a1f4f567ae8b38d51ef7e2aff32b3f97c762a84a6db8ee",
+    "12516c04e6bd70c376d24f104c2fb0a66d85d1a4df9a39854195d2be5eeb978e",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -1335,7 +1335,7 @@
    ],
    [
     0,
-    "aa9e26e579175838b7498edde8a92b5a08681c972d6279b08ff8c3b876dc8caf",
+    "637abe63336fe027362358071061c6e209e9e34f0c869604a1fb9a3b543f4d4d",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -1347,7 +1347,7 @@
    ],
    [
     0,
-    "44e814144920221579c3fe67fba3f1fcda0183a4e1b6b26cf6906919ceb94bd8",
+    "ecfed1a59a4d8b4a43d0ad4441a91f3542116bc73e192cd63dfa3a9d44b38afe",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -1359,7 +1359,7 @@
    ],
    [
     0,
-    "8d574c4c65a4b7e347e479bd8ab765ddb26349cf13156067e0ac861c1951276a",
+    "af3e8ae027fd4415bb30b65358cdfced225de3a5b128395392a7c6b9f78a5f8a",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -1410,7 +1410,7 @@
    ],
    [
     0,
-    "e0307db0ed61ab5d15a1f4f567ae8b38d51ef7e2aff32b3f97c762a84a6db8ee",
+    "12516c04e6bd70c376d24f104c2fb0a66d85d1a4df9a39854195d2be5eeb978e",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -1472,7 +1472,7 @@
    ],
    [
     0,
-    "f5f28a394ce94d1058b3a9dbffefd405ff50cf987bdd113bdc2bac8e7ccc89fa",
+    "4660b03263e0f24ab3e18237b561a9ecd88c520c7c5ec192d5770558b6578109",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -2150,7 +2150,7 @@
    ],
    [
     0,
-    "18b480d3ddadc8fa4ae9f14cebf76471e97894bb74400a336992dd0701137fdc",
+    "67999b6175540184c52d2d106e21cef6f759389f58f09035161cde0607b61e87",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -2160,7 +2160,7 @@
    ],
    [
     0,
-    "ce5afb6243eb196359d2ea08b1c88cdd8cc60bd7ffe468f9c188e71a63e992d4",
+    "527c1e1e088fd1cf8319fe22ed7f3520c8d23e7e246dae514958d2c8f61a0d82",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -2177,7 +2177,7 @@
    ],
    [
     0,
-    "a87f67ecedbed62b58229bceb42608920b7500f7831663b9d284db3a76925784",
+    "c445cd9d0c675e3194dd25b986ae8cb7670d08662d1f584795486ce89e71246b",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -2194,7 +2194,7 @@
    ],
    [
     0,
-    "a1d1bf26605d9a0e9da6ba2dd0d3950c9ef943ebe1433788a9a984f5b0ec10d0",
+    "6a8fd1c5aa1688b282d09bd5e72e605de929a7ad2c47742a2a532b928a4ffd6b",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -2206,7 +2206,7 @@
    ],
    [
     0,
-    "280da0926bd66e8960000938089548f21fce18ecbb012188000ae738b17af9c2",
+    "e3d37dda97bec2e6bc7cfae8d4e35ccbda979d5b7a660c9d05f34f57ef547336",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -2218,7 +2218,7 @@
    ],
    [
     0,
-    "83ff945653711d71b69ba141ab2b6464349d6c4e83c1201e1a4605a683038be3",
+    "2692d0dccddada31153c525b624a086484a022d057b7adf3256dee66d1d10bd5",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -2237,7 +2237,7 @@
    ],
    [
     0,
-    "916f7cc9b50573113653a0366699f2d61dd5f0c14836b39b0123762779931e73",
+    "378efe9186a02ff333160288508f3b7b79debb34b04272d33bc5da5b16c018b4",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -2276,7 +2276,7 @@
    ],
    [
     0,
-    "a87f67ecedbed62b58229bceb42608920b7500f7831663b9d284db3a76925784",
+    "c445cd9d0c675e3194dd25b986ae8cb7670d08662d1f584795486ce89e71246b",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -2710,12 +2710,12 @@
    [
     2,
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "48f1237f69642aa9cc5b0c2e64217e25ce83cb784cd97a71da347ac59bd2a8fc"
+    "69c94ad57f6ae6fef077762bc893941e18c723b6591773ac131f75e50985b990"
    ],
    [
     2,
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "48f1237f69642aa9cc5b0c2e64217e25ce83cb784cd97a71da347ac59bd2a8fc"
+    "69c94ad57f6ae6fef077762bc893941e18c723b6591773ac131f75e50985b990"
    ]
   ],
   "refusal: previous and latest that cannot be ordered": [
@@ -3033,7 +3033,7 @@
    [
     2,
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "be3cd70c5ba8f8c619944e8d22989174475d0e471505558a4bbe232ec0238827"
+    "69c94ad57f6ae6fef077762bc893941e18c723b6591773ac131f75e50985b990"
    ]
   ],
   "ui: store": [
@@ -3281,24 +3281,24 @@
   "verb: runs all": [
    [
     0,
-    "ef04dbb887d2de964157da27049e6910afd3bdbbf9c1c9cc0bdd7c2b185bf898",
+    "1e48a3de12a9ce7edab81fd2fc27cfc6a756d0987963ca9c4cdae1ca8df90bdc",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
     0,
-    "459d32942e00faf7c8d458b917b6f56a983d77c128160c00791f7eb43202097e",
+    "00024054a643b68add4dc4afef0f07205dd6afaabbaecb9bd6b6d1ecfe75c875",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
   "verb: runs no event": [
    [
     0,
-    "b54d5ac3011af1dacc5ff03671f8de8aaaaa29de1dded10c966c79a951fb749a",
+    "85c3747f3bc999ec7b6f532fc46d277735c9eb2b17912f1bb00d980b5ac0c303",
     "0c9e5d610cdc67b8f54d29e4ab7657b87638708569752abab82aeb024cb34dcb"
    ],
    [
     0,
-    "820b1e1947c42f808ed423f08d8e0b6735dd059c4986dc1bca92059736a3e541",
+    "2575e65e448105d73d9f981ac9de9b8ede416257e6ed18272c4b87102a2457f2",
     "0c9e5d610cdc67b8f54d29e4ab7657b87638708569752abab82aeb024cb34dcb"
    ]
   ],
@@ -3413,7 +3413,7 @@
    ],
    [
     0,
-    "72bff40ea3c34d32547cb7dea66c42306538cf1a3b590fd1b90b58bc013bb589",
+    "32a11c7bc7c92401a495f421b03cf5e34a57dc6a6d96a69f8f620f3060e3a276",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -3423,7 +3423,7 @@
    ],
    [
     0,
-    "683e6c3564403a49b69dcaa88af139401a8f4ff227cee40229b26e6dfe691a9a",
+    "5e40f9e2bee257be02b540be05af40b77fe15b2c2b3dea755a27f7c7dca8b698",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -3440,7 +3440,7 @@
    ],
    [
     0,
-    "6aa7fb922f2ffaf05aa1a8f2dd1a7143a0d704e1e054dca156fc7d33bc84bab0",
+    "9d336a9347e336363e936101a6e08a68d6b5fa46eff10475472e42e2ab8a848b",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [
@@ -3457,7 +3457,7 @@
    ],
    [
     0,
-    "227d8f36117ee6ceacda31b46d88b4bf162866a383f15404c769ecd4dca3a61e",
+    "9c19d18d715a32ba1b75e96bafebcbc66d8909d8c32128684a7e42467f730047",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -3469,7 +3469,7 @@
    ],
    [
     0,
-    "2c039366d7004ca9e4dcde81cca645596eb77d1f68ab0caead0bc3445012b3ce",
+    "b12971c949bb300ae3c8714b7c2d8510a81364e9f4a57e20dbc58d78716a4397",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ]
   ],
@@ -3537,7 +3537,7 @@
    ],
    [
     0,
-    "6aa7fb922f2ffaf05aa1a8f2dd1a7143a0d704e1e054dca156fc7d33bc84bab0",
+    "9d336a9347e336363e936101a6e08a68d6b5fa46eff10475472e42e2ab8a848b",
     "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    ],
    [

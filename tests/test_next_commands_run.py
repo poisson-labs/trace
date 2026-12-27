@@ -179,7 +179,8 @@ def test_where_on_a_run_with_no_traces(imported: list[Ran]) -> None:
 
 
 def test_an_import_s_line_runs_once_its_places_are_filled(imported: list[Ran]) -> None:
-    ran = imported[1]
+    _runs(_next(imported[1]))  # the second names the two runs: nothing in it is left to fill
+    ran = imported[0]
     command = _next(ran)
     assert "OLD and NEW are" in ran.out and "X is the largest" in ran.out, ran.out[-900:]
     words = shell_words(command)

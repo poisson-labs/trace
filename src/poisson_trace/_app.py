@@ -673,9 +673,10 @@ class TraceApp(Shell):
         )
         if self.refusal is not None:
             return self.refused(page, self.refusal)
-        if self.cfg is None and self.store_arg is None:
+        held = self.stores()
+        if not held:
             return self.empty_home()
-        name, path = self.stores()[0]
+        name, path = held[0]
         word = self.word_of(name, path)
         page.path = path
         doctor = commands.doctor(config=self.config_arg)
@@ -747,16 +748,30 @@ class TraceApp(Shell):
         return page
 
     def empty_home(self) -> Screen:
-        """No ``trace.toml`` here and no store named: the two commands that begin, not a
-        refusal."""
+        """No store to show: no ``trace.toml`` here and no store named, or a config that names
+        none. The commands that begin, not a refusal."""
         page = Screen("home", keys=[MOVE, OPEN, COPY])
-
-        def layout(width: int) -> None:
-            lines = block([
+        if self.cfg is None:
+            details = [
                 Detail("folder", "no trace.toml here, and no store named"),
                 Detail("setup", f"{TOOL} init", code=True),
                 Detail("agent", f"{TOOL} init --agent", code=True),
-            ])
+            ]
+        else:
+            from poisson_trace.doctor import config_step
+
+            details = [
+                Detail(
+                    "folder",
+                    f"{self.held().shown} names no store yet: import results, then set up again",
+                ),
+                Detail("results", f"{TOOL} import --help", code=True),
+                Detail("setup", config_step(self.held()), code=True),
+                Detail("agent", f"{TOOL} init --agent", code=True),
+            ]
+
+        def layout(width: int) -> None:
+            lines = block(details)
             page.top, page.header, page.rows = lines[:1], None, lines[1:]
 
         page.layout = layout

@@ -114,6 +114,13 @@ def by_start(word: str) -> bool:
     return text in ("latest", "previous") or text.startswith(("latest:", "previous:"))
 
 
+def _set_up(held: Any) -> str:
+    """The step that gives a verb its store, as doctor names it."""
+    from poisson_trace.doctor import config_step
+
+    return config_step(held)
+
+
 def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     """The store, the failures and the ceilings a verb takes from the config when no flag gives
     them; a store name the config holds is that store. What neither gives is a wrong command
@@ -158,7 +165,7 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
             )
         raise look.Usage(
             f"{' and '.join(flags)} {'is' if len(flags) == 1 else 'are'} required: {why}",
-            f"poisson-trace {ns.verb} --help",
+            _set_up(held) if "--store" in flags else f"poisson-trace {ns.verb} --help",
         )
     if held is not None:
         if ns.verb == "compare" and ns.max_mde_hr is None:
@@ -321,12 +328,21 @@ class Plan:
     tool: str | None = None
 
 
+def _imports_store(settings: Any) -> str:
+    """The store an import writes into where none is named: the one ``init`` imports into."""
+    from poisson_trace import config
+    from poisson_trace.imports import IMPORTED_STORE
+
+    path = config.path_of(None) if settings is None else settings.path
+    return config.beside(path, IMPORTED_STORE)
+
+
 def plan_folders(ns: argparse.Namespace) -> Plan:
     """The verb's run words sorted into stored runs and folders, with the refusals the command
     line gives in its order: a word that reaches a stored run is that run; a word
     that reaches none and names a folder is the folder; runs from two places on one report are
     refused, so are folders of two tools and two folders of one name."""
-    from poisson_trace.ingest.folder import resolve
+    from poisson_trace.ingest.folder import SeveralTools, resolve
     from poisson_trace.ingest.rows import Refusal
 
     words = run_words(ns)
@@ -354,6 +370,9 @@ def plan_folders(ns: argparse.Namespace) -> Plan:
         )
     try:
         found = [(attr, word, resolve(Path(word))) for attr, word in given]
+    except SeveralTools as e:
+        store = ns.typed_store or ns.store or _imports_store(ns.settings)
+        raise _Refusal(str(e), *e.lines(store)) from None
     except Refusal as e:
         raise _Refusal(str(e), *e.nexts) from None
     prove = [(a, w, r) for a, w, r in found if r.kind in ("run", "store")]
@@ -2118,6 +2137,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     rows = []
     carried: set[str] = set()
     declared: set[str] = set()
+    held_inputs: dict[str, frozenset[str]] = {}
     read: list[Any] = []
     for run in listed:
         try:
@@ -2132,6 +2152,10 @@ def runs(ns: argparse.Namespace) -> Listed:
         read.append(run)
         outcomes = [o for o in frame["outcome"] if not _no_value(o)]
         carried.update(outcomes)
+        held_inputs[run.run_id] = frozenset(
+            str(h) for h, o in zip(frame["config_hash"], frame["outcome"], strict=True)
+            if not _no_value(o)
+        )
         if events:
             try:
                 manifest = store.manifest(run.run_id)
@@ -2171,8 +2195,20 @@ def runs(ns: argparse.Namespace) -> Listed:
         (index.by_id(r["run_id"]) for r in rows if r["traced"] and r["status"] == "complete"),
         None,
     )
+    order = None
     if traced is None:
         following = look.command("poisson-trace", "fix-check", "--help")
+
+        def with_outcome(run: Any) -> frozenset[str]:
+            return held_inputs.get(run.run_id, frozenset())
+
+        pairs = (index.pair_with(run, with_outcome) for run in read if run.complete)
+        pair = next((found for found in pairs if found is not None), None)
+        failed = _events_to_check(pair, events) if pair is not None else None
+        if pair is not None and failed is not None:
+            size = look.size_words("fix-check", ns.settings)
+            following = _next(index, "fix-check", pair, ns, *failed, "--inputs", "all", *size)
+            order = index.order_words(*pair)
     elif events:
         following = _next(index, "where", (traced,), ns)
     else:
@@ -2208,8 +2244,24 @@ def runs(ns: argparse.Namespace) -> Listed:
             f"  {_plural(hidden, 'partial run is', 'partial runs are')} not listed; "
             "--all lists them"
         )
+    if order is not None:
+        ns.notes.append(order)
+        lines += ["", order]
     report = "\n".join(lines) + "\n\n" if lines else ""
     return Listed(doc, f"ok  {sentence}\n\n{report}next: {following}\n", sentence, following)
+
+
+def _events_to_check(pair: Sequence[Any], events: Sequence[str]) -> list[str] | None:
+    """What the fix check's line adds to name the failures: nothing where they are given, the
+    import's own word where an import wrote both runs, else None: which outcomes are failures is
+    not for this verb to choose."""
+    if events:
+        return []
+    if all(run.imported for run in pair):
+        from poisson_trace.ingest.cut import MISSED
+
+        return [look.option("--event", MISSED)]
+    return None
 
 
 def _runs_table(rows: Sequence[Mapping[str, Any]], started: Sequence[str]) -> list[str]:
@@ -2905,6 +2957,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         "_step_share": step_share([(p.index, p.died) for p in [*common_a, *common_b]]),
         "_gap_seconds": _gap_between(run_a, manifest_a, run_b, manifest_b),
         "_matching": _per_cell(common_a) == _per_cell(common_b),
+        "_no_replay": _no_replay(manifest_a, manifest_b),
         # for the summary: when a try counts as failed in each run
         "_rules": {
             "a": summary.failed_when(manifest_a, sorted(events)),
@@ -3206,6 +3259,19 @@ def _number(x: float) -> float | None:
     return x if math.isfinite(x) else None
 
 
+def _no_replay(a: Any, b: Any) -> bool:
+    """Whether two runs, by their manifests, cannot be one replaying the other. A replay plays back
+    a run's own tries under their own seeds, and a sweep makes its seeds from the run's
+    ``run_salt``, so two sweeps with different salts are not one. A run no sweep made, an import
+    among them, has no such seeds, and nothing is ruled out for it."""
+    return _swept(a) and _swept(b) and a.run_salt != b.run_salt
+
+
+def _swept(manifest: Any) -> bool:
+    environment = manifest.environment
+    return isinstance(environment, Mapping) and isinstance(environment.get("sweep"), Mapping)
+
+
 def fix_check(ns: argparse.Namespace) -> Counted:
     import poisson_prove
 
@@ -3474,6 +3540,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             "new": summary.failed_when(manifest_new, sorted(events)),
         },
         "_new_first": started_new < started_old,
+        "_no_replay": _no_replay(manifest_old, manifest_new),
         "_no_outcome": {
             name: portable.isum(arm[h].no_outcome + arm[h].timed_out for h in selected if h in arm)
             for name, arm in (("old", arm_old), ("new", arm_new))
@@ -3963,6 +4030,7 @@ def verdict_view(folder: Path, store: str) -> View:
             "events": list(result.get("events") or ()),
             "bootstrap": dict(result.get("bootstrap") or {}),
             "unit": _unit_of(result["run"]),
+            "inputs": pages.inputs_said(sections),
         }
     if kind == "compare":
         charts = folder / "charts"

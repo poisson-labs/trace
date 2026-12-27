@@ -291,7 +291,58 @@ def _sentence(written: Written, store: str) -> str:
     )
 
 
-def _summary(run: Run, written: Written, store: str, reach: Sequence[str]) -> dict[str, Any]:
+def _following(
+    written: Written, store: str, form: str, reach: Sequence[str], settings: Any
+) -> tuple[str, str, bool]:
+    """The command to run next, the sentence over it, and whether it names two runs. With another
+    run of the store that ran one of this run's cases, the fix check of the two, which runs as
+    printed; else its form, for the version still to import."""
+    from poisson_trace import names
+    from poisson_trace.ingest.writer import opened
+
+    asked = [*reach, look.option("--event", MISSED), "--inputs", "all"]
+    held = opened(Path(store))
+    try:
+        index = names.index(held, held.runs(), store, form=form, carried=tuple(reach))
+        mine = index.by_id(written.run)
+        pair = None if mine is None else index.pair_with(mine, lambda r: _with_outcome(held, r))
+    except names.Damaged:
+        pair = None
+    if pair is None:
+        form_line = look.command("poisson-trace", "fix-check", "OLD", "NEW", *asked)
+        return (
+            f"{form_line} --max-mde X  # {written.run} is OLD or NEW",
+            "In the command below, OLD and NEW are this run and the other version's run, "
+            "imported into the same store, the older version first. X is the largest limit of "
+            "detection you accept, as a share: 0.05 is five points.",
+            False,
+        )
+    older, newer = (look.word(index.word_for(r)) for r in pair)
+    said = index.order_words(*pair)
+    return (
+        look.command(
+            "poisson-trace", "fix-check", older, newer, *asked,
+            *look.size_words("fix-check", settings),
+        ),
+        said or f"The command below compares {older} with {newer}, the version that ran later.",
+        True,
+    )
+
+
+def _with_outcome(store: Any, run: Any) -> frozenset[str]:
+    """The inputs a stored run holds an outcome for; none where its rows cannot be read."""
+    try:
+        frame = store.read(run.run_id, meta=False, trace="none")
+    except Exception:
+        return frozenset()
+    return frozenset(
+        str(h)
+        for h, outcome in zip(frame["config_hash"], frame["outcome"], strict=True)
+        if isinstance(outcome, str)
+    )
+
+
+def _summary(run: Run, written: Written, store: str, following: str) -> dict[str, Any]:
     started: dict[str, Any] = {"at": run.started, "from": run.started_from}
     if run.started_from == "file name":
         started["zone"] = zone_of(run.started)
@@ -313,11 +364,7 @@ def _summary(run: Run, written: Written, store: str, reach: Sequence[str]) -> di
         "outcomes": dict(written.outcomes),
         "no_outcome": dict(written.no_outcome),
         "counts": dict(run.counts),
-        "next": (
-            f"poisson-trace fix-check OLD NEW {' '.join([*reach, f'--event {MISSED}'])} "
-            "--inputs all "
-            f"--max-mde X  # {written.run} is OLD or NEW"
-        ),
+        "next": following,
     }
 
 
@@ -487,7 +534,7 @@ def _extension(name: str) -> str:
     return ""
 
 
-def _summary_lines(d: Mapping[str, Any], reach: Sequence[str]) -> list[str]:
+def _summary_lines(d: Mapping[str, Any], reach: Sequence[str], paired: bool) -> list[str]:
     """The four lines of the plain summary: what was written, what counts as failed, what it
     is compared with, and the command to run next."""
     files = [str(f["name"]) for f in d["files"]]
@@ -525,7 +572,9 @@ def _summary_lines(d: Mapping[str, Any], reach: Sequence[str]) -> list[str]:
         f"{_plural(d['rows'], 'try', 'tries')} on {_plural(d['cases'], 'input', 'inputs')}.",
         f"- Failures: {counted}. A try counts as failed when {_failed_when(d)}{tail}.",
         "- Compared: Nothing yet. One import is one version.",
-        f"- Next: Import the other version's {whose} the same way: `{command}`.",
+        f"- Next: Compare the two versions: `{d['next']}`."
+        if paired
+        else f"- Next: Import the other version's {whose} the same way: `{command}`.",
     ]
 
 
@@ -718,6 +767,8 @@ def _markdown(
     d: Mapping[str, Any],
     cells: Mapping[str, int],
     reach: Sequence[str],
+    said: str,
+    paired: bool,
     noted: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
@@ -727,7 +778,7 @@ def _markdown(
         "",
         "## Summary",
         "",
-        *_summary_lines(d, reach),
+        *_summary_lines(d, reach, paired),
         "",
         "## Before you act on this",
         "",
@@ -737,9 +788,7 @@ def _markdown(
         "",
         *_written_lines(d, cells),
         "",
-        "In the command below, OLD and NEW are this run and the other version's run, "
-        "imported into the same store, the older version first. X is the largest limit of "
-        "detection you accept, as a share: 0.05 is five points.",
+        said,
         "",
         f"next: {d['next']}",
         "",
@@ -829,7 +878,7 @@ def import_run(ns: argparse.Namespace, settings: Any, folders: Sequence[str]) ->
         # a name the system cannot look up is never this import's to call partial
         held = True
     try:
-        return _read_and_write(ns, store, found, form, rules, budgets, reach)
+        return _read_and_write(ns, store, found, form, rules, budgets, reach, settings)
     except KeyboardInterrupt as e:
         raise look.Interrupted(_stopped(store, ns.run, held)) from e
 
@@ -842,6 +891,7 @@ def _read_and_write(
     rules: Sequence[Any],
     budgets: Any,
     reach: Sequence[str],
+    settings: Any,
 ) -> Imported:
     given = None if ns.started is None else _started(ns.started)
     run: Run = reader(ns.tool).read(ns)
@@ -862,12 +912,13 @@ def _read_and_write(
     from poisson_trace.ingest.writer import write
 
     written = write(run, store, form, rules=rules, budgets=budgets, verdicts=joined)
-    data = _summary(run, written, str(ns.store), reach)
+    following, said, paired = _following(written, str(ns.store), form, reach, settings)
+    data = _summary(run, written, str(ns.store), following)
     if run.pull is not None:
         data = _with_pull(data, run.pull)
     if joined is not None:
         data = _with_verdicts(data, joined)
-    return Imported(data, _markdown(data, run.cells, reach, run.noted))
+    return Imported(data, _markdown(data, run.cells, reach, said, paired, run.noted))
 
 
 def _prove_present() -> None:

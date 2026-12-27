@@ -5,12 +5,13 @@ row count, how many rows failed for the events given, whether any row carries a 
 started (UTC, to the minute) and its status. Partial runs are hidden but counted unless
 ``--all``; past the newest 50 complete runs the listing says how many more there are and reads
 no further. The verdict line counts every run and how each is named; ``next:`` points ``where``
-at the newest run that carries traces, or at ``fix-check --help`` when none does. ``--json`` is
+at the newest run that carries traces, or ``fix-check`` at the two newest when none does. ``--json`` is
 ``poisson-trace.runs/1``, one row per run under ``runs``."""
 
 from __future__ import annotations
 
 import os
+import shlex
 from pathlib import Path
 
 import pytest
@@ -102,8 +103,9 @@ def test_tf1_07_counts_carry_separators_and_no_traces_says_no(tmp_path: Path) ->
     for run, failed in ((HE_A, "1,330"), (HE_B, "1,376")):
         words = _line_of(result.out, resolved_name(store, run)).split()
         assert "10,496" in words and failed in words and "no" in words, words
-    # no run carries traces: where has nothing to read, so the next step is the fix check
-    assert next_line(result).split()[:3] == ["poisson-trace", "fix-check", "--help"]
+    # no run carries traces: where has nothing to read, so the next step is the fix check of the two
+    words = shlex.split(next_line(result))
+    assert words[:2] == ["poisson-trace", "fix-check"] and set(words[2:4]) == {resolved_name(store, HE_A), resolved_name(store, HE_B)}
 
 
 def resolved_name(store: Path, run: str) -> str:

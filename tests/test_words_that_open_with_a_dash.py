@@ -88,8 +88,8 @@ def test_a_folder_of_two_tools_is_named_in_each_import(tmp_path: Path) -> None:
         ran = trace(["import", "--store", "st", "--run", "old", "--", "-res"])
     assert ran.code == 1, ran.text
     junit, table = _imports(ran.text)
-    assert junit[2] == table[2] == "./-res"
-    _runs(tmp_path, [*junit, "--store", "st", "--run", "j"], "")
+    assert (junit[2], table[2]) == ("./-res/a.xml", "./-res/b.csv")
+    _runs(tmp_path, junit, "")
 
 
 def test_a_store_of_several_runs_is_listed_by_the_command_printed(tmp_path: Path) -> None:

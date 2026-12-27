@@ -11,6 +11,8 @@ from typing import Literal
 
 MET: str = "met"
 MISSED: str = "missed"
+#: the word other tools' files, and a table's cells, hold for a case that met its check
+TOOLS_MET: str = "pass"
 
 _SIDES = ("below", "above")
 

@@ -16,7 +16,8 @@ poisson-trace
 
 It opens on the `trace.toml` in the current folder. With `--config` and a path it opens on
 another config, and with `--store` and a folder on a store that has no config. With no
-`trace.toml` and no store, the first screen says how to make one: `poisson-trace init`.
+`trace.toml` and no store, the first screen says how to make one: `poisson-trace init`. With a
+`trace.toml` that names no store, it gives the commands that import results and set up again.
 
 The app needs a window of at least 80 columns by 24 rows. Where a screen has more lines than
 the window, the lines that do not fit move behind one key and nothing is cut.
