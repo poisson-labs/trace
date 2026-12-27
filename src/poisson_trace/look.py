@@ -189,7 +189,7 @@ def out(text: str) -> None:
 
 def answer_again(text: str) -> str:
     """A report as a terminal shows it: its first line once more just above its ``next:``, since
-    a long report leaves only its end on the screen. Unchanged where stdout is no terminal."""
+    a long report leaves only its end on the screen. Elsewhere it is given as it is."""
     if _rendering is None:
         return text
     first, _, _ = text.partition("\n")

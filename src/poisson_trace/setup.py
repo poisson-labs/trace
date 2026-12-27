@@ -38,6 +38,7 @@ from typing import Any
 
 from poisson_trace import config, imports, look, names
 from poisson_trace.imports import IMPORTED_STORE
+from poisson_trace.ingest.cut import TOOLS_MET
 from poisson_trace.look import count
 from poisson_trace.stats import portable
 
@@ -51,7 +52,7 @@ SUCCESS_WORDS: tuple[str, ...] = (
     "solved",
     "resolved",
     "passed",
-    "pass",
+    TOOLS_MET,
     "met",
     "ok",
     "success",

@@ -297,12 +297,11 @@ def _following(
     """The command to run next, the sentence over it, and whether it names two runs. With another
     run of the store that ran one of this run's cases, the fix check of the two, which runs as
     printed; else its form, for the version still to import."""
-    from poisson_prove.store import Store
-
     from poisson_trace import names
+    from poisson_trace.ingest.writer import opened
 
     asked = [*reach, look.option("--event", MISSED), "--inputs", "all"]
-    held = Store(store)
+    held = opened(Path(store))
     try:
         index = names.index(held, held.runs(), store, form=form, carried=tuple(reach))
         mine = index.by_id(written.run)
