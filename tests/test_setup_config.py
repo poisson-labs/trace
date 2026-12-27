@@ -162,17 +162,17 @@ def test_tf2_02_without_a_ceiling_in_check_the_ceiling_is_still_required(folder:
 # ---------- TF2-3: neither the config nor a flag ----------
 
 
-@pytest.mark.parametrize("text,argv", [
-    ('version = 1\n\n[store]\npath = "proofload-runs"\n', ["where", "previous"]),
-    ('version = 1\n\n[events]\nfailed = ["unsolved"]\n', ["where", "previous"]),
-    ('version = 1\n\n[events]\nfailed = ["unsolved"]\n', ["runs"]),
+@pytest.mark.parametrize("text,argv,following", [
+    ('version = 1\n\n[store]\npath = "proofload-runs"\n', ["where", "previous"], "where --help"),
+    ('version = 1\n\n[events]\nfailed = ["unsolved"]\n', ["where", "previous"], "init --force"),
+    ('version = 1\n\n[events]\nfailed = ["unsolved"]\n', ["runs"], "init --force"),
 ], ids=["no events", "no store", "runs with no store"])
-def test_tf2_03_what_neither_gives_is_todays_refusal(folder: Path, text: str, argv: list[str]) -> None:
+def test_tf2_03_what_neither_gives_is_todays_refusal(folder: Path, text: str, argv: list[str], following: str) -> None:
     write_config(folder, text)
     result = here(folder, argv)
     assert result.code == 2 and result.out == "", result.text
     lines = result.lines()
-    assert lines[0].startswith("error: ") and lines[1:] == [f"  next: poisson-trace {argv[0]} --help"], result.err
+    assert lines[0].startswith("error: ") and lines[1:] == [f"  next: poisson-trace {following}"], result.err
 
 
 # ---------- the import reads the config's store ----------

@@ -62,8 +62,10 @@ def test_tf1_18_a_wrong_command_line_points_at_the_verbs_help(tmp_path: Path, ar
         result = trace(argv)
     assert result.code == 2, result.text
     command = _error_and_next(result)
-    assert shell_words(command) == ["poisson-trace", argv[0], "--help"], command
-    _runs_as_written(tmp_path, command)
+    # with no store given and no config here, the step is the one that gives a store
+    held = "--store" in argv
+    assert shell_words(command) == ["poisson-trace", *([argv[0], "--help"] if held else ["init"])], command
+    _runs_as_written(tmp_path, command if held else f"{command} --yes")
 
 
 def test_tf1_18_a_stale_name_points_at_forgetting_it(tmp_path: Path) -> None:
