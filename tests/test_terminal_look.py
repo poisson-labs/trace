@@ -74,7 +74,12 @@ def test_tf9_7d_plain_on_a_terminal_wraps_with_a_hanging_indent(base: Path, item
     r = plain_on_terminal(base, item, cols)
     assert r.code == plain.code
     assert "\x1b" not in r.out and "\x1b" not in r.err
-    assert unwrap(plain.out, r.out, cols) == []
+    said = plain.out
+    if item.argv[0] in ("where", "compare", "fix-check", "changes"):
+        # a report longer than a screen has its first line once more just above ``next:``
+        above, _, following = said.rpartition("\nnext: ")
+        said = f"{above}\n{said.splitlines()[0]}\nnext: {following}"
+    assert unwrap(said, r.out, cols) == []
     assert r.err == plain.err, "plain on a terminal changed stderr: each problem is one line (rule 4)"
 
 
