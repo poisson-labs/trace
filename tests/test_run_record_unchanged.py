@@ -82,7 +82,7 @@ MAIN_FAST: dict[str, str] = {
     "import junit-b":
         "9683fc75c6c113aac9571a10862a974646550be3e664b3e518e87eccdc3cb09e",
     "import junit-b --json":
-        "3aeec21e56e70d1eb909cd4d9d9d6efe7396741c622a3e5906ee8259b27c2ac4",
+        "b5e9eac9ef310311860f728d3330c8c313aca10d5468a480fdf20c893285d546",
     "import ragas-base":
         "98ea91370794f4ffcccdeafd7e1b684f0ea1422581a37d30cfd0074d5eb6345e",
     "import ragas-base --json":
@@ -90,7 +90,7 @@ MAIN_FAST: dict[str, str] = {
     "import ragas-raft":
         "9a61d877553fc04f49bc0d9d3f6319f4c6544bf781658a98c6c7e49912932f30",
     "import ragas-raft --json":
-        "4a344b5dc892b379773f674375e772c37bf4fd0152d579aff9ef55de4a7debb3",
+        "aafed1e196d7f18ff7e73f691049f4191c9174f3efd955d582ce52d878c4d2c6",
     "import promptfoo-old":
         "85192864a8f3a4ba520d832e48096a95521485adea0e3e827a9dea9bf3b84014",
     "import promptfoo-old --json":
@@ -98,15 +98,15 @@ MAIN_FAST: dict[str, str] = {
     "import promptfoo-new":
         "a5070fb7d9e06e2e58c32c01c3f8be976a328c18f646e1d17ade6b76c571bac8",
     "import promptfoo-new --json":
-        "00227c9ee5b35bd646a606802ba8ed30a2634a7b5aeef79329193b473e4bff2d",
+        "9259f6a8e4d23d0a21b59a9c380c511e016855f08c4dc37dfee4cd7186747513",
     "import openai-evals-old":
         "086c0784cf053cba430d2d36941b37626b0837637cc8ce054c0bb75b814139c2",
     "import openai-evals-old --json":
         "a73b3ec219e84ea69eb576745780c93b48595b9b561c31346e5e795b2298ad2b",
     "import openai-evals-new":
-        "1a86729714e034bd6703520189b691afe77ca1d065ed213dd098e4ff3f4de1db",
+        "2a051599742952f443b478a2f9d035fb91d330c885d060ed55a2cd855d1219af",
     "import openai-evals-new --json":
-        "94d3cf1fa8f14775383615948be970e7ebca1cd04d6684faf1b661b93cb9d751",
+        "92ef2524bfff4e96f091057f439c685421000a94519e5c699563f75ae13cd926",
     "import inspect-eval":
         "96c058e29961a48cb62af02a4d8e64c9ae85592844ec719c74cfd914f11f31e5",
     "import inspect-eval --json":
@@ -116,9 +116,9 @@ MAIN_FAST: dict[str, str] = {
     "import inspect-json --json":
         "0265d87ff80d044e43262b3de211f0df1f5d777aa93c1bb98cfb90872d51c392",
     "runs":
-        "b17fc8aefec9eb3277e41e1324a017d81bf9e02e231545baba5e30628b7f00a8",
+        "a401fc37ff775c6e5daf965a50b2e6702edfacd7fe0e6106e82b809a6bb32099",
     "runs --json":
-        "b2b995407dc0b548f9e7766e49ca27632d4f54423e779921e05566ff4d019d80",
+        "6bcff7f6afde2d1e0149154661ad26d076e9fae6958e2cc8557a53785c497a20",
     "name --list":
         "0a863737c0d3a332eb329ecb83bef0509b2b7b269a9b2075383e44a02c5fc3f0",
     "name --list --json":
@@ -180,7 +180,7 @@ MAIN_SLOW: dict[str, str] = {
     "import deepeval-b":
         "36d4078cf66ce614a975225968825bd87b078ca75308c07df61fe39568db89c7",
     "import deepeval-b --json":
-        "5d9675bf8ce9c98995c4e3f2346fd3d261195e23fbd6fa1321f52a897f65dc60",
+        "5213aacdcc6dc9ca2da11354dba9d80add7fa4b235f48a075ac819737b60dbc9",
     "import table-a":
         "ff3127e2a1f6f89deba65a9614f9b4bb671726869d746004c5e0fc5c25c19d0e",
     "import table-a --json":
@@ -188,7 +188,7 @@ MAIN_SLOW: dict[str, str] = {
     "import table-b":
         "023a1a567c13f3d0a6b2776a17d596381c023354bd508169ee304b5823b16eaf",
     "import table-b --json":
-        "b717f66e79d73072b2b808f99e51f19d59c0cabea9a23b449eb1689c9c534539",
+        "3104e38df03525840c4d8af99eb7e9f92cc545aa1f28ce3024b5ad6574139c71",
     "runs":
         "081dfc05181e389dd93a594869d5619d8dcfc9f6b9cbb85c3daf386e19d222a7",
     "runs --json":
