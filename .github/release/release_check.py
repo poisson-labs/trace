@@ -49,8 +49,9 @@ ROOT = Path(__file__).resolve().parents[2]
 NAME, MODULE = "poisson-trace", "poisson_trace"
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:(?:a|b|rc)\d+)?")
 INDEXES = {"pypi": "https://pypi.org", "testpypi": "https://test.pypi.org"}
-# how long pip is asked again for a version the index already lists, and how often
-PIP_MINUTES, PIP_SECONDS = 12, 30
+# how long pip is asked again for a version the index already lists, by the clock, how long after
+# a try the next one starts, and the longest one try may run, in seconds
+PIP_MINUTES, PIP_SECONDS, PIP_TRY = 12, 30, 300
 # An absolute path on a machine, and the shapes API keys take. Each pattern is joined from parts
 # so that this file, which ships in the sdist, does not match itself.
 SLASH = rb"/"
@@ -206,15 +207,21 @@ def check_index(index: str, folder: Path, version: str) -> list[str]:
 
 
 def wait_for_pip(index: str, version: str, command: list[str]) -> list[str]:
-    wanted, tries = f"{NAME} {version} from {index}", PIP_MINUTES * 60 // PIP_SECONDS + 1
-    for tried in range(1, tries + 1):
-        if subprocess.run(command, check=False).returncode == 0:
-            return []
-        if tried < tries:
-            print(f"try {tried}: pip did not get {wanted}; trying again in {PIP_SECONDS} seconds",
-                  flush=True)
-            time.sleep(PIP_SECONDS)
-    return [f"::error::pip did not get {wanted}: tried {tries} times in {PIP_MINUTES} minutes"]
+    wanted, tried = f"{NAME} {version} from {index}", 0
+    until = time.monotonic() + PIP_MINUTES * 60
+    while True:
+        tried += 1
+        try:
+            if subprocess.run(command, check=False, timeout=PIP_TRY).returncode == 0:
+                return []
+        except subprocess.TimeoutExpired:
+            print(f"try {tried}: pip was stopped after {PIP_TRY} seconds", flush=True)
+        if time.monotonic() + PIP_SECONDS > until:
+            times = "once" if tried == 1 else f"{tried} times"
+            return [f"::error::pip did not get {wanted}: tried {times} in {PIP_MINUTES} minutes"]
+        print(f"try {tried}: pip did not get {wanted}; trying again in {PIP_SECONDS} seconds",
+              flush=True)
+        time.sleep(PIP_SECONDS)
 
 
 def main(argv: list[str]) -> int:
