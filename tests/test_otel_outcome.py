@@ -137,7 +137,8 @@ def test_or_22_no_span_anywhere_carries_it(tmp_path: Path) -> None:
 def test_or_22_a_value_that_is_not_a_number_at_a_cut_is_refused(tmp_path: Path) -> None:
     line = refused(run_import(otel_argv(primary("datadog", "old"), tmp_path / "s", RUN, "--cut", "0.5", "--below",
                                         outcome=f"attr:{OUTCOME_KEY}")))
-    assert "--cut" in line and f"attr:{OUTCOME_KEY}" in line and ('"pass"' in line or '"fail"' in line), line
+    assert "--cut" in line and f"attr:{OUTCOME_KEY}" in line and "is not a number" in line, line
+    assert '"pass"' not in line and '"fail"' not in line, line
     assert nothing_written(tmp_path / "s")
 
 
