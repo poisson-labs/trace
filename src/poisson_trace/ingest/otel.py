@@ -1504,16 +1504,14 @@ def _finish(
 def _error_type(
     attrs: Mapping[str, Any], events: Sequence[tuple[str, Mapping[str, Any]]]
 ) -> str | None:
-    """The error's type: ``error.type``, else the last ``exception`` event's type. Never a
-    message, never a stack trace."""
-    held = attrs.get("error.type")
-    if held is not None and not isinstance(held, (list, Mapping)):
-        return _typed(_spelt(held))
+    """The error's type: ``error.type``, else the last ``exception`` event's type. One that is
+    empty or only spaces names none. Never a message, never a stack trace."""
     found = [event.get("exception.type") for name, event in events if name == "exception"]
-    if found and found[-1] is not None and not isinstance(found[-1], (list, Mapping)):
-        return _typed(_spelt(found[-1]))
+    for held in (attrs.get("error.type"), found[-1] if found else None):
+        if held is not None and not isinstance(held, (list, Mapping)) and _spelt(held).strip():
+            return _typed(_spelt(held))
     held = attrs.get("exception.type")
-    return _typed(held) if isinstance(held, str) else None
+    return _typed(held) if isinstance(held, str) and held.strip() else None
 
 
 def _words(value: Any) -> list[str] | None:
@@ -1918,12 +1916,22 @@ def _read_span(
         reading.not_read += deep[0]
 
 
-def _order(span: _Span) -> tuple[bool, str, str]:
-    """What the copies of one span are told apart by. The service is last: it decides only
-    between copies that hold the same of everything else."""
+#: What was read of a span beside what is stored of it: every field its stored form lacks.
+_READ_BESIDE = (
+    "named", "tokens", "cost", "first_chunk", "error_type", "finish", "tool", "attempt",
+    "step_kind", "memory", "measured", "evaluations", "conventions", "kind_words", "flags",
+    "no_end", "backwards", "not_read", "limit", "handoff_name",
+)
+
+
+def _order(span: _Span) -> tuple[bool, str, str, str]:
+    """What the copies of one span are told apart by: what is stored of it, then everything else
+    read of it, so that two copies that differ in anything a row is made from have one order. The
+    service is last: it decides only between copies that hold the same of everything else."""
     held = {**span.head(), "attributes": _otlp_attributes(span.kept)}
     form = json.dumps(held, sort_keys=True, separators=(",", ":"))
-    return span.end is None, form, json.dumps(span.service)
+    beside = json.dumps([getattr(span, name) for name in _READ_BESIDE], sort_keys=True)
+    return span.end is None, form, beside, json.dumps(span.service)
 
 
 # ---------- the files ----------
@@ -2289,8 +2297,7 @@ def _score_of(how: _How, value: Any, what: str) -> float:
         score = _finite(value)
     if score is None:
         raise Refusal(
-            f"--cut reads {what} as a score, and a span holds {json.dumps(value)} there, which "
-            "is not a number"
+            f"--cut reads {what} as a score, and a value a span holds there is not a number"
         )
     return score
 
