@@ -462,14 +462,14 @@ def _row(path: Path, rule: str, cut: Cut | None, result: Mapping[str, Any]) -> R
 # ---------- the start ----------
 
 
-def _utc(path: Path, stamp: str) -> str:
+def _utc(path: Path, stamp: str) -> tuple[datetime, bool]:
+    """A file's timestamp in UTC, and whether it carried a zone; one with none is read as UTC."""
     try:
         at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     except ValueError:
         raise Refusal(f'{path} holds a timestamp that is not a time: "{stamp}"') from None
-    if at.tzinfo is None or at.utcoffset() is None:
-        at = at.replace(tzinfo=UTC)
-    return at.astimezone(UTC).replace(tzinfo=None).isoformat() + "Z"
+    zoned = at.tzinfo is not None and at.utcoffset() is not None
+    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:
@@ -507,9 +507,10 @@ def read(ns: argparse.Namespace) -> Run:
         for f, r in every
         if int(r["promptIdx"]) == picked and _provider(r) == provider
     ]
-    stamps = [f.timestamp for f in loaded if f.timestamp is not None]
+    stamps = [_utc(f.path, f.timestamp) for f in loaded if f.timestamp is not None]
     if stamps:
-        started, started_from = min(_utc(loaded[0].path, s) for s in stamps), "file"
+        earliest = min(at for at, _ in stamps)
+        started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
     else:
         started, started_from = _file_time(loaded[0].path), "file time"
     by_prompt = Counter(int(r["promptIdx"]) for _, r in every)
@@ -532,6 +533,7 @@ def read(ns: argparse.Namespace) -> Run:
         rows=tuple(rows),
         started=started,
         started_from=started_from,
+        zoned=bool(stamps) and all(zoned for _, zoned in stamps),
         declared=declared,
         files=tuple({"name": f.path.name, "sha256": f.sha256} for f in loaded),
         counts=counts,

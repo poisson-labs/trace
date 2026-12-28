@@ -239,18 +239,18 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   no name, so its own name is not taken. A run Prove swept is read by the same rule. On import
   a name of three or more words is stored as a digest and printed as that digest, where a run
   Prove swept prints the name as written.
-- **Errors.** Set only on a conversation that failed, and read only from the spans that are
-  not a simulated user's: the `error.type` of the last root span among them, else the type of
-  its `exception` event, else the same of the last step that failed. Never a message or a
-  stack trace. A conversation that failed with no error type takes one from its last model
-  call's finish reason: `content_filter`, or `max_tokens` where the reason is
-  `length`. The kind of the step that failed, which
-  a `when_span_kind` rule reads, is that of the last step that failed; where no step failed, it
+- **Errors.** Set only on a conversation that failed, and read only from the spans that are not
+  a simulated user's: the `error.type` of the last root span among them, else the type of its
+  `exception` event, else the same of the last step that failed. An `error.type` that is empty
+  or only spaces names none. Never a message or a stack trace. A conversation that failed with
+  no error type takes one from its last model call's finish reason: `content_filter`, or
+  `max_tokens` where the reason is `length`. The kind of the step that failed, which a
+  `when_span_kind` rule reads, is that of the last step that failed; where no step failed, it
   is that of the last span that ended in error on the conversation's ending (its last step and
   the spans above it), else of the first that did, such as `agent` where only the root agent
-  span ended in error. A run Prove swept is read by the same rule. The status message of a
-  span that ended in error is read for one thing, whether it says the agent reached its own
-  turn limit, and is never kept.
+  span ended in error. A run Prove swept is read by the same rule. The status message of a span
+  that ended in error is read for one thing, whether it says the agent reached its own turn
+  limit, and is never kept.
 - **Times.** A conversation's wall time is its root span's end minus its start, in seconds.
   In a conversation of several traces it runs from its first root span's start to its last
   root span's end, a simulated user's among them. A conversation that never ended has no wall
@@ -309,7 +309,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   of the row counts it. "values not read" is the values the import could not take: a token
   count or a cost that is not a number from zero, or is too large to be a floating-point
   number, an attribute value nested more than 64 levels deep, and JSON text in an attribute
-  nested more than 64 levels deep.
+  nested more than 64 levels deep. Of the copies of one span counted under "duplicate spans"
+  one is kept, the same one whatever order the files hold them in.
 - **Runs imported before.** A run imported by an earlier release keeps what that import
   stored: no mark of a simulated user's turns, no service, no memory calls, and a handoff
   under its earlier name. Import the files again to read them as above.

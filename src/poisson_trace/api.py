@@ -1448,7 +1448,10 @@ def _import_folder_tool(path: str, store: Any = None, settings: Any = None) -> s
             found = importing._resolved(path, None)
         except SeveralTools as e:
             into = store or (settings.store if settings is not None else None)
-            raise look.Refused(str(e), *e.lines(into or core._imports_store(settings))) from None
+            carried = () if settings is None else settings.flags()
+            raise look.Refused(
+                str(e), *e.lines(into or core._imports_store(settings), carried)
+            ) from None
     assert found.tool is not None
     return str(found.tool)
 

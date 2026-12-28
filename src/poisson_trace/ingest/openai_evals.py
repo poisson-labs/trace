@@ -160,8 +160,8 @@ def _row(path: Path, number: int, doc: Mapping[str, Any]) -> Row:
     )
 
 
-def _started(path: Path, spec: Mapping[str, Any]) -> tuple[str, bool] | None:
-    """The spec's ``created_at`` as UTC, and whether it carried a zone; None when it has none."""
+def _started(path: Path, spec: Mapping[str, Any]) -> tuple[datetime, bool] | None:
+    """The spec's ``created_at`` in UTC, and whether it carried a zone; None when it has none."""
     stamp = spec.get("created_at")
     if not isinstance(stamp, str) or not stamp:
         return None
@@ -170,8 +170,7 @@ def _started(path: Path, spec: Mapping[str, Any]) -> tuple[str, bool] | None:
     except ValueError:
         raise Refusal(f'{path} holds a spec created_at that is not a time: "{stamp}"') from None
     zoned = at.tzinfo is not None and at.utcoffset() is not None
-    utc = at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC)
-    return utc.replace(tzinfo=None).isoformat() + "Z", zoned
+    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:
@@ -192,10 +191,11 @@ def read(ns: argparse.Namespace) -> Run:
         for _, number, doc in sorted(record.matches, key=lambda m: m[0]):
             rows.append(_row(record.path, number, doc))
     starts = [s for r in records if (s := _started(r.path, r.spec)) is not None]
-    note = None
+    note, zoned = None, bool(starts) and all(carried for _, carried in starts)
     if starts:
-        started, started_from = min(at for at, _ in starts), "file"
-        note = None if all(zoned for _, zoned in starts) else UNZONED
+        earliest = min(at for at, _ in starts)
+        started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
+        note = None if zoned else UNZONED
     else:
         started, started_from = _file_time(records[0].path), "file time"
     spec = records[0].spec
@@ -214,6 +214,7 @@ def read(ns: argparse.Namespace) -> Run:
         files=tuple({"name": r.path.name, "sha256": r.sha256} for r in records),
         counts={f"{kind} events": events[kind] for kind in kinds},
         started_note=note,
+        zoned=zoned,
     )
 
 

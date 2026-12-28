@@ -773,8 +773,8 @@ class _How:
             score = _finite(value) if isinstance(value, str) else None
         if score is None:
             raise Refusal(
-                f"--cut reads {self.outcome_from} as a score, and a root run holds "
-                f"{json.dumps(value)} there, which is not a number"
+                f"--cut reads {self.outcome_from} as a score, and a value a root run "
+                "holds there is not a number"
             )
         return self.cut.outcome(score), None, score
 

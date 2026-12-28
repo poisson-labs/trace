@@ -323,10 +323,12 @@ def read(ns: argparse.Namespace) -> Run:
     if stamps:
         earliest = min(at for at, _ in stamps)
         started, started_from = _utc(earliest), "file"
-        note = None if all(zoned for _, zoned in stamps) else UNZONED
+        zoned = all(carried for _, carried in stamps)
+        note = None if zoned else UNZONED
     else:
         first = datetime.fromtimestamp(first_modified, UTC)
         started, started_from, note = first.strftime("%Y-%m-%dT%H:%M:%SZ"), "file time", None
+        zoned = False
     return Run(
         name=ns.run,
         tool=TOOL,
@@ -340,4 +342,5 @@ def read(ns: argparse.Namespace) -> Run:
             "test cases with an error": kinds["error"],
         },
         started_note=note,
+        zoned=zoned,
     )

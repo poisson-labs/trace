@@ -15,15 +15,22 @@
 - **A row lists its memory calls.** The record gains `memory_call_count` and `memory_calls`: the
   spans of OpenTelemetry's seven memory operations, or of MLflow's type `MEMORY`, each with how it
   ended, how long it took and its error's type. The store's id, the query and the records are not
-  kept.
-- **Nothing a command prints changes**, but for that count of keys left out. A store an earlier
-  version wrote reads as it did and holds none of these until its files are imported again.
+  kept. `import otel` fills them, and a run made with Prove has them read from its spans; every
+  other reader writes null.
+- **The service and the memory calls change nothing a command prints**, but for that count of keys
+  left out. A store an earlier version wrote reads as it did and holds none of these until its files
+  are imported again.
 - **The answer is on the screen when a long report ends.** At a terminal, `fix-check`, `compare`,
   `where` and `changes` print their first line once more just above `next:`. Piped output, files
   and `--json` are unchanged.
 - **`runs` and `import` end on a `fix-check` line that runs as printed.** With two runs of the same
-  inputs in the store, the line names both, the older first. Where the start times cannot tell
-  which is older, a sentence says so.
+  inputs in the store, the line names both, the older first. `runs` prints it where no run listed
+  has traces and the failures are known: named, or the import's own. It leaves out a failure that
+  neither run carries.
+- **Trace says which of two runs is older only where their start times tell.** A start with no time
+  zone, or read from a file's name, may be hours off, and a file's own time says nothing of when a
+  run ran. There `runs`, `import` and `where` say that the order is not known, and `fix-check` no
+  longer says that the new run started first. An import records whether its start had a zone.
 
 ### Fixed
 
@@ -46,10 +53,20 @@
   gives the commands that import results and set up again.
 - **`init` asks again after a wrong answer.** At a terminal, one column name or failure word that
   was not in the tables ended the whole setup. It now shows the columns or the values that are
-  there. Each column question lists the columns and offers the outcome column found.
-- **`pass` is a word for success.** `init` suggested counting both `fail` and `pass` as failures.
-- **The import lines for a folder of two tools' files run as printed.** There is one for each file,
-  with the flags its tool needs.
+  there. Each column question lists the columns and offers the outcome column found. A failure
+  value that holds a comma can be given.
+- **`init` ends before its first question where no answer could be right:** tables that share fewer
+  than two columns, an outcome column that stands twice, or a flag the tables cannot be read by.
+- **`init` no longer suggests `pass` as a failure.** It suggested counting both `fail` and `pass`.
+- **The import lines for a folder of two tools' files can be run.** There is one for each file, with
+  the flags its tool needs and the config file you named. A word in capitals is yours to fill in.
+- **A line Trace prints to run next names each run in a way the command takes**: a run whose name
+  opens with a dash by its number, such a folder as `./-old`. `where --scenario` compares the whole
+  runs where the run before has no such scenario.
+- **Two copies of one span that differ give the same row whatever order the files are read in.**
+- **An empty `error.type` no longer hides the exception's type** on a row, a tool call or a memory
+  call. With no exception either, the type is null.
+- **A refusal no longer repeats a long value.**
 - **A verb with no store to read ends on the step that gives it one**, as `doctor` does. It ended
   on its own help page.
 - **The curve on `where`'s page says in its title how many inputs its band rests on**, as its

@@ -122,15 +122,21 @@ def named(columns: Sequence[str]) -> str:
 def _columns_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, ...]) -> None:
     """Each column wanted is in the file, once; else the refusal lists the file's."""
     for column in wanted:
-        if column not in columns:
-            raise Refusal(
-                f"{path} has no column named {column}; its columns are: {named(columns) or 'none'}"
-            )
-        if columns.count(column) > 1:
-            raise Refusal(
-                f"{path} has {columns.count(column)} columns named {column}, so which one is "
-                "meant cannot be told"
-            )
+        fault = column_fault(path, columns, column)
+        if fault is not None:
+            raise Refusal(fault)
+
+
+def column_fault(path: Path | str, columns: Sequence[str], column: str) -> str | None:
+    """Why a table cannot be read by ``column``: it has none of that name, or more than one."""
+    if column not in columns:
+        return f"{path} has no column named {column}; its columns are: {named(columns) or 'none'}"
+    if columns.count(column) > 1:
+        return (
+            f"{path} has {columns.count(column)} columns named {column}, so which one is "
+            "meant cannot be told"
+        )
+    return None
 
 
 Read = tuple[tuple[str, ...], list[Line]]

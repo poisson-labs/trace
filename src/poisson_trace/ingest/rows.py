@@ -516,6 +516,8 @@ class Run:
     cells: Mapping[str, int] = field(default_factory=dict)
     # what the summary adds to where the start came from, such as a zone the file left out
     started_note: str | None = None
+    # for a start read in the files: whether every time it was taken from was written with a zone
+    zoned: bool = False
     # each case's input key (``input:`` and 12 hex characters), for a reader that reads an
     # input: what ``--verdicts`` joins by when a verdict names no case; never the
     # input's text

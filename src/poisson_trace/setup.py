@@ -45,14 +45,13 @@ from poisson_trace.stats import portable
 #: The schema id of the document ``init --json`` prints, at its current number.
 INIT_SCHEMA = "poisson-trace.init/1"
 
-# the outcomes whose names mean success, which the failure question's default leaves out
+# the outcomes whose names mean success
 SUCCESS_WORDS: tuple[str, ...] = (
     "completed",
     "right",
     "solved",
     "resolved",
     "passed",
-    TOOLS_MET,
     "met",
     "ok",
     "success",
@@ -64,6 +63,10 @@ SUCCESS_WORDS: tuple[str, ...] = (
     "fresh",
     "fast",
 )
+# the outcomes the failure question's default leaves out: those, and the word tools use for a test
+# that met its expectation. A run whose every outcome is that word is not taken to have had no
+# failure under any name, as one of the words above is: a failure word it lacks may be misspelt
+_NO_FAILURE: tuple[str, ...] = (*SUCCESS_WORDS, TOOLS_MET)
 # how far the search goes: a store's folder at most six folders below the current one, and at
 # most 10,000 entries read in all, files and folders alike
 DEPTH = 6
@@ -447,8 +450,8 @@ def _outcome_order(counts: Mapping[str, int]) -> list[str]:
     def by_count(words: list[str]) -> list[str]:
         return sorted(words, key=lambda o: (-counts[o], o))
 
-    return by_count([o for o in counts if o not in SUCCESS_WORDS]) + by_count(
-        [o for o in counts if o in SUCCESS_WORDS]
+    return by_count([o for o in counts if o not in _NO_FAILURE]) + by_count(
+        [o for o in counts if o in _NO_FAILURE]
     )
 
 
@@ -470,7 +473,7 @@ def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
         look.err("  these runs carry no outcome; Trace needs one to count failures\n")
         return []
     order = _outcome_order(counts)
-    default = [i for i, o in enumerate(order, start=1) if o not in SUCCESS_WORDS]
+    default = [i for i, o in enumerate(order, start=1) if o not in _NO_FAILURE]
     if not terminal:
         return [order[i - 1] for i in default]
     look.err(
@@ -654,8 +657,13 @@ class _Tables:
 
     @property
     def columns(self) -> list[str]:
+        """The columns an answer can name: those every file has, once."""
         first = self.read[0][1] if self.read else ()
-        return [c for c in dict.fromkeys(first) if all(c in held for _, held, _ in self.read)]
+        return [
+            c
+            for c in dict.fromkeys(first)
+            if _typed(c) and all(held.count(c) == 1 for _, held, _ in self.read)
+        ]
 
     def outcome_column(self) -> str | None:
         """The one column every file has that is named as an outcome's is, as the listing says."""
@@ -664,23 +672,84 @@ class _Tables:
         named = [c for c in self.columns if c in OUTCOME_COLUMNS]
         return named[0] if len(named) == 1 else None
 
+    def meant(self, answer: str) -> str:
+        """The column an answer names: the one of that name, else the one that differs from it
+        only by the spaces at its ends, which an answer is read without."""
+        if any(answer in held for _, held, _ in self.read):
+            return answer
+        near = [c for c in self.columns if c.strip() == answer]
+        return near[0] if len(near) == 1 else answer
+
     def lacks(self, column: str) -> str | None:
-        """What the question says of a column some file does not have; None where all do."""
-        from poisson_trace.ingest.tabular import named
+        """What the question says of a column some file does not have, or has twice; None where
+        all have it once."""
+        from poisson_trace.ingest.tabular import column_fault
 
-        for path, columns, _ in self.read:
-            if column not in columns:
-                return f"{path} has no column named {column}; its columns are: {named(columns)}"
-        return None
+        faults = (column_fault(path, columns, column) for path, columns, _ in self.read)
+        return next((fault for fault in faults if fault is not None), None)
 
-    def matches_none(self, values: Sequence[str], column: str) -> str | None:
-        """What the question says of failure values no cell of ``column`` holds, with the values
-        there; None where every one is held."""
+    def doubled_outcome(self) -> str | None:
+        """What stands in the way where no outcome column can be offered because the one a table
+        was found by stands in it twice."""
+        from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+        if self.outcome_column() is not None:
+            return None
+        doubled = (c for _, held, _ in self.read for c in held if held.count(c) > 1)
+        column = next((c for c in doubled if c in OUTCOME_COLUMNS), None)
+        return None if column is None else self.lacks(column)
+
+    def cells(self, column: str) -> Counter[str]:
+        """The values of a column over every file, each with its rows."""
         from poisson_trace.ingest.table import spelt
 
         cells: Counter[str] = Counter()
         for _, _, rows in self.read:
             cells.update(t for row in rows if (t := spelt(row.get(column))) is not None)
+        return cells
+
+    def outcomes(self, failed: Sequence[str]) -> list[str]:
+        """The columns the outcome can be read from: those that hold every failure value given,
+        or, with none given, a value that can be typed."""
+        return [
+            c
+            for c in self.columns
+            if (
+                self.matches_none(failed, c) is None if failed else self.untyped(c) is None
+            )
+        ]
+
+    def untyped(self, column: str) -> str | None:
+        """What is said of a column whose every value is blank or runs over lines, so that no
+        answer could name the ones that mean a failure; None for any other."""
+        cells = self.cells(column)
+        if not cells or any(_typed(v) for v in cells):
+            return None
+        return f"the column {column} holds no value that can be typed, so give --failed"
+
+    def values(self, answer: str, column: str) -> tuple[str, ...]:
+        """The failure values of an answer: a value of the column where the whole answer, or the
+        words between some of its commas, is one; else the words between its commas."""
+        cells = self.cells(column)
+        near: dict[str, list[str]] = {}
+        for cell in cells:
+            near.setdefault(cell.strip(), []).append(cell)
+        words, found, at = answer.split(","), list[str](), 0
+        while at < len(words):
+            for end in range(len(words), at, -1):
+                value = ",".join(words[at:end]).strip()
+                if value in cells or (value and value in near):
+                    found += [value] if value in cells else near[value]
+                    break
+            else:
+                found += [value] if value else []
+            at = end
+        return tuple(dict.fromkeys(found))
+
+    def matches_none(self, values: Sequence[str], column: str) -> str | None:
+        """What the question says of failure values no cell of ``column`` holds, with the values
+        there; None where every one is held."""
+        cells = self.cells(column)
         missing = [v for v in values if cells[v] == 0]
         if not missing or not cells:
             return None
@@ -688,6 +757,11 @@ class _Tables:
             f"no cell of the column {column} reads {_or_words(missing)}; its values are "
             f"{_cells_said(cells)}"
         )
+
+
+def _typed(value: str) -> bool:
+    """Whether a value can be typed as an answer: it is not blank and is one line."""
+    return bool(value.strip()) and len(value.splitlines()) == 1
 
 
 def _or_words(values: Sequence[str]) -> str:
@@ -710,31 +784,112 @@ _COLUMN_QUESTIONS: dict[str, tuple[str, ...]] = {
 }
 
 
+# the other column a reader reads beside the case's, and what it holds
+_BESIDE_CASE = {"table": ("outcome_column", "outcome"), "ragas": ("metric", "score")}
+
+
 def _refused_answer(
-    reader: str, dest: str, answer: str, values: Mapping[str, str], tables: _Tables
+    reader: str, dest: str, answer: str, got: Answers, tables: _Tables
 ) -> str | None:
     """Why the files cannot be read by an answer, for the question to say before it asks again."""
+    values = got.values
     if dest in _COLUMN_QUESTIONS.get(reader, ()):
         lacks = tables.lacks(answer)
         if lacks is not None:
             return lacks
-        if dest == "outcome_column" and answer == values.get("case_column"):
-            return f"the case is read from {answer}; the outcome is another column"
+        other, holds = _BESIDE_CASE[reader]
+        if dest == other:
+            if answer == values.get("case_column"):
+                return f"the case is read from {answer}; the {holds} is another column"
+            if reader == "table":
+                return (
+                    tables.matches_none(got.failed, answer)
+                    if got.failed
+                    else tables.untyped(answer)
+                )
+        elif answer == values.get(other) or (
+            reader == "table" and tables.read and not _left(tables, got, answer)
+        ):
+            return f"the {holds} is read from {answer}; the case is another column"
     if reader == "table" and dest == "failed" and "outcome_column" in values:
-        return tables.matches_none(_values(answer), values["outcome_column"])
+        return tables.matches_none(
+            tables.values(answer, values["outcome_column"]), values["outcome_column"]
+        )
     return None
+
+
+def _left(tables: _Tables, got: Answers, case: str) -> bool:
+    """Whether an outcome column is left once the case is read from ``case``."""
+    given = got.values.get("outcome_column")
+    return given is not None or any(c != case for c in tables.outcomes(got.failed))
+
+
+def _files_fit(
+    ns: argparse.Namespace, reader: str, got: Answers, tables: _Tables, files: Sequence[FoundFile],
+    store: str, shown: str,
+) -> None:
+    """Refused before anything is asked: an answer given that the tables cannot be read by, and
+    tables no answer to a question still to ask could be read by."""
+    if reader not in _COLUMN_QUESTIONS or not tables.read:
+        return
+    values = got.values
+    for dest in _COLUMN_QUESTIONS[reader]:
+        fault = tables.lacks(values[dest]) if dest in values else None
+        if fault is not None:
+            raise Refused(fault, _HELP)
+    other, holds = _BESIDE_CASE[reader]
+    case, beside = values.get("case_column"), values.get(other)
+    if beside is not None and beside == case:
+        what = "result" if reader == "table" else holds
+        raise Refused(
+            f"{_FLAG[other]} and --case-column both name the column {case}; the {what} and the "
+            "case are two columns",
+            _HELP,
+        )
+    if reader == "table" and beside is not None and got.failed:
+        _failed_held(got.failed, tables.cells(beside), beside, len(tables.read))
+    if reader == "table" and beside is not None and not got.failed:
+        untyped = tables.untyped(beside)
+        if untyped is not None:
+            raise Refused(untyped, _HELP)
+    if reader == "table" and beside is None:
+        doubled = tables.doubled_outcome()
+        if doubled is not None:
+            raise Refused(doubled, _HELP)
+    columns = tables.columns
+    if len({*columns, *(c for c in (case, beside) if c is not None)}) < 2:
+        one = len(tables.read) == 1
+        whose = tables.read[0][0] if one else f"the {count(len(tables.read))} tables found"
+        only = f"only the column {columns[0]}" if columns else "no column"
+        has = f"{'has' if one else 'share'} {only}"
+        raise Refused(
+            f"{whose} {has}, and an import needs two, one for the case and one for the {holds}, "
+            "so init asked nothing and imported none; import the old version's file and the new "
+            "one's, each with its line below (a word in capitals is yours to fill in), then run "
+            f"{_finish(ns, store)}; or give --no-import to write {shown} with no store first",
+            *shown_lines(files, store),
+        )
+    if reader == "table" and beside is None and not any(
+        c != case for c in tables.outcomes(got.failed)
+    ):
+        what = f"reads {_or_words(got.failed)}" if got.failed else "holds a value that can be typed"
+        raise Refused(
+            f"no column of the tables found {what}, so none can hold the outcome; give "
+            "--outcome-column and --failed",
+            _HELP,
+        )
 
 
 def import_answers(
     readers: Sequence[str],
     answers: Answers,
     terminal: bool,
-    files: Sequence[FoundFile] = (),
+    tables: _Tables | None = None,
 ) -> Answers:
     """Each reader's questions, in the order its flags read, each only when its flag was not
-    given, and again until its answer is one ``files`` can be read by; with no terminal, a
+    given, and again until its answer is one the ``tables`` can be read by; with no terminal, a
     missing answer is a refusal."""
-    tables = _Tables(files if terminal else ())
+    tables = tables or _Tables(())
     got = Answers(dict(answers.values), answers.failed)
     values = got.values
     missing: list[str] = []
@@ -761,13 +916,15 @@ def import_answers(
                         default = None
             while True:
                 answer = look.ask(question) or default or ""
-                wrong = _refused_answer(reader, dest, answer, values, tables) if answer else None
+                if dest in _COLUMN_QUESTIONS.get(reader, ()):
+                    answer = tables.meant(answer)
+                wrong = _refused_answer(reader, dest, answer, got, tables) if answer else None
                 if wrong is not None:
                     look.err(f"  {wrong}\n")
                     continue
                 if _fits(reader, dest, answer):
                     if dest == "failed":
-                        got.failed = _values(answer)
+                        got.failed = tables.values(answer, values.get("outcome_column", ""))
                     else:
                         values[dest] = answer
                     break
@@ -916,11 +1073,14 @@ def _failed_carried(made: Sequence[Imported], answers: Answers) -> None:
     cells: Counter[str] = Counter()
     for item in tables:
         cells.update(item.run.cells)
-    missing = [v for v in answers.failed if cells[v] == 0]
+    _failed_held(answers.failed, cells, answers.values.get("outcome_column", ""), len(tables))
+
+
+def _failed_held(failed: Sequence[str], cells: Counter[str], column: str, tables: int) -> None:
+    missing = [v for v in failed if cells[v] == 0]
     if not missing:
         return
-    column = answers.values.get("outcome_column", "")
-    files = "the file found" if len(tables) == 1 else f"the {count(len(tables))} files found"
+    files = "the file found" if tables == 1 else f"the {count(tables)} files found"
     values = " and ".join(f'"{v}"' for v in missing)
     raise Refused(
         f"--failed {values} matches no cell of the column {column} in {files}, so no row "
@@ -1129,7 +1289,7 @@ def _failure_values(path: Path, column: str) -> list[str]:
         )
     except Exception:
         return []
-    return [v for v in _outcome_order(cells) if v not in SUCCESS_WORDS]
+    return [v for v in _outcome_order(cells) if v not in _NO_FAILURE]
 
 
 def _deepeval_guess(path: Path) -> dict[str, Any]:
@@ -1198,7 +1358,10 @@ def lines_by_file(
 
 
 def _lines(
-    planned: tuple[list[FoundFile], dict[str, list[str]]], store: str, limit: int | None
+    planned: tuple[list[FoundFile], dict[str, list[str]]],
+    store: str,
+    limit: int | None,
+    carried: Sequence[str] = (),
 ) -> list[tuple[FoundFile, list[str]]]:
     ordered, beside = planned
     run_names = _run_names(ordered)
@@ -1216,7 +1379,7 @@ def _lines(
                 words += _pair(_FLAG["case_from"], found.case_from)
                 words += _pair(_FLAG["outcome_from"], "OUTCOME")
                 words += _pair("--evaluation", str(found.evaluation))
-                lines.append(" ".join(_shell_word(w) for w in words))
+                lines.append(" ".join([*(_shell_word(w) for w in words), *carried]))
             out.append((f, lines))
             continue
         guess = _guessed(f)
@@ -1239,7 +1402,7 @@ def _lines(
         for dest in ("episode_from", "case_from", "outcome_from"):
             if dest in guess:
                 words += _pair(_FLAG[dest], str(guess[dest]))
-        out.append((f, [" ".join(_shell_word(w) for w in words)]))
+        out.append((f, [" ".join([*(_shell_word(w) for w in words), *carried])]))
     return out
 
 
@@ -1298,13 +1461,16 @@ def _runs_and_beside(files: Sequence[FoundFile]) -> tuple[list[FoundFile], dict[
     return [f for f in files if f.path not in owner], beside
 
 
-def shown_lines(files: Sequence[FoundFile], store: str) -> list[str]:
+def shown_lines(
+    files: Sequence[FoundFile], store: str, carried: Sequence[str] = ()
+) -> list[str]:
     """The lines a refusal or a summary prints: those of at most 12 files, then how many
     more files and where the import's help is. What is counted as more is the files that
     have a line and are not shown, which a file shown beside another is not; a file of
-    several evaluations is one file, however many lines it has."""
+    several evaluations is one file, however many lines it has. ``carried`` is what each line
+    ends with, as a command line spells it."""
     planned = _runs_and_beside(by_tool(files))
-    held = _lines(planned, store, LINES_SHOWN)
+    held = _lines(planned, store, LINES_SHOWN, carried)
     shown = [line for _, lines in held for line in lines]
     more = len(planned[0]) - len(held)
     if more > 0:
@@ -1546,15 +1712,20 @@ def init(ns: argparse.Namespace, written: Callable[[str], None] = _no_hook) -> D
                 _several_tools(ns, found.files, config.beside(path, IMPORTED_STORE), shown)
             if imported is not False and readers[0] not in _ASKED:
                 _not_asked(ns, found.files, config.beside(path, IMPORTED_STORE), shown)
+            tables = _Tables(found.files if terminal and imported is not False else ())
             if imported is not False:
                 answers_fit(readers, answers)
+                _files_fit(
+                    ns, readers[0], answers, tables, found.files,
+                    config.beside(path, IMPORTED_STORE), shown,
+                )
             if imported is None:
                 imported = not terminal or _yes_no(
                     "No store here, but these look like results another tool wrote. "
                     "Import them as runs Trace can read? [Y/n]"
                 )
             if imported:
-                answers = import_answers(readers, answers, terminal, found.files)
+                answers = import_answers(readers, answers, terminal, tables)
                 made = read_imports(found.files, answers)
     imported_store = config.beside(path, IMPORTED_STORE)
     if made:
@@ -1595,26 +1766,30 @@ def init(ns: argparse.Namespace, written: Callable[[str], None] = _no_hook) -> D
     return _summary(ns, shown, setup, form, events, command, others, made, "wrote", left)
 
 
-def _several_tools(
-    ns: argparse.Namespace, files: Sequence[FoundFile], store: str, shown: str
-) -> None:
-    """Refused: files of several tools, which init cannot import with one set of answers; the
-    refusal carries one import line for each file."""
-    tools = tools_of(files)
-    finish = look.command(
+def _finish(ns: argparse.Namespace, store: str) -> str:
+    """The setup to run once the files are imported into ``store`` by their own lines."""
+    return look.command(
         "poisson-trace",
         "init",
         "--force",
         *(_shell_word(w) for w in _pair("--store", store)),
         *_reach(ns),
     )
+
+
+def _several_tools(
+    ns: argparse.Namespace, files: Sequence[FoundFile], store: str, shown: str
+) -> None:
+    """Refused: files of several tools, which init cannot import with one set of answers; the
+    refusal carries one import line for each file."""
+    tools = tools_of(files)
     raise Refused(
         f"the {_plural(len(files), 'result file', 'result files')} here were written by "
         f"{_plural(len(tools), 'tool', 'tools')} ({_and(tools)}), and init can import one "
         "tool's files at a time, so it imported none; pick the two files you want to compare, "
         "the old version's and the new one's, import each with its line below (a word in "
-        f"capitals is yours to fill in), then run {finish}; or give --no-import to write "
-        f"{shown} with no store first",
+        f"capitals is yours to fill in), then run {_finish(ns, store)}; or give --no-import "
+        f"to write {shown} with no store first",
         *shown_lines(files, store),
     )
 
@@ -1627,19 +1802,12 @@ def _not_asked(ns: argparse.Namespace, files: Sequence[FoundFile], store: str, s
 
     tool = files[0].reader
     needed = [option.flag for option in reader_options(tool).values() if option.required]
-    finish = look.command(
-        "poisson-trace",
-        "init",
-        "--force",
-        *(_shell_word(w) for w in _pair("--store", store)),
-        *_reach(ns),
-    )
     raise Refused(
         f"the {_plural(len(files), 'result file', 'result files')} here "
         f"{'was' if len(files) == 1 else 'were'} written by {tool}, and an import of them needs "
         f"{_and(needed) if needed else 'answers'}, which init does not ask for, so it imported "
         "none; import the old version's file and the new one's, each with its line below (a "
-        f"word in capitals is yours to fill in), then run {finish}; or name them under "
+        f"word in capitals is yours to fill in), then run {_finish(ns, store)}; or name them under "
         f"[[import]] in {shown}; or give --no-import to write {shown} with no store first",
         *shown_lines(files, store),
     )

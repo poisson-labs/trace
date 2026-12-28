@@ -233,8 +233,8 @@ jobs:
     if: github.event_name == 'push'
     needs: testpypi
     runs-on: ubuntu-latest
-    # the index check's waits, up to 20 minutes, then pip's, up to 12
-    timeout-minutes: 35
+    # the index check's waits, up to 20 minutes, then pip's, up to 12 and one last try of 5
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -325,8 +325,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     needs: [pypi-ready, pypi]
     runs-on: ubuntu-latest
-    # the index check's waits, up to 20 minutes, then pip's, up to 12
-    timeout-minutes: 35
+    # the index check's waits, up to 20 minutes, then pip's, up to 12 and one last try of 5
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read

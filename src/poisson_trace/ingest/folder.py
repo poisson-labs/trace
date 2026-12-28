@@ -265,13 +265,15 @@ class SeveralTools(Refusal):
         super().__init__(sentence)
         self.found = found
 
-    def lines(self, store: str) -> list[str]:
-        """One import line for each file, as ``init`` prints them."""
+    def lines(self, store: str, carried: Sequence[str] = ()) -> list[str]:
+        """One import line for each file, as ``init`` prints them, each with ``carried``: the
+        config file, when it was named by flag."""
         from poisson_trace.setup import FoundFile, shown_lines
 
         return shown_lines(
             [FoundFile(str(path), str(path.parent), tool, "", 0.0) for path, tool in self.found],
             store,
+            carried,
         )
 
 

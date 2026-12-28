@@ -287,7 +287,9 @@ searches your home folder or a folder above it: there, name the store with `--st
 which store to start with, when it finds several; which outcomes count as a failure, showing
 the outcomes of the newest 20 runs with a guess in brackets (every outcome whose name is not
 a word for success, such as `solved`, `passed` or `met`); and, when it finds result files and
-no store, whether to import them, with the import's own questions. It writes `trace.toml`
+no store, whether to import them, with the import's own questions. An answer the files cannot be
+read by is asked for again. A flag they cannot be read by, or tables that share too few columns
+for any answer, end the setup before the first question. It writes `trace.toml`
 once, after the last answer: until then, Ctrl-C leaves nothing behind. A `trace.toml` that is
 there already is kept unless you give `--force`. Where stdin is not a terminal, `init` is
 refused unless you give `--yes`, which takes every answer from its flag or its default.
@@ -333,8 +335,10 @@ examples:
 
 Where the runs carry no traces and two of them ran the same inputs, the last line is the
 `fix-check` of those two, the older first, and runs as printed. When the start times cannot tell
-which is older, as when they are the files' own times, a line above it says so: put the older
-one first.
+which is older, a line above it says so: put the older one first. They cannot where one is only
+a file's own time, where both are one moment, or where one was read with no zone, or from a
+file's name, and the two are within about a day of each other. `import`, and the line `where`
+ends on, say the same.
 
 ## `poisson-trace name`
 

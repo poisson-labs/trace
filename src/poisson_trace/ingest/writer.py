@@ -560,6 +560,9 @@ def write(
     if run.started_from == "file name":
         # a time in a file's name carries no zone: the one it was read in is kept with it
         recorded["zone"] = zone_of(run.started)
+    if run.started_from == "file":
+        # one the tool wrote with no zone was read as UTC, and may be hours off
+        recorded["zoned"] = run.zoned
     manifest = RunManifest(
         run_id=run.name,
         target_id=f"import/{run.tool}",
