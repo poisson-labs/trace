@@ -85,7 +85,7 @@ poisson-trace where old --store ./store --event missed
 
 <!-- excerpt exit=0 -->
 ```
-ok  3 of 9 tries failed; each one's last step was another kind of step (not necessarily the cause)
+ok  3 of 9 tries failed (1 more had no outcome); each one's last step was another kind of step (not necessarily the cause)
 ```
 
 ## 5. Or pull it with your key
@@ -116,7 +116,7 @@ poisson-trace where pulled-old --store ./pulled --event missed
 
 <!-- excerpt exit=0 -->
 ```
-ok  3 of 9 tries failed; each one's last step was another kind of step (not necessarily the cause)
+ok  3 of 9 tries failed (1 more had no outcome); each one's last step was another kind of step (not necessarily the cause)
 ```
 
 ## What this does not do

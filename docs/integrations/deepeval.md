@@ -269,7 +269,7 @@ Fisher's exact test per input, Benjamini-Hochberg at q = 0.05 over 328 inputs; 2
 | {"case":"HumanEval/129@0.0"} | 20/32 | 32/32 | +37.5 points | 1.38e-04 | 0.023 | failed more in new |
 | {"case":"HumanEval/22@0.7"} | 0/32 | 4/32 | +12.5 points | 0.113 | 1.000 | – |
 
-3 of 328 inputs shown, by ascending p; --json lists all.
+3 of 328 inputs shown, by ascending p; --json lists all. Of the 325 left out, 69 failed at least once in new: `poisson-trace changes humaneval-a humaneval-b --store ./store --event missed --top 328` lists every input.
 
 A lone changed input is flagged only if its p is below α / M = 0.000152, and the smallest p an input of this design can give is 1.09e-18: a lone change can be flagged; a lone complete flip needs 9 repeats per arm. An input with no flag is not an input that did not change.
 ```
