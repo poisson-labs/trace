@@ -372,7 +372,7 @@ def plan_folders(ns: argparse.Namespace) -> Plan:
         found = [(attr, word, resolve(Path(word))) for attr, word in given]
     except SeveralTools as e:
         store = ns.typed_store or ns.store or _imports_store(ns.settings)
-        raise _Refusal(str(e), *e.lines(store)) from None
+        raise _Refusal(str(e), *e.lines(store, ns.config_flags)) from None
     except Refusal as e:
         raise _Refusal(str(e), *e.nexts) from None
     prove = [(a, w, r) for a, w, r in found if r.kind in ("run", "store")]
@@ -660,12 +660,12 @@ def _reach(ns: argparse.Namespace) -> list[str]:
     return [*words, *ns.config_flags, *ns.reader_flags]
 
 
-def _flags(ns: argparse.Namespace) -> list[str]:
+def _flags(ns: argparse.Namespace, events: Sequence[str] | None = None) -> list[str]:
     """What a next command carries: the store and each ``--event`` as they were typed, and the
     config file when it was named by flag; what the config gave is left out, since the command
-    reads the same config."""
+    reads the same config. ``events`` are the ones to name where those are not all to be."""
     words = [] if ns.typed_store is None else [look.option("--store", ns.typed_store)]
-    for event in dict.fromkeys(ns.typed_events):
+    for event in dict.fromkeys(ns.typed_events if events is None else events):
         words.append(look.option("--event", event))
     return [*words, *ns.config_flags, *ns.reader_flags]
 
@@ -677,15 +677,17 @@ def _next(
     ns: argparse.Namespace,
     *extra: str,
     whole: bool = False,
+    events: Sequence[str] | None = None,
 ) -> str:
-    """A next command: the runs by the words that reach them, the store and the events given,
-    and to where and compare the scenario read, unless ``whole`` asks for the whole runs."""
+    """A next command: the runs by the words that reach them, the store and the events given
+    (or ``events``), and to where and compare the scenario read, unless ``whole`` asks for the
+    whole runs."""
     words = (look.word(index.word_for(r)) for r in runs)
     chosen = [] if whole else _scenario_words(ns, verb)
     if ns.temp_store and ns.verdicts is not None:
         # the reader's flags may leave the outcomes to this file, and are refused without it
         chosen.append(look.option("--verdicts", str(ns.verdicts)))
-    return look.command("poisson-trace", verb, *words, *_flags(ns), *chosen, *extra)
+    return look.command("poisson-trace", verb, *words, *_flags(ns, events), *chosen, *extra)
 
 
 def _scenario_words(ns: argparse.Namespace, verb: str) -> list[str]:
@@ -740,6 +742,11 @@ def _said(verdict: str, sentence: str, report: str, following: str, *details: st
     return f"{head}\n{report}\nnext: {following}\n"
 
 
+def _above_next(c: Counted) -> str:
+    """The report, and under it what the next command's two runs need said of their order."""
+    return c.markdown() if c.order_line is None else f"{c.markdown()}\n{c.order_line}\n"
+
+
 def _run_before(index: Any, run: Any) -> Any | None:
     """The complete run of the same target that started just before ``run``."""
     order = list(reversed(index.runs))
@@ -748,6 +755,16 @@ def _run_before(index: Any, run: Any) -> Any | None:
         # a run whose start Prove's record does not give has no place in the order
         return None
     return next((r for r in reversed(order[:at]) if r.complete and r.target == run.target), None)
+
+
+def _holds_scenario(store: Any, run: Any, name: str) -> bool:
+    """Whether a run has a conversation of the scenario; a run whose rows cannot be read has
+    none."""
+    try:
+        frame = store.read(run.run_id, meta=False, trace="none")
+    except Exception:
+        return False
+    return name in _scenarios(frame)
 
 
 def _outcomes(frame: Any) -> set[str]:
@@ -1782,6 +1799,8 @@ class Counted:
     # the line naming an event the scenario does not carry, and each arm's cells read
     scenario_line: str | None = None
     event_line: str | None = None
+    # where: what stands above the next command when which of its two runs is older is not known
+    order_line: str | None = None
     cells: dict[str, frozenset[str]] | None = None
 
     def diff_part(self) -> None:
@@ -1938,7 +1957,7 @@ def details(c: Counted, d: Delivered) -> list[str]:
 
 
 def text(c: Counted, d: Delivered) -> str:
-    return _said(c.verdict, c.sentence, c.markdown(), c.following, *details(c, d))
+    return _said(c.verdict, c.sentence, _above_next(c), c.following, *details(c, d))
 
 
 def write_svg(c: Counted, d: Delivered, path: str, force: bool) -> Delivered:
@@ -2138,6 +2157,8 @@ def runs(ns: argparse.Namespace) -> Listed:
     carried: set[str] = set()
     declared: set[str] = set()
     held_inputs: dict[str, frozenset[str]] = {}
+    held_outcomes: dict[str, frozenset[str]] = {}
+    held_declared: dict[str, frozenset[str]] = {}
     read: list[Any] = []
     for run in listed:
         try:
@@ -2152,6 +2173,7 @@ def runs(ns: argparse.Namespace) -> Listed:
         read.append(run)
         outcomes = [o for o in frame["outcome"] if not _no_value(o)]
         carried.update(outcomes)
+        held_outcomes[run.run_id] = frozenset(outcomes)
         held_inputs[run.run_id] = frozenset(
             str(h) for h, o in zip(frame["config_hash"], frame["outcome"], strict=True)
             if not _no_value(o)
@@ -2162,7 +2184,8 @@ def runs(ns: argparse.Namespace) -> Listed:
             except Exception:
                 # a manifest that cannot be read declares nothing; the run still lists
                 manifest = None
-            declared.update(_declared(manifest))
+            held_declared[run.run_id] = _declared(manifest)
+            declared.update(held_declared[run.run_id])
         rows.append(
             {
                 "number": run.number,
@@ -2205,12 +2228,22 @@ def runs(ns: argparse.Namespace) -> Listed:
         pairs = (index.pair_with(run, with_outcome) for run in read if run.complete)
         pair = next((found for found in pairs if found is not None), None)
         failed = _events_to_check(pair, events) if pair is not None else None
-        if pair is not None and failed is not None:
+        taken = _events_taken(events, pair or (), held_outcomes, held_declared, "fix-check")
+        if pair is not None and failed is not None and (taken or not events):
             size = look.size_words("fix-check", ns.settings)
-            following = _next(index, "fix-check", pair, ns, *failed, "--inputs", "all", *size)
+            following = _next(
+                index, "fix-check", pair, ns, *failed, "--inputs", "all", *size,
+                events=None if taken == events else taken,
+            )
             order = index.order_words(*pair)
     elif events:
-        following = _next(index, "where", (traced,), ns)
+        taken = _events_taken(events, (traced,), held_outcomes, held_declared, "where")
+        if taken:
+            following = _next(
+                index, "where", (traced,), ns, events=None if taken == events else taken
+            )
+        else:
+            following = look.command("poisson-trace", "where", "--help")
     else:
         # where is refused with no failures named, and which outcomes are failures is not
         # for this verb to choose
@@ -2249,6 +2282,25 @@ def runs(ns: argparse.Namespace) -> Listed:
         lines += ["", order]
     report = "\n".join(lines) + "\n\n" if lines else ""
     return Listed(doc, f"ok  {sentence}\n\n{report}next: {following}\n", sentence, following)
+
+
+def _events_taken(
+    events: Sequence[str],
+    runs: Sequence[Any],
+    outcomes: Mapping[str, frozenset[str]],
+    declared: Mapping[str, frozenset[str]],
+    verb: str,
+) -> list[str]:
+    """The events a command on these runs takes, by the outcomes each carries and declares: those
+    one of them has, since a verb refuses any other; and to the fix check all of them where every
+    outcome is a word for success (``_check_fix_events``)."""
+    from poisson_trace.setup import SUCCESS_WORDS
+
+    held = {o for r in runs for o in outcomes.get(r.run_id, ())}
+    if verb == "fix-check" and held and all(o in SUCCESS_WORDS for o in held):
+        return list(events)
+    known = held.union(*(declared.get(r.run_id, ()) for r in runs))
+    return [e for e in events if e in known]
 
 
 def _events_to_check(pair: Sequence[Any], events: Sequence[str]) -> list[str] | None:
@@ -2553,11 +2605,20 @@ def where(ns: argparse.Namespace) -> Counted:
         )
         data["note"] = _no_traces(run)
     before = _run_before(index, run)
+    # compare takes a scenario both runs hold; where the run before has none of it, the whole runs
+    whole = (
+        ns.scenario is not None
+        and before is not None
+        and not _holds_scenario(store, before, ns.scenario)
+    )
+    order = None if before is None else index.order_words(before, run)
+    if order is not None:
+        ns.notes.append(order)
     if before is None:
         following = look.command("poisson-trace", "fix-check", "--help")
     elif traced:
         size = look.size_words("compare", ns.settings)
-        following = _next(index, "compare", (before, run), ns, *size)
+        following = _next(index, "compare", (before, run), ns, *size, whole=whole)
     else:
         # compare reads traces, and this run has none: the fix check reads its outcomes
         size = look.size_words("fix-check", ns.settings)
@@ -2569,7 +2630,7 @@ def where(ns: argparse.Namespace) -> Counted:
     )
     plain = summary.where(
         data,
-        compare=None if before is None else _next(index, "compare", (before, run), ns),
+        compare=None if before is None else _next(index, "compare", (before, run), ns, whole=whole),
         passing=look.command(
             "poisson-trace",
             "where",
@@ -2606,6 +2667,7 @@ def where(ns: argparse.Namespace) -> Counted:
         timings_lines=tuple(timings_lines),
         scenario_line=scenario_line,
         event_line=event_line,
+        order_line=order,
     )
 
 
@@ -3539,7 +3601,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             "old": summary.failed_when(manifest_old, sorted(events)),
             "new": summary.failed_when(manifest_new, sorted(events)),
         },
-        "_new_first": started_new < started_old,
+        "_new_first": run_new.before(run_old) is True,
         "_no_replay": _no_replay(manifest_old, manifest_new),
         "_no_outcome": {
             name: portable.isum(arm[h].no_outcome + arm[h].timed_out for h in selected if h in arm)
@@ -3815,7 +3877,7 @@ def _artifact_of(c: Counted) -> tuple[Any, dict[str, str]]:
         _result_document(c.printed(), c.data, added, notes, place, _ahead(c)), absolute
     )
     report = saved.short(
-        _said(c.verdict, c.sentence, c.markdown(), c.following, *_read_lines(c)), absolute
+        _said(c.verdict, c.sentence, _above_next(c), c.following, *_read_lines(c)), absolute
     )
     artifact = saved.Artifact(
         kind=c.kind,

@@ -595,7 +595,9 @@ def _row(path: Path, sample: Mapping[str, Any], reading: _Reading, values: Seque
     return row if kind is None else replace(row, failure_kind=kind)
 
 
-def _created(path: Path, header: Mapping[str, Any]) -> str | None:
+def _created(path: Path, header: Mapping[str, Any]) -> tuple[datetime, bool] | None:
+    """A log's ``eval.created`` in UTC, and whether it carried a zone; one with none is read as
+    UTC. None where the log has none."""
     stamp = header["eval"].get("created")
     if not isinstance(stamp, str) or not stamp:
         return None
@@ -603,9 +605,8 @@ def _created(path: Path, header: Mapping[str, Any]) -> str | None:
         at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     except ValueError:
         raise Refusal(f'{path} holds an eval.created that is not a time: "{stamp}"') from None
-    if at.tzinfo is None or at.utcoffset() is None:
-        at = at.replace(tzinfo=UTC)
-    return at.astimezone(UTC).replace(tzinfo=None).isoformat() + "Z"
+    zoned = at.tzinfo is not None and at.utcoffset() is not None
+    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:
@@ -639,7 +640,8 @@ def read(ns: argparse.Namespace) -> Run:
     rows = [_row(log.path, s, reading, values) for log, s in ordered]
     starts = [s for log in logs if (s := _created(log.path, log.header)) is not None]
     if starts:
-        started, started_from = min(starts), "file"
+        earliest = min(at for at, _ in starts)
+        started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
     else:
         started, started_from = _file_time(logs[0].path), "file time"
     first = logs[0].header["eval"]
@@ -658,6 +660,7 @@ def read(ns: argparse.Namespace) -> Run:
         rows=tuple(rows),
         started=started,
         started_from=started_from,
+        zoned=bool(starts) and all(zoned for _, zoned in starts),
         declared=declared,
         files=tuple({"name": log.name, "sha256": log.sha256} for log in logs),
         counts={

@@ -293,8 +293,9 @@ def _sentence(written: Written, store: str) -> str:
 
 def _following(
     written: Written, store: str, form: str, reach: Sequence[str], settings: Any
-) -> tuple[str, str, bool]:
-    """The command to run next, the sentence over it, and whether it names two runs. With another
+) -> tuple[str, str, bool, bool]:
+    """The command to run next, the sentence over it, whether it names two runs, and whether the
+    sentence says that which of them is older is not known. With another
     run of the store that ran one of this run's cases, the fix check of the two, which runs as
     printed; else its form, for the version still to import."""
     from poisson_trace import names
@@ -316,6 +317,7 @@ def _following(
             "imported into the same store, the older version first. X is the largest limit of "
             "detection you accept, as a share: 0.05 is five points.",
             False,
+            False,
         )
     older, newer = (look.word(index.word_for(r)) for r in pair)
     said = index.order_words(*pair)
@@ -326,6 +328,7 @@ def _following(
         ),
         said or f"The command below compares {older} with {newer}, the version that ran later.",
         True,
+        said is not None,
     )
 
 
@@ -912,7 +915,9 @@ def _read_and_write(
     from poisson_trace.ingest.writer import write
 
     written = write(run, store, form, rules=rules, budgets=budgets, verdicts=joined)
-    following, said, paired = _following(written, str(ns.store), form, reach, settings)
+    following, said, paired, unordered = _following(written, str(ns.store), form, reach, settings)
+    if unordered:
+        ns.notes.append(said)
     data = _summary(run, written, str(ns.store), following)
     if run.pull is not None:
         data = _with_pull(data, run.pull)

@@ -323,6 +323,10 @@ def _read(
         kwargs["config"] = config
     kwargs.update(_reader_flags(subs[ns.tool], ns, options))
     result = api.import_run(ns.store, ns.tool, list(ns.files), **kwargs)
+    if ns.json:
+        # the text says each of these itself
+        for note in result.notes:
+            look.err(f"note: {note}\n")
     look.out(result.to_json() if ns.json else result.to_markdown())
     return int(result.exit_code)
 

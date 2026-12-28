@@ -31,7 +31,7 @@ import tomllib
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -356,6 +356,9 @@ class Named:
     number: int | None = None
     # where an imported run's start came from (the import's word); None for a run Prove stored
     started_from: str | None = None
+    # how much earlier and how much later than ``started`` the run may have started; None where
+    # its start says nothing of when it ran
+    slack: tuple[timedelta, timedelta] | None = (timedelta(0), timedelta(0))
     # the name it was given when it was swept, if it has one a verb can take
     swept: str | None = None
 
@@ -376,6 +379,16 @@ class Named:
     @property
     def complete(self) -> bool:
         return self.status == "complete"
+
+    def before(self, other: Named) -> bool | None:
+        """Whether this run started before ``other``, or None where their starts cannot tell: they
+        are no further apart than a time with no zone may be off, or one is a file's time."""
+        if self.slack is None or other.slack is None:
+            return None
+        gap = other.started - self.started
+        if gap > self.slack[1] + other.slack[0]:
+            return True
+        return False if -gap > other.slack[1] + self.slack[0] else None
 
     def shown(self) -> str:
         """The run as a refusal names it: its name and its id."""
@@ -594,10 +607,11 @@ class Index:
         """The word a command gives for ``run``: its name when that reaches it alone; else its
         number, or its id, which always does. Two runs can come to answer to one name when a
         name of yours or an import's name was given before a run with that computed name was
-        stored. A run read from a folder is given by the folder, as it was typed."""
+        stored. A name that opens with a dash is an option to a command line, so its run is given
+        by its number. A run read from a folder is given by the folder, as it was typed."""
         if run.run_id in self.given:
-            return self.given[run.run_id]
-        if self.holder(run.name) == {run.run_id}:
+            return look.beside(self.given[run.run_id])
+        if self.holder(run.name) == {run.run_id} and not run.name.startswith("-"):
             return run.name
         return f"#{run.number}" if run.number is not None else run.run_id
 
@@ -624,10 +638,8 @@ class Index:
 
     def order_words(self, older: Named, newer: Named) -> str | None:
         """What a next command that names two runs says beside it where their start times cannot
-        tell which is the older: a start that is a file's modification time, or one moment."""
-        if FILE_TIME not in (older.started_from, newer.started_from) and (
-            older.started != newer.started
-        ):
+        tell which is the older (``Named.before``)."""
+        if older.before(newer):
             return None
         a, b = (look.word(self.word_for(r)) for r in (older, newer))
         return f"Trace can't tell which of {a} and {b} is older: put the older one first."
@@ -666,16 +678,47 @@ def shown_file(store: str) -> str:
 FILE_TIME = "file time"
 
 
+# what an import records beside a time read in the file: whether the file wrote its zone
+ZONED = "zoned"
+# a wall clock with no zone may be any zone's, and zones run from UTC-12:00 to UTC+14:00: the
+# moment it names is up to 14 hours before the same clock read as UTC, and up to 12 after
+_EAST, _WEST = timedelta(hours=14), timedelta(hours=12)
+_OFFSET = re.compile(r"UTC([+-])(\d\d):(\d\d)")
+
+
+def _recorded(manifest: Any) -> Mapping[str, Any] | None:
+    """What an import recorded of the run it wrote; None for any other run."""
+    environment = getattr(manifest, "environment", None)
+    recorded = environment.get("import") if isinstance(environment, Mapping) else None
+    return recorded if isinstance(recorded, Mapping) else None
+
+
 def _started_from(manifest: Any) -> str | None:
     """Where an imported run's start came from, as its import recorded it; None for any other."""
-    environment = getattr(manifest, "environment", None)
-    if not isinstance(environment, Mapping):
-        return None
-    recorded = environment.get("import")
-    if not isinstance(recorded, Mapping):
-        return None
-    word = recorded.get("started_from")
+    word = (_recorded(manifest) or {}).get("started_from")
     return word if isinstance(word, str) else None
+
+
+def _slack(manifest: Any) -> tuple[timedelta, timedelta] | None:
+    """How much earlier and how much later than its recorded start a run may have started: not at
+    all for a run Prove stored, a start given or a trace's own clock; what a clock with no zone
+    may be off for a time read in a file with none, or in a file's name; None for a file's time."""
+    recorded = _recorded(manifest)
+    word = _started_from(manifest)
+    if recorded is None or word in ("given", "earliest span"):
+        return timedelta(0), timedelta(0)
+    if word == "file":
+        return (timedelta(0), timedelta(0)) if recorded.get(ZONED) is True else (_EAST, _WEST)
+    if word != "file name":
+        return None
+    # the name's clock was read in the zone of the machine that imported it, which is not known
+    # to be the zone it was written in
+    zone = recorded.get("zone")
+    held = _OFFSET.fullmatch(str(zone.get("offset"))) if isinstance(zone, Mapping) else None
+    if held is None:
+        return _EAST + _WEST, _EAST + _WEST
+    read = timedelta(hours=int(held[2]), minutes=int(held[3])) * (1 if held[1] == "+" else -1)
+    return _EAST - read, _WEST + read
 
 
 def index(
@@ -718,6 +761,7 @@ def index(
                 target_id=str(manifest.target_id),
                 backend=str(manifest.backend),
                 started_from=_started_from(manifest),
+                slack=_slack(manifest),
                 swept=swept_name(manifest),
             )
         )
