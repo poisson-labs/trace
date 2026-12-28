@@ -124,6 +124,8 @@ _NUMBER = re.compile(r"^[-+−]?[\d,.]+(?:e[-+]?\d+)?(?:%| points)?$|^–$|^-$")
 _OPEN_KEYS = [MOVE, OPEN, BACK]
 LINKS = ("tab", "links")
 COPY = ("y", "copy")
+#: What ``y`` does on a row that is a command: the app runs none, so it is run after leaving.
+COPY_TO_RUN = ("y", "copy the command, to run after q")
 
 
 # ---------- the parts of a screen the app adds to the shell's page ----------
@@ -501,7 +503,13 @@ class TraceApp(Shell):
             page.laid_width = w
             if not page.rows and page.links():
                 page.in_links = True
-        canvas.update(self._draw(page, w, h))
+        keys = page.keys
+        if not self._enter_works(page):
+            page.keys = [k for k in keys if k != OPEN]
+        try:
+            canvas.update(self._draw(page, w, h))
+        finally:
+            page.keys = keys
 
     def on_resize(self, event: Resize) -> None:
         self.call_after_refresh(self.redraw)  # a page is laid out again for a new width
@@ -620,6 +628,13 @@ class TraceApp(Shell):
             page.second = whole[page.skip :]
 
     # ---------- links and copies ----------
+
+    def _enter_works(self, page: Screen) -> bool:
+        """Whether Return opens what has the focus: a link, or a row with a screen."""
+        if self._focused_link(page) is not None:
+            return True
+        row = page.focused_row()
+        return row is not None and row.opens is not None
 
     def _enter(self, page: Screen) -> None:
         link = self._focused_link(page)
@@ -750,7 +765,7 @@ class TraceApp(Shell):
     def empty_home(self) -> Screen:
         """No store to show: no ``trace.toml`` here and no store named, or a config that names
         none. The commands that begin, not a refusal."""
-        page = Screen("home", keys=[MOVE, OPEN, COPY])
+        page = Screen("home", keys=[MOVE, COPY_TO_RUN])
         if self.cfg is None:
             details = [
                 Detail("folder", "no trace.toml here, and no store named"),
