@@ -65,6 +65,8 @@ identifies a test case.
   read from the first file's name, `test_run_YYYYMMDD_HHMMSS.json`, which DeepEval takes
   from the clock of the machine that saved the file and writes with no zone. It is read in
   the zone of the machine running the import, and the summary says so and names the zone.
+  That machine's zone need not be the writer's, so Trace says which of two such runs is older
+  only when they are more than about a day apart.
   A file with another name gives its modification time. The summary prints which of the
   three was used.
 - `--verdicts FILE` joins outcomes given outside DeepEval onto the rows: a `.csv` with the

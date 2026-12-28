@@ -1,12 +1,12 @@
 # Tasks, Prove and Trace together
 
-Your agent works through tools in several steps. You changed how it carries a value from one
-step to the next, and you want to know whether it now fails less. This recipe answers that with
-three tools. [Poisson Tasks](https://github.com/poisson-labs/tasks) makes tasks whose right
-answer is known, [Prove](https://github.com/poisson-labs/prove) runs the old and the new version
-on them, and Trace says whether the new one fails less and at which step the old one died. It
-runs on the files in `examples/three-tools/` of a clone, each block from the clone's root, with
-no model and no key. The install's second line fetches a file Tasks needs.
+You changed how your agent carries a value from one step to the next, and want to know whether
+it now fails less. [Tasks](https://github.com/poisson-labs/tasks) makes tasks whose right
+answer is known, [Prove](https://github.com/poisson-labs/prove) runs the old and the new
+version on them, and Trace says whether the new one fails less and at which step the old one
+died. Each block runs from the root of a clone, with no model and no key. Install into a
+virtual environment of its own: the first line pins Tasks to 0.5.0, whose tasks this page
+compares byte for byte, and would replace the Tasks you have.
 
 <!-- skip reason="installs from the package index, which the docs check does not reach" -->
 ```

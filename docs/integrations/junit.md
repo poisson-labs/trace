@@ -51,7 +51,9 @@ Nothing needs declaring: a JUnit report says what failed.
 - The start is the earliest `timestamp` of any suite read, as UTC. A timestamp with no zone is
   read as UTC, and the summary says so; one that is not a time refuses the import. With no
   timestamp, the first file's modification time is used. `--started` gives it instead, with
-  its zone. The summary prints which it was.
+  its zone. The summary prints which it was. A start with no zone may be hours off, so Trace
+  says which of two such runs is older only when they are more than about a day apart; a file's
+  own time never says it.
 - `--verdicts FILE` joins outcomes given outside the reports onto the rows: a `.csv` with the
   columns `case`, `input`, `outcome` (`pass` or `fail`), `score` and `failure_kind`, or a
   `.jsonl` with the same keys. A row of it joins every try of the case it names. It fills

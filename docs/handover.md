@@ -408,8 +408,8 @@ rewrite it. Import the files again to write them, or to name a conversation back
 
 An id is written whole when it is printable and at most 80 characters long, and as `sha256:`
 and 16 hex digits otherwise, so the word a row holds is always a word the command takes. The four
-of a service are written the same way, on the row and on the span, and one with a space at either
-end is a digest too.
+of a service are written the same way, on the row and on the span: one with a space at either end is
+a digest too, and one that is only spaces is null.
 
 ## Checking a bundle
 

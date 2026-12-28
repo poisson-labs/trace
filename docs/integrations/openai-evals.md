@@ -50,7 +50,9 @@ Nothing needs declaring: the record says what was right.
 - Each line of the record is read to 512 levels of arrays and objects and refused when it
   nests deeper, on every Python, naming the line.
 - The start is the spec's `created_at`. `oaieval` writes it with no zone, so it is read as
-  UTC, and the summary says so. `--started` gives it instead, with its zone.
+  UTC, and the summary says so. It may be hours off, so Trace says which of two such runs is
+  older only when they are more than about a day apart. `--started` gives it instead, with its
+  zone.
 - `--verdicts FILE` joins outcomes given outside the record onto the rows: a `.csv` with the
   columns `case`, `input`, `outcome` (`pass` or `fail`), `score` and `failure_kind`, or a
   `.jsonl` with the same keys. A row of it joins every try of the case it names. It fills
