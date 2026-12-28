@@ -60,6 +60,7 @@ input, target, message, output or explanation is kept.
 EXAMPLE = "poisson-trace import inspect logs/old.eval --store trace-store --run old"
 
 TOOL = "inspect"
+UNZONED = "the log's eval.created carries no zone, so it was read as UTC"
 OUTCOMES: tuple[str, ...] = ("correct", "score", "value")
 LETTERS: Mapping[str, float] = {"C": 1.0, "P": 0.5, "I": 0.0, "N": 0.0}
 ERROR = "error"
@@ -639,6 +640,7 @@ def read(ns: argparse.Namespace) -> Run:
     ordered = sorted(held, key=lambda pair: int(pair[1].get("epoch", 1)))
     rows = [_row(log.path, s, reading, values) for log, s in ordered]
     starts = [s for log in logs if (s := _created(log.path, log.header)) is not None]
+    zoned = bool(starts) and all(carried for _, carried in starts)
     if starts:
         earliest = min(at for at, _ in starts)
         started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
@@ -660,7 +662,8 @@ def read(ns: argparse.Namespace) -> Run:
         rows=tuple(rows),
         started=started,
         started_from=started_from,
-        zoned=bool(starts) and all(zoned for _, zoned in starts),
+        started_note=UNZONED if starts and not zoned else None,
+        zoned=zoned,
         declared=declared,
         files=tuple({"name": log.name, "sha256": log.sha256} for log in logs),
         counts={

@@ -16,7 +16,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from poisson_trace.look import count
-from poisson_trace.report import _apart, _gap, _p, file_timed, input_words, value_words
+from poisson_trace.report import (
+    _apart,
+    _gap,
+    _p,
+    file_timed,
+    input_words,
+    no_zone_words,
+    value_words,
+)
 from poisson_trace.stats import portable
 
 # How a Next that ends on a placeholder ceiling says to choose it.
@@ -222,6 +230,11 @@ def when_they_ran(runs: Sequence[Mapping[str, Any]], gap: float | None) -> str:
     starts = [run.get("_start") for run in runs]
     froms = {s.get("from") if isinstance(s, Mapping) else None for s in starts}
     tools = {s.get("tool") if isinstance(s, Mapping) else None for s in starts}
+    bare = no_zone_words(runs)
+    if froms == {"file name"}:
+        return f"The times in their files' names are {_gap(gap)} apart. {SIDE}"
+    if bare is not None:
+        return f"Their recorded starts are {_gap(gap)} apart, but {bare}. {SIDE}"
     if froms == {"file"} and tools == {"junit"} and gap < 60.0:
         return (
             f"Their reports' earliest suite timestamps are {_gap(gap)} apart, so they started "
@@ -229,8 +242,6 @@ def when_they_ran(runs: Sequence[Mapping[str, Any]], gap: float | None) -> str:
             "so anything else that changed between them (the provider, the model behind the API, "
             "the day) may be part of the difference, in either direction."
         )
-    if froms == {"file name"}:
-        return f"The times in their files' names are {_gap(gap)} apart. {SIDE}"
     return f"They started {_gap(gap)} apart. {SIDE}"
 
 

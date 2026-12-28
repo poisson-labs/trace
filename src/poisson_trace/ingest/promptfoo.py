@@ -60,6 +60,7 @@ EXAMPLE = (
 )
 
 TOOL = "promptfoo"
+UNZONED = "the file's timestamp carries no zone, so it was read as UTC"
 OUTCOMES: tuple[str, ...] = ("success", "score")
 ERROR = "error"
 # promptfoo's failureReason: 1 a failed assertion, 2 an error
@@ -508,6 +509,7 @@ def read(ns: argparse.Namespace) -> Run:
         if int(r["promptIdx"]) == picked and _provider(r) == provider
     ]
     stamps = [_utc(f.path, f.timestamp) for f in loaded if f.timestamp is not None]
+    zoned = bool(stamps) and all(carried for _, carried in stamps)
     if stamps:
         earliest = min(at for at, _ in stamps)
         started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
@@ -533,7 +535,8 @@ def read(ns: argparse.Namespace) -> Run:
         rows=tuple(rows),
         started=started,
         started_from=started_from,
-        zoned=bool(stamps) and all(zoned for _, zoned in stamps),
+        started_note=UNZONED if stamps and not zoned else None,
+        zoned=zoned,
         declared=declared,
         files=tuple({"name": f.path.name, "sha256": f.sha256} for f in loaded),
         counts=counts,

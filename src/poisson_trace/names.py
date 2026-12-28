@@ -733,6 +733,12 @@ def _started_from(manifest: Any) -> str | None:
     return word if isinstance(word, str) else None
 
 
+def unzoned(manifest: Any) -> bool:
+    """Whether a run's recorded start is a time with no zone, which may be hours off."""
+    slack = _slack(manifest)
+    return slack is not None and any(slack)
+
+
 def _slack(manifest: Any) -> tuple[timedelta, timedelta] | None:
     """How much earlier and how much later than its recorded start a run may have started: not at
     all for a run Prove stored, a start given or a trace's own clock; what a clock with no zone

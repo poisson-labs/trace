@@ -721,8 +721,11 @@ def _public(header: Mapping[str, Any]) -> dict[str, Any]:
 def _start_of(manifest: Any) -> dict[str, Any] | None:
     """Where an imported run's start came from, as its import recorded it: the import's word
     for the source (``file time``, ``given``, ``file name``, ``file``, ``earliest span``), the
-    tool, and for a time read from a file's name the zone it was read in (None when the run
-    was imported before the zone was recorded). None for a run Prove stored."""
+    tool, for a time read from a file's name the zone it was read in (None when the run
+    was imported before the zone was recorded), and whether it is a time with no zone. None for
+    a run Prove stored."""
+    from poisson_trace import names
+
     environment = getattr(manifest, "environment", None)
     recorded = environment.get("import") if isinstance(environment, Mapping) else None
     if not isinstance(recorded, Mapping):
@@ -732,6 +735,7 @@ def _start_of(manifest: Any) -> dict[str, Any] | None:
         "from": recorded.get("started_from"),
         "tool": recorded.get("tool"),
         "zone": dict(zone) if isinstance(zone, Mapping) else None,
+        "unzoned": names.unzoned(manifest),
     }
 
 

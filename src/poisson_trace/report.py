@@ -387,6 +387,22 @@ def file_timed(run: Mapping[str, Any]) -> bool:
     return isinstance(start, Mapping) and start.get("from") == "file time"
 
 
+def unzoned(run: Mapping[str, Any]) -> bool:
+    """Whether a run's start is a time with no zone, which may be hours off."""
+    start = run.get("_start")
+    return isinstance(start, Mapping) and bool(start.get("unzoned"))
+
+
+def no_zone_words(runs: Sequence[Mapping[str, Any]]) -> str | None:
+    """Which of two runs' starts has no time zone, as a clause; None where neither."""
+    bare = [_name(run) for run in runs if unzoned(run)]
+    if not bare:
+        return None
+    if len(bare) == 1:
+        return f"the start of {bare[0]} has no time zone and may be hours off"
+    return f"the starts of {bare[0]} and {bare[1]} have no time zone and may be hours off"
+
+
 def _when_line(runs: Sequence[Mapping[str, Any]], gap: float) -> str:
     """When the two ran: the gap between their starts, or not known where a start is a file's
     modification time."""
@@ -401,6 +417,9 @@ def _when_line(runs: Sequence[Mapping[str, Any]], gap: float) -> str:
             f"- when the two ran: not known; the starts of {filed[0]} and {filed[1]} are when "
             "their files were written or copied"
         )
+    bare = no_zone_words(runs)
+    if bare is not None:
+        return f"- the two recorded starts are {_gap(gap)} apart; {bare}"
     return f"- the two runs started {_gap(gap)} apart"
 
 
