@@ -128,19 +128,19 @@ MAIN_FAST: dict[str, str] = {
     "where junit-a --event missed --json":
         "e7f298f97de0068c840bee57956e5a0002ff70053817ee834b617d8b99783242",
     "fix-check junit-a junit-b --event missed --inputs all --max-mde 0.5":
-        "45a1730ecf2154d5358e3c48f4bcd126959398f99b572c6379ba2378ebe1fa98",
+        "85cca369364ceb0dcf954207fdb5da751ec750a3c692b047596c314f99ebaed1",
     "fix-check junit-a junit-b --event missed --inputs all --max-mde 0.5 --json":
         "ba45518915334053a97c2a7dc05eacc2cb3cfcd7c57e8132fb2fae53e131f408",
     "changes junit-a junit-b --event missed":
-        "87429d1da469ffb05f44028953882eedb873ee3c81f3e149ed3e649150128c1b",
+        "1b636ff545245e084dc4b6409ffc20fc5421b66c58244ae73db49e935a34fd9f",
     "changes junit-a junit-b --event missed --json":
         "03c0f38052e3902ec3aaf8aef9aee03e5cb15c748c6c5a1ae234c138f0f22f1c",
     "fix-check ragas-base ragas-raft --event missed --inputs all --max-mde 0.5":
-        "9de59436dc7567c767641374c20da300c8a895b5e33b0ad92ef6b6ffb63bbfe2",
+        "fb10942bcc0aa7691f8a213eaa52ff4a729fc38d507babe8077b8819bedd604c",
     "fix-check ragas-base ragas-raft --event missed --inputs all --max-mde 0.5 --json":
         "184815763b4acebd42f1d1bd9cf5ed7991b26bcc0b89a8ec455e0fd275acc2bb",
     "changes ragas-base ragas-raft --event missed":
-        "5eec01b4ee5fe4c7687ef2a59d8e03f7bae6dc7cdb27f027ca5340db698d5084",
+        "229ea5a32bde6ffa4e4af371cfd9c12d51663794f8f264e6e409a08c5db4eaad",
     "changes ragas-base ragas-raft --event missed --json":
         "e8ceac3f4ef36b671fa96b5a8b7dbcf8de917f45eb9ec229c74b4191b792dfb7",
     "fix-check promptfoo-old promptfoo-new --event missed --inputs all --max-mde 0.5":
@@ -152,11 +152,11 @@ MAIN_FAST: dict[str, str] = {
     "changes promptfoo-old promptfoo-new --event missed --json":
         "39f3c401f87d714a170f976294b23a52bf2d9e1322d073e9f1f8980938ce8477",
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5":
-        "633278841d4b2049ef55faa1dda0238b0f7d867c8007090545425404f8d0ba65",
+        "ded988a65e0cc53d3c05e79d635014947e74113ab6f47f9742a6f1090bdf96ca",
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5 --json":
         "a280b15b4a492e094f68e342efe8409e78b2a26d4e66c9811bddfdcc2a372fd7",
     "changes openai-evals-old openai-evals-new --event missed":
-        "2ce166a713935b9bdb21ede98182d1066d21b9d45e9e9e380a97a073cf901009",
+        "cbb486af1adee7f3bb7f47bd628c4cfd684bbe17140814c120c2275b3bd79b44",
     "changes openai-evals-old openai-evals-new --event missed --json":
         "f5eba29eaf6d32a90899a83ba1808a7d7e694c60860bb137c017677f7ede99d1",
     "fix-check inspect-eval inspect-json --event missed --inputs all --max-mde 0.5":
@@ -202,19 +202,19 @@ MAIN_SLOW: dict[str, str] = {
     "where deepeval-a --event missed --json":
         "a787ab64037c828b2421fd8ee5474f3cba53094e7db6d6d84c246ca1872a2529",
     "fix-check deepeval-a deepeval-b --event missed --inputs all --max-mde 0.5":
-        "24fd498b37234c07fe5be1d2e399005aec540cb9bd2a9660d70da705afa6f87b",
+        "8ba3d3beceeaff5fd68e36350410545236d4f8570648a79042054c56a4d255e6",
     "fix-check deepeval-a deepeval-b --event missed --inputs all --max-mde 0.5 --json":
         "e6fd19c257be309848c6453c25585b6d40e36612cc5f7ff1b5c4cb9ef1516389",
     "changes deepeval-a deepeval-b --event missed":
-        "a3a98f8ffa1a9366b57975b6916b48497c88c3ad988c28a0d7b97a2e371c24c6",
+        "0cee3e2aa7f6068d6769966cb8c112f376604741718d50f72462db612dfc690a",
     "changes deepeval-a deepeval-b --event missed --json":
         "89385a6cbbfced41cd06682495e5d0f9523d17ff78cc38b4c46d941b9dc080ef",
     "fix-check table-a table-b --event missed --inputs all --max-mde 0.5":
-        "e9476010de2231ccc8ca784b6cc1e648010080f960ed4d20b8560e3d581a6cbb",
+        "a6f2ad77b856c0cd303ddc78476a6bc7c1cfae641796e4003291b621ba1ea11c",
     "fix-check table-a table-b --event missed --inputs all --max-mde 0.5 --json":
         "4124dda603080a243235d94495a953edeee6803abebe609d8f0b77b65ae58ee4",
     "changes table-a table-b --event missed":
-        "aace79d4a1baf7e394feee6f7974d7031f6b85525d50ec3598faa94ff621a2ac",
+        "060671b46ec083190970ad0e30637d25abace0481fda3d7024a04585438128da",
     "changes table-a table-b --event missed --json":
         "cb492fff50c94f1936288fb4d27c179268117837c3a42387092c2936ad469529",
     "compare deepeval-a deepeval-b --event missed --max-mde-hr 1.5":
