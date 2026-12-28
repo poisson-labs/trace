@@ -747,9 +747,11 @@ class _Rendering:
             if m and n == 0:
                 self._first = line
                 self._detail = True
-            rows = [line] if n == 0 else wrap(line, self.width, 2)
+            # printed again it is wrapped, the verdict's words kept on one row
+            rows = [line] if n == 0 else wrap(line, self.width, 2, (m.group(1),) if m else ())
             if self.pretty is not None and m:
-                rows[0] = self.pretty.verdict(m.group(1), rows[0][len(m.group(1)) + 2 :])
+                word = m.group(1)
+                rows[0] = self.pretty.verdict(word, rows[0][len(word) + 2 :]).rstrip(" ")
             _write(sys.stdout, "".join(r + "\n" for r in rows))
             return
         if self.pretty is None:
