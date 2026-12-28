@@ -1161,11 +1161,13 @@ def where(
     d: Mapping[str, Any],
     *,
     compare: str | None,
+    paired: bool,
     passing: str,
     fix_check: str,
 ) -> Plain:
     """where's plain parts. ``compare`` compares the run before this one on its target with this
-    one, None where there is none; ``passing`` is this verb again on an outcome to choose;
+    one, None where there is none or one of the two has no traces; ``paired``: whether there is
+    one; ``passing`` is this verb again on an outcome to choose;
     ``fix_check`` compares the two runs' failure shares (a placeholder names the other run where
     there is no run before)."""
     run = d["run"]
@@ -1181,7 +1183,7 @@ def where(
             f"Nothing to place. This run has no traces{where} ({d['_how']}), so its tries carry "
             f"no {unit}s."
         )
-        other = "" if compare is not None else ", OLD being the other version's run"
+        other = "" if paired else ", OLD being the other version's run"
         nxt = (
             f"Compare its failures with another version's: `{fix_check} --max-mde X`{other}, "
             f"{CHOOSE_X}."
@@ -1200,8 +1202,12 @@ def where(
     kinds = [
         f"{count(row['deaths'])} at {KIND_WORDS.get(row['cause'], row['cause'])}" for row in causes
     ]
+    none = placement["excluded"].get("no outcome, not a timeout", 0)
+    more = f"{count(none)} more had no outcome" if none else ""
+    beside = f" ({more})" if more else ""
     if died == 0:
         sentence = f"none of {count(placed)} tries failed ({' or '.join(events)})"
+        sentence += f"; {more}" if more else ""
         answer = f"None failed. All {count(placed)} tries finished without {or_list(events)}."
     else:
         span = (
@@ -1213,8 +1219,8 @@ def where(
             kind = KIND_WORDS.get(causes[0]["cause"], causes[0]["cause"])
             whose, one = ("Its", "its") if died == 1 else ("Each failure's", "each one's")
             sentence = (
-                f"{count(died)} of {count(placed)} tries failed; {one} last step was {kind} (not "
-                "necessarily the cause)"
+                f"{count(died)} of {count(placed)} tries failed{beside}; {one} last step was "
+                f"{kind} (not necessarily the cause)"
             )
             answer = (
                 f"{count(died)} of {count(placed)} failed. {whose} last step was {kind} (not "
@@ -1222,7 +1228,7 @@ def where(
             )
         else:
             sentence = (
-                f"{count(died)} of {count(placed)} tries failed; their last steps: "
+                f"{count(died)} of {count(placed)} tries failed{beside}; their last steps: "
                 f"{and_list(kinds)} (not necessarily the cause)"
             )
             answer = (
@@ -1231,6 +1237,11 @@ def where(
             )
     if compare is not None:
         nxt = f"See whether a change moved this: `{compare} --max-mde-hr X`, {CHOOSE_X}."
+    elif paired:
+        nxt = (
+            "The run before this one has no traces, so compare their failures alone: "
+            f"`{fix_check} --max-mde X`, {CHOOSE_X}."
+        )
     elif died:
         nxt = (
             f"Before blaming that step, see where passing tries stop too: `{passing}`, naming an "

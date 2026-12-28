@@ -772,6 +772,27 @@ def _holds_scenario(store: Any, run: Any, name: str) -> bool:
     return name in _scenarios(frame)
 
 
+def _has_traces(store: Any, run: Any) -> bool:
+    """Whether any row of a run carries a trace; one whose rows cannot be read has none."""
+    try:
+        return _traced(store.read(run.run_id, meta=False, trace="envelope"))
+    except Exception:
+        return False
+
+
+def _share_an_input(store: Any, run: Any, frame: Any) -> bool:
+    """Whether a run has an outcome on one of the inputs that has one in ``frame``."""
+    try:
+        other = store.read(run.run_id, meta=False, trace="none")
+    except Exception:
+        return False
+    a, b = (
+        {h for h, o in zip(f["config_hash"], f["outcome"], strict=True) if not _no_value(o)}
+        for f in (frame, other)
+    )
+    return bool(a & b)
+
+
 def _outcomes(frame: Any) -> set[str]:
     return {o for o in frame["outcome"] if o is not None}
 
@@ -2617,16 +2638,25 @@ def where(ns: argparse.Namespace) -> Counted:
         and before is not None
         and not _holds_scenario(store, before, ns.scenario)
     )
+    # compare reads the traces of both runs; the fix check, an input both have an outcome on
+    both_traced = traced and before is not None and _has_traces(store, before)
+    if (
+        traced
+        and before is not None
+        and not both_traced
+        and not _share_an_input(store, before, frame)
+    ):
+        before = None
     order = None if before is None else index.order_words(before, run)
     if order is not None:
         ns.notes.append(order)
     if before is None:
         following = look.command("poisson-trace", "fix-check", "--help")
-    elif traced:
+    elif both_traced:
         size = look.size_words("compare", ns.settings)
         following = _next(index, "compare", (before, run), ns, *size, whole=whole)
     else:
-        # compare reads traces, and this run has none: the fix check reads its outcomes
+        # compare reads traces, and one of the two has none: the fix check reads the outcomes
         size = look.size_words("fix-check", ns.settings)
         following = _next(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
     data["_how"] = (
@@ -2636,7 +2666,10 @@ def where(ns: argparse.Namespace) -> Counted:
     )
     plain = summary.where(
         data,
-        compare=None if before is None else _next(index, "compare", (before, run), ns, whole=whole),
+        compare=(
+            _next(index, "compare", (before, run), ns, whole=whole) if both_traced else None
+        ),
+        paired=before is not None,
         passing=look.command(
             "poisson-trace",
             "where",
