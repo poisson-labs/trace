@@ -103,8 +103,9 @@ outcomes that count as one. `--store` and `--event` give them on the command lin
 
 A word that reaches no run, or two runs, is refused and never guessed. Latest and previous go by when
 each run started, and are refused, naming the runs to give instead, where the start times
-cannot order the runs: two runs that started at the same moment, or an imported run whose
-start is only the time its file was written. In place of a run,
+cannot order the runs: two runs that started at the same moment, an imported run whose
+start is only the time its file was written, or a start with no time zone, or from a file's name,
+within about a day of another. In place of a run,
 `where`, `compare`, `fix-check` and `changes` also take a folder of another tool's result
 files, read with the flags `poisson-trace import` takes for that tool, what `[signals]` stands in
 for among them. Nothing is kept: the runs are read into a store made in the system's temporary

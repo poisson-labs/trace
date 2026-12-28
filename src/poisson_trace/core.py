@@ -176,6 +176,7 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     # every verb of two runs saves the measures with them, fix-check prints them
     ns.ceilings = _ceilings(held, getattr(ns, "max_change", None) or [])
     ns.joined = None  # the --verdicts join, once made
+    ns.filled = False  # whether the join changed a row
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
@@ -721,8 +722,11 @@ def _public(header: Mapping[str, Any]) -> dict[str, Any]:
 def _start_of(manifest: Any) -> dict[str, Any] | None:
     """Where an imported run's start came from, as its import recorded it: the import's word
     for the source (``file time``, ``given``, ``file name``, ``file``, ``earliest span``), the
-    tool, and for a time read from a file's name the zone it was read in (None when the run
-    was imported before the zone was recorded). None for a run Prove stored."""
+    tool, for a time read from a file's name the zone it was read in (None when the run
+    was imported before the zone was recorded), and whether it is a time with no zone. None for
+    a run Prove stored."""
+    from poisson_trace import names
+
     environment = getattr(manifest, "environment", None)
     recorded = environment.get("import") if isinstance(environment, Mapping) else None
     if not isinstance(recorded, Mapping):
@@ -732,6 +736,7 @@ def _start_of(manifest: Any) -> dict[str, Any] | None:
         "from": recorded.get("started_from"),
         "tool": recorded.get("tool"),
         "zone": dict(zone) if isinstance(zone, Mapping) else None,
+        "unzoned": names.unzoned(manifest),
     }
 
 
@@ -765,6 +770,27 @@ def _holds_scenario(store: Any, run: Any, name: str) -> bool:
     except Exception:
         return False
     return name in _scenarios(frame)
+
+
+def _has_traces(store: Any, run: Any) -> bool:
+    """Whether any row of a run carries a trace; one whose rows cannot be read has none."""
+    try:
+        return _traced(store.read(run.run_id, meta=False, trace="envelope"))
+    except Exception:
+        return False
+
+
+def _share_an_input(store: Any, run: Any, frame: Any) -> bool:
+    """Whether a run has an outcome on one of the inputs that has one in ``frame``."""
+    try:
+        other = store.read(run.run_id, meta=False, trace="none")
+    except Exception:
+        return False
+    a, b = (
+        {h for h, o in zip(f["config_hash"], f["outcome"], strict=True) if not _no_value(o)}
+        for f in (frame, other)
+    )
+    return bool(a & b)
 
 
 def _outcomes(frame: Any) -> set[str]:
@@ -1064,6 +1090,7 @@ def _signals(
             n = len(before[arm])
             after[arm] = tuple(_kinds_filled(joined.rows[at : at + n]))
             at += n
+        ns.filled = after != before
     return before, after
 
 
@@ -2611,16 +2638,25 @@ def where(ns: argparse.Namespace) -> Counted:
         and before is not None
         and not _holds_scenario(store, before, ns.scenario)
     )
+    # compare reads the traces of both runs; the fix check, an input both have an outcome on
+    both_traced = traced and before is not None and _has_traces(store, before)
+    if (
+        traced
+        and before is not None
+        and not both_traced
+        and not _share_an_input(store, before, frame)
+    ):
+        before = None
     order = None if before is None else index.order_words(before, run)
     if order is not None:
         ns.notes.append(order)
     if before is None:
         following = look.command("poisson-trace", "fix-check", "--help")
-    elif traced:
+    elif both_traced:
         size = look.size_words("compare", ns.settings)
         following = _next(index, "compare", (before, run), ns, *size, whole=whole)
     else:
-        # compare reads traces, and this run has none: the fix check reads its outcomes
+        # compare reads traces, and one of the two has none: the fix check reads the outcomes
         size = look.size_words("fix-check", ns.settings)
         following = _next(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
     data["_how"] = (
@@ -2630,7 +2666,10 @@ def where(ns: argparse.Namespace) -> Counted:
     )
     plain = summary.where(
         data,
-        compare=None if before is None else _next(index, "compare", (before, run), ns, whole=whole),
+        compare=(
+            _next(index, "compare", (before, run), ns, whole=whole) if both_traced else None
+        ),
+        paired=before is not None,
         passing=look.command(
             "poisson-trace",
             "where",
@@ -3608,6 +3647,10 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             for name, arm in (("old", arm_old), ("new", arm_new))
         },
     }
+    shared = portable.isum(
+        1 for h in set(arm_old) & set(arm_new) if arm_old[h].runs and arm_new[h].runs
+    )
+    data["_every_input"] = _every_input(index, (run_old, run_new), ns, shared)
     plain = summary.fix_check(data, verdict, _next(index, "changes", (run_old, run_new), ns))
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats
     sentence = plain.sentence
@@ -3748,6 +3791,15 @@ def _fix_check_next(
     return look.command("poisson-trace", "fix-check", "--help")
 
 
+def _every_input(index: Any, runs: Sequence[Any], ns: argparse.Namespace, n: int) -> str:
+    """The ``changes`` command whose table holds each of the ``n`` inputs two runs share, joined
+    with the verdicts this verb joined where they filled a row in."""
+    joined = []
+    if ns.filled:
+        joined.append(look.option("--verdicts", str(ns.verdicts)))
+    return _next(index, "changes", runs, ns, *joined, "--top", str(n))
+
+
 def changes(ns: argparse.Namespace) -> Counted:
     import poisson_prove
 
@@ -3810,6 +3862,7 @@ def changes(ns: argparse.Namespace) -> Counted:
             1 for h in set(arm_a) & set(arm_b) if not (arm_a[h].runs and arm_b[h].runs)
         ),
     }
+    data["_every_input"] = _every_input(index, (run_a, run_b), ns, len(compared))
     overall = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
     following = " ".join([overall, *look.size_words("fix-check", ns.settings)])
     plain = summary.changes(data, overall)
@@ -4468,6 +4521,22 @@ def _store_runs(store: Any) -> list[dict[str, Any]]:
     from poisson_trace import api
 
     return list(api.runs(str(store)).runs)
+
+
+def not_ordered(store: Any, form: str = "target") -> list[str]:
+    """The names of the runs whose start times cannot tell which two are ``previous`` and
+    ``latest``, in a store of two complete runs or more; none where they can."""
+    from poisson_trace import names
+
+    opened, held = _open(str(store))
+    index = names.index(opened, held, str(store), form=form)
+    index.notes = []
+    try:
+        index.resolve("previous")
+        index.resolve("latest")
+    except names.Unordered as e:
+        return e.runs
+    return []
 
 
 def saved_verdicts(store: Any) -> list[SavedVerdict]:

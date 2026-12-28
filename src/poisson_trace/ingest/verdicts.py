@@ -35,7 +35,7 @@ from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
 from poisson_trace.ingest.otel_files import loads
-from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite
+from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite, withheld
 
 #: The columns of a ``.csv`` verdicts file, and the keys of a ``.jsonl`` one.
 COLUMNS: tuple[str, ...] = ("case", "input", "outcome", "score", "failure_kind")
@@ -93,16 +93,28 @@ def _bad(path: Path, line: int, why: str) -> Refusal:
     return Refusal(f"line {line} of the verdicts file {path} {why}; nothing was written")
 
 
+def _shown(value: Any) -> str:
+    """A value of the file as a refusal writes it: as JSON, or by its length where it is long."""
+    return withheld(value) or json.dumps(value)
+
+
+def _named(what: str, name: str) -> str:
+    """A column or key the file has and a verdict does not: by its name where it is one word."""
+    if withheld(name) is None:
+        return f"the {what} {json.dumps(name)}"
+    return f"a {what} with a name of {len(name):,} characters"
+
+
 def _number(path: Path, line: int, what: str, value: Any, text: bool = False) -> float:
     """A number: in a CSV, a cell's text; in JSON Lines, a JSON number."""
     if isinstance(value, bool):
-        raise _bad(path, line, f"gives {what} {json.dumps(value)}, which is not a number")
+        raise _bad(path, line, f"gives {what} {_shown(value)}, which is not a number")
     if isinstance(value, str) and text:
         try:
             out = float(value)
         except ValueError:
             raise _bad(
-                path, line, f"gives {what} {json.dumps(value)}, which is not a number"
+                path, line, f"gives {what} {_shown(value)}, which is not a number"
             ) from None
     elif isinstance(value, (int, float)):
         try:
@@ -113,10 +125,10 @@ def _number(path: Path, line: int, what: str, value: Any, text: bool = False) ->
                 "finite number"
             ) from None
     else:
-        raise _bad(path, line, f"gives {what} {json.dumps(value)}, which is not a number")
+        raise _bad(path, line, f"gives {what} {_shown(value)}, which is not a number")
     if not math.isfinite(out):
         raise _bad(
-            path, line, f"gives {what} {json.dumps(str(value))}, which is not a finite number"
+            path, line, f"gives {what} {_shown(str(value))}, which is not a finite number"
         )
     return out
 
@@ -131,20 +143,20 @@ def _verdict(path: Path, line: int, cells: Mapping[str, Any], text: bool) -> Ver
 
     case = given("case")
     if case is not None and not isinstance(case, str):
-        raise _bad(path, line, f"gives the case {json.dumps(case)}, which is not text")
+        raise _bad(path, line, f"gives the case {_shown(case)}, which is not text")
     raw_input = given("input")
     if case is None and raw_input is None:
         raise _bad(path, line, "names no case and no input")
     outcome = given("outcome")
     if outcome is not None and outcome not in OUTCOMES:
         raise _bad(
-            path, line, f"gives the outcome {json.dumps(outcome)}; an outcome is pass or fail"
+            path, line, f"gives the outcome {_shown(outcome)}; an outcome is pass or fail"
         )
     score = given("score")
     kind = given("failure_kind")
     if kind is not None and kind not in FAILURE_KINDS:
         raise _bad(
-            path, line, f"gives the failure kind {json.dumps(kind)}, which is not one of the 13"
+            path, line, f"gives the failure kind {_shown(kind)}, which is not one of the 13"
         )
     if kind is not None and outcome == "pass":
         raise _bad(path, line, "gives a failure kind with the outcome pass")
@@ -208,7 +220,7 @@ def _csv(path: Path) -> list[Verdict]:
                 unknown = [c for c in header if c not in COLUMNS]
                 if unknown:
                     raise _bad(
-                        path, line, f"names the column {json.dumps(unknown[0])}; a verdicts "
+                        path, line, f"names {_named('column', unknown[0])}; a verdicts "
                         f"file's columns are {', '.join(COLUMNS)}"
                     )
                 if len(set(header)) != len(header):
@@ -241,7 +253,7 @@ def _jsonl(path: Path) -> list[Verdict]:
         unknown = [k for k in doc if k not in KEYS]
         if unknown:
             raise _bad(
-                path, line, f"has the key {json.dumps(unknown[0])}; a verdict's keys are "
+                path, line, f"has {_named('key', unknown[0])}; a verdict's keys are "
                 f"{', '.join(KEYS)}"
             )
         out.append(_verdict(path, line, doc, False))
@@ -284,7 +296,7 @@ def _apply(row: Row, v: Verdict, path: Path) -> Row:
     def differs(what: str, recorded: Any, given: Any) -> Refusal:
         return Refusal(
             f"line {v.line} of the verdicts file {path} gives the case {row.case} {what} "
-            f"{json.dumps(given)}, and the source recorded {json.dumps(recorded)}; a verdict "
+            f"{_shown(given)}, and the source recorded {_shown(recorded)}; a verdict "
             "fills what the source left out and never overturns it, so nothing was written"
         )
 

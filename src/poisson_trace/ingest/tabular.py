@@ -34,6 +34,7 @@ from poisson_trace.ingest.rows import (
     UNITS,
     Refusal,
     case_id,
+    withheld,
 )
 from poisson_trace.look import why
 
@@ -328,12 +329,13 @@ def signal_cells(
         cell = row.get(column)
         if empty(cell):
             continue
-        shown = cell if isinstance(cell, str) else json.dumps(cell, default=str)
+        text = cell if isinstance(cell, str) else json.dumps(cell, default=str)
+        shown = withheld(cell) or repr(text)
         if name in COUNT_SIGNALS:
             value = _amount_cell(cell)
             if value is None or not value.is_integer():
                 raise Refusal(
-                    f"row {n} of {path} holds {shown!r} in the column {column}, which is not a "
+                    f"row {n} of {path} holds {shown} in the column {column}, which is not a "
                     f"whole number of {UNITS[name]}"
                 )
             out[name] = int(value)
@@ -341,26 +343,26 @@ def signal_cells(
             value = _amount_cell(cell)
             if value is None:
                 raise Refusal(
-                    f"row {n} of {path} holds {shown!r} in the column {column}, which is not a "
+                    f"row {n} of {path} holds {shown} in the column {column}, which is not a "
                     f"number of {UNITS[name]}"
                 )
             out[name] = value
         elif name == "failure_kind":
             if cell not in FAILURE_KINDS:
                 raise Refusal(
-                    f"row {n} of {path} holds {shown!r} in the column {column}, which is not one "
+                    f"row {n} of {path} holds {shown} in the column {column}, which is not one "
                     f"of the failure kinds: {', '.join(FAILURE_KINDS)}"
                 )
             out[name] = cell
         elif name == "error_span_kind":
             if cell not in ERROR_SPAN_KINDS:
                 raise Refusal(
-                    f"row {n} of {path} holds {shown!r} in the column {column}, which is not a "
+                    f"row {n} of {path} holds {shown} in the column {column}, which is not a "
                     f"span kind: {', '.join(ERROR_SPAN_KINDS)}"
                 )
             out[name] = cell
         else:
-            out[name] = shown
+            out[name] = text
     return out
 
 

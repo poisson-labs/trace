@@ -166,7 +166,7 @@ cd my-agent && poisson-trace where latest
 
 <!-- excerpt exit=0 -->
 ```
-ok  7 of 21 tries failed; their last steps: 4 at a model call and 3 at an agent step (not necessarily the cause)
+ok  7 of 21 tries failed (3 more had no outcome); their last steps: 4 at a model call and 3 at an agent step (not necessarily the cause)
 ```
 
 The report puts every try on one clock, the step it had reached, and gives the share of

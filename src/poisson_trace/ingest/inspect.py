@@ -42,7 +42,7 @@ from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
 from poisson_trace.ingest.otel_files import loads
-from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, summed_tokens
+from poisson_trace.ingest.rows import Refusal, Row, Run, ToolCallRecord, summed_tokens, withheld
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT, retry_storm
 from poisson_trace.look import why
 
@@ -60,6 +60,7 @@ input, target, message, output or explanation is kept.
 EXAMPLE = "poisson-trace import inspect logs/old.eval --store trace-store --run old"
 
 TOOL = "inspect"
+UNZONED = "the log's eval.created carries no zone, so it was read as UTC"
 OUTCOMES: tuple[str, ...] = ("correct", "score", "value")
 LETTERS: Mapping[str, float] = {"C": 1.0, "P": 0.5, "I": 0.0, "N": 0.0}
 ERROR = "error"
@@ -375,6 +376,11 @@ def _shown(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
+def _said(value: Any) -> str:
+    """A score as a refusal writes it: by its length where it may be an answer's text."""
+    return withheld(value) or _shown(value)
+
+
 def _scorer(given: str | None, samples: Sequence[Mapping[str, Any]], where: str) -> str | None:
     held = list(dict.fromkeys(str(k) for s in samples for k in _scores(s)))
     if given is not None:
@@ -402,9 +408,9 @@ def _outcome(path: Path, reading: _Reading, value: Any, values: Sequence[Any]) -
     scorer = reading.scorer
     if reading.form == "correct":
         if not isinstance(value, str) or value not in LETTERS:
-            listed = ", ".join(_shown(v) for v in dict.fromkeys(values))
+            listed = ", ".join(dict.fromkeys(_said(v) for v in values))
             raise Refusal(
-                f"{path}'s {scorer} scorer gives {_shown(value)}, which --outcome correct does "
+                f"{path}'s {scorer} scorer gives {_said(value)}, which --outcome correct does "
                 f"not read: it reads Inspect's letters C (passed), I, P and N (failed); the "
                 f"values here are {listed}, so give --outcome value --failed V or --outcome score"
             )
@@ -414,7 +420,7 @@ def _outcome(path: Path, reading: _Reading, value: Any, values: Sequence[Any]) -
         number = _seconds_or_score(value)
         if number is None:
             raise Refusal(
-                f"{path}'s {scorer} scorer gives {_shown(value)}, not a number, so --outcome "
+                f"{path}'s {scorer} scorer gives {_said(value)}, not a number, so --outcome "
                 "score cannot read it; give --outcome correct for Inspect's letters"
             )
         return reading.cut.outcome(number)
@@ -639,6 +645,7 @@ def read(ns: argparse.Namespace) -> Run:
     ordered = sorted(held, key=lambda pair: int(pair[1].get("epoch", 1)))
     rows = [_row(log.path, s, reading, values) for log, s in ordered]
     starts = [s for log in logs if (s := _created(log.path, log.header)) is not None]
+    zoned = bool(starts) and all(carried for _, carried in starts)
     if starts:
         earliest = min(at for at, _ in starts)
         started, started_from = earliest.replace(tzinfo=None).isoformat() + "Z", "file"
@@ -660,7 +667,8 @@ def read(ns: argparse.Namespace) -> Run:
         rows=tuple(rows),
         started=started,
         started_from=started_from,
-        zoned=bool(starts) and all(zoned for _, zoned in starts),
+        started_note=UNZONED if starts and not zoned else None,
+        zoned=zoned,
         declared=declared,
         files=tuple({"name": log.name, "sha256": log.sha256} for log in logs),
         counts={

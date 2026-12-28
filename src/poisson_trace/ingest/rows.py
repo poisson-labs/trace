@@ -13,6 +13,7 @@ Standard library only.
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field
@@ -107,6 +108,24 @@ UNITS: Mapping[str, str] = {
 }
 #: The most of an error that is kept.
 ERROR_MAX = 240
+
+#: The longest word a refusal repeats from a file.
+WORD = 24
+
+
+def withheld(value: Any) -> str | None:
+    """What a refusal says in place of a value read from a file, or None where it repeats it. One
+    short word is repeated, since it is what a typing error in a cell looks like, and so are a
+    short number and true or false. A value that is longer, or holds a space, may be an answer or
+    a person's text: only its length is said."""
+    if isinstance(value, Mapping):
+        return "an object"
+    if isinstance(value, (list, tuple)):
+        return "a list"
+    text = value if isinstance(value, str) else json.dumps(value, default=str)
+    if len(text) > WORD or any(ch.isspace() for ch in text):
+        return f"a value of {len(text):,} characters"
+    return None
 
 
 def zone_of(started: str) -> dict[str, str]:

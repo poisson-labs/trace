@@ -81,7 +81,9 @@ def test_tf0_16_large_counts_carry_separators_in_every_report(large: Path) -> No
     }
     for name, result in outs.items():
         assert result.code == 0, (name, result.text)
-        assert BARE_COUNT.findall(result.out) == [], (name, BARE_COUNT.findall(result.out))
+        # a command to run holds its numbers as they are typed
+        said = re.sub(r"`[^`]*`", "", result.out)
+        assert BARE_COUNT.findall(said) == [], (name, BARE_COUNT.findall(said))
     assert "1,100" in outs["compare"].out and "1,100" in outs["where"].out
     assert "1,000" in outs["fix-check"].out and "1,000" in outs["changes"].out
 

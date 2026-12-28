@@ -67,6 +67,24 @@
 - **An empty `error.type` no longer hides the exception's type** on a row, a tool call or a memory
   call. With no exception either, the type is null.
 - **A refusal no longer repeats a long value.**
+- **`previous` and `latest` no longer take two runs the wrong way round.** They went by a start with
+  no time zone, or one from a file's name, as if it were exact. It may be hours off, so the older
+  run could be read as the new version. Where the start times cannot tell the order, every command
+  that takes these words now refuses them, as it did for a file's own time: name the two runs, or
+  import them again with `--started`. The app's two pickers then choose neither run.
+- **`changes` and `fix-check` say when an input their table leaves out still fails.** The table
+  stops at ten inputs, by how much each changed, so the ones that fail in both versions were cut.
+  The line under it now counts those that failed in the new version and gives the command that
+  lists every input.
+- **`where` ends on a command that runs when the run before it has no traces.** It ended on
+  `compare`, which reads traces; it now ends on `fix-check`.
+- **How far apart two runs started is not given as exact when a start has no time zone.** The line
+  gives the two recorded times' distance and says which start may be hours off.
+- **`import inspect` and `import promptfoo` say when the file's time has no time zone**, as `import
+  junit` does.
+- **`where` counts the tries with no outcome in its first line**, beside the tries it read.
+- **The app names `enter` only where it opens something.** On the opening screen of a folder with no
+  store, it says to copy the command and run it after leaving.
 - **A verb with no store to read ends on the step that gives it one**, as `doctor` does. It ended
   on its own help page.
 - **The curve on `where`'s page says in its title how many inputs its band rests on**, as its

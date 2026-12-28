@@ -387,6 +387,22 @@ def file_timed(run: Mapping[str, Any]) -> bool:
     return isinstance(start, Mapping) and start.get("from") == "file time"
 
 
+def unzoned(run: Mapping[str, Any]) -> bool:
+    """Whether a run's start is a time with no zone, which may be hours off."""
+    start = run.get("_start")
+    return isinstance(start, Mapping) and bool(start.get("unzoned"))
+
+
+def no_zone_words(runs: Sequence[Mapping[str, Any]]) -> str | None:
+    """Which of two runs' starts has no time zone, as a clause; None where neither."""
+    bare = [_name(run) for run in runs if unzoned(run)]
+    if not bare:
+        return None
+    if len(bare) == 1:
+        return f"the start of {bare[0]} has no time zone and may be hours off"
+    return f"the starts of {bare[0]} and {bare[1]} have no time zone and may be hours off"
+
+
 def _when_line(runs: Sequence[Mapping[str, Any]], gap: float) -> str:
     """When the two ran: the gap between their starts, or not known where a start is a file's
     modification time."""
@@ -401,6 +417,9 @@ def _when_line(runs: Sequence[Mapping[str, Any]], gap: float) -> str:
             f"- when the two ran: not known; the starts of {filed[0]} and {filed[1]} are when "
             "their files were written or copied"
         )
+    bare = no_zone_words(runs)
+    if bare is not None:
+        return f"- the two recorded starts are {_gap(gap)} apart; {bare}"
     return f"- the two runs started {_gap(gap)} apart"
 
 
@@ -449,9 +468,12 @@ def _config_cell(config: Any) -> str:
     return text.replace("|", "\\|")
 
 
-def _flag_lines(block: Mapping[str, Any], top: int, first: str, second: str) -> list[str]:
+def _flag_lines(
+    block: Mapping[str, Any], top: int, first: str, second: str, every: str | None
+) -> list[str]:
     """The flags table and the attainability sentences. ``first`` and ``second`` name the two
-    arms in the column heads and in the flag."""
+    arms in the column heads and in the flag; ``every`` is the command that lists every input,
+    given where an input the table leaves out failed in the second."""
     tested = block["tested"]
     lines = [
         FLAGS_CAPTION.format(
@@ -477,11 +499,18 @@ def _flag_lines(block: Mapping[str, Any], top: int, first: str, second: str) -> 
             f"{_p(r['p'])} | {_p(r['q'])} | {flag} |"
         )
     if len(shown) < tested:
-        lines += [
-            "",
+        left = rest[len(shown) - len(flagged) :]
+        failing = portable.isum(1 for r in left if r["failed_b"])
+        line = (
             f"{count(len(shown))} of {count(tested)} inputs shown, by ascending p; "
-            "--json lists all.",
-        ]
+            "--json lists all."
+        )
+        if failing and every is not None:
+            line += (
+                f" Of the {count(len(left))} left out, {count(failing)} failed at least once in "
+                f"{second}: `{every}` lists every input."
+            )
+        lines += ["", line]
     lone = (
         f"A lone changed input is flagged only if its p is below α / M = "
         f"{_sig(block['lone_threshold'])}, and the smallest p an input of this design can give "
@@ -819,7 +848,7 @@ class FixCheckReport:
         if d["guidance"] is not None:
             lines += self._guidance_lines() + [""]
         lines += ["## Inputs that changed", ""]
-        lines += _flag_lines(d["changes"], d["_top"], "old", "new")
+        lines += _flag_lines(d["changes"], d["_top"], "old", "new", d.get("_every_input"))
         if d.get("_measures_section"):
             # the continuous measures, when asked for: its lines are made by the
             # verb, so that this module reads no statistic
@@ -1118,7 +1147,7 @@ class ChangesReport:
             # the failure breakdown: its lines are made by the verb
             lines += ["", *d["_breakdown_section"]]
         lines += ["", "## Inputs that changed", ""]
-        lines += _flag_lines(d, d.get("_top", 10), "A", "B")
+        lines += _flag_lines(d, d.get("_top", 10), "A", "B", d.get("_every_input"))
         lines += [""] + _cannot_say_lines(d["cannot_say"]) + [""]
         return "\n".join(lines)
 

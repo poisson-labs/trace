@@ -51,7 +51,7 @@ and every number on a screen is the plain command's. The app works nothing out b
 | runs | `r` on home | `n` `c` `f` `s` | what `poisson-trace runs` lists. `n` names the run in focus, after a question. `s` moves to the next store the config names |
 | run | `enter` on a run | `c` `t` `d` | one run's `where`: the verdict line, the summary and where its tries die by kind of step. `t` shows the share not yet failed by step, `d` what it cannot say |
 | imports | `i` on home | `s` | the runs an import wrote, each with its tool and file, and the result files found and not imported. `enter` on a file shows its import line and runs it after a question |
-| compare | `c` on home, runs or a run | `space` `l` `h` | a picker of two runs for `compare`. `space` chooses the run in focus, the before and then the after. `l` chooses previous and latest. `h` sets the size asked about when `trace.toml` gives none |
+| compare | `c` on home, runs or a run | `space` `l` `h` | a picker of two runs for `compare`. `space` chooses the run in focus, the before and then the after. `l` chooses previous and latest. Where the start times cannot tell which of the two is older, it chooses neither and a line says so. `h` sets the size asked about when `trace.toml` gives none |
 | fix-check | `f` on home, runs or a compare verdict | `space` `l` `h` | the same picker for `fix-check`: the old run and then the new |
 | verdict of a compare | `enter` in the compare picker | `k` `d` `f` | the compare verdict in full: the summary, then every line of *Before you act on this*, then the numbers. `k` the failures by kind, `d` what it cannot say, `f` a fix-check of the same two runs |
 | verdict of a fix-check | `enter` in the fix-check picker | `k` `t` `d` `g` | the fix-check verdict in full. `k` the failures by kind, `t` the table of inputs that changed, `d` what it cannot say, `g` the changes screen |
@@ -70,7 +70,7 @@ The app draws no chart: where a result has one, the screen holds a link to its p
 | key | what it does |
 |---|---|
 | `↑↓` | move the focus one row; `PgUp`, `PgDn`, `Home` and `End` move it further |
-| `enter` | open the row in focus, or its link in the browser |
+| `enter` | open the row in focus, or its link in the browser; the last line leaves it out where the row opens nothing |
 | `esc` | go back, with the focus where it was; during a question, no |
 | `tab` | move the focus between the links and the table |
 | `/` | filter the table's rows by text; `esc` clears it |

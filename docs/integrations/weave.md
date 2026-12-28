@@ -274,7 +274,7 @@ poisson-trace where old --store ./store --event missed
 
 <!-- excerpt exit=0 -->
 ```
-ok  3 of 9 tries failed; each one's last step was another kind of step (not necessarily the cause)
+ok  3 of 9 tries failed (1 more had no outcome); each one's last step was another kind of step (not necessarily the cause)
 ```
 
 The same baseline out of the Traces page's JSON, which holds all four evaluations of the
