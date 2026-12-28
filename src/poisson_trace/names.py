@@ -45,13 +45,17 @@ IMPORTED = "import:"
 SHOWN = 10
 
 
+def _and(words: Sequence[str]) -> str:
+    """Runs as a sentence names them, each quoted: ``"a", "b" and "c"``."""
+    quoted = [f'"{w}"' for w in words]
+    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1]
+
+
 def _listed(words: Sequence[str]) -> str:
     """Runs a refusal lists by name: each quoted, and said to be in no order but their names'."""
-    quoted = [f'"{w}"' for w in words]
-    joined = quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1]
-    if len(quoted) == 1:
-        return joined
-    return f"{joined} (listed by name; Trace doesn't know which is older)"
+    if len(words) == 1:
+        return _and(words)
+    return f"{_and(words)} (listed by name; Trace doesn't know which is older)"
 
 
 # an example of a start given by flag, as a refusal offers it
@@ -63,11 +67,11 @@ class Unordered(look.Refused):
     sentence here is the one a verb of one run prints; a verb of two runs words its own, with
     the command line that gives the two by name (``sentence``)."""
 
-    def __init__(self, word: str, runs: Sequence[str], cause: str, filed: bool, listing: str):
+    def __init__(self, word: str, runs: Sequence[str], cause: str, again: bool, listing: str):
         self.word = word
         self.runs = list(runs)
         self.cause = cause
-        self.filed = filed
+        self.again = again  # whether a start given at import would settle it
         self.listing = listing
         super().__init__(self.sentence(two=False), listing)
 
@@ -81,7 +85,7 @@ class Unordered(look.Refused):
                 f"so Trace cannot tell which run {self.word} means; you can: give the run you "
                 "mean by name"
             )
-        if self.filed:
+        if self.again:
             means += (
                 f", or import them again with --started (for example --started "
                 f"{STARTED_EXAMPLE}, the time that run really started)"
@@ -380,6 +384,11 @@ class Named:
     def complete(self) -> bool:
         return self.status == "complete"
 
+    @property
+    def unzoned(self) -> bool:
+        """Whether its start is a time with no zone, which may be hours off."""
+        return self.slack is not None and any(self.slack)
+
     def before(self, other: Named) -> bool | None:
         """Whether this run started before ``other``, or None where their starts cannot tell: they
         are no further apart than a time with no zone may be off, or one is a file's time."""
@@ -393,6 +402,14 @@ class Named:
     def shown(self) -> str:
         """The run as a refusal names it: its name and its id."""
         return f'"{self.name}"' if self.name == self.run_id else f'"{self.name}" ({self.run_id})'
+
+
+def _earlier(run: Named, other: Named) -> bool:
+    """Whether ``run``, listed below ``other``, started before it. A run whose start is its
+    file's time started before that time, so it did where the file was written first."""
+    if run.slack is None and other.slack is not None:
+        return run.started < other.started - other.slack[0]
+    return run.before(other) is True
 
 
 @dataclass
@@ -519,7 +536,7 @@ class Index:
         pool = self.complete if target is None else [r for r in self.complete if r.target == target]
         rank = 0 if form == "latest" else 1
         if len(pool) > rank:
-            self._ordered(form if target is None else f"{form}:{target}", pool[: rank + 2])
+            self._ordered(form if target is None else f"{form}:{target}", pool, rank)
             return pool[rank]
         if target is not None and "/" in target:
             raise look.Refused(
@@ -543,13 +560,15 @@ class Index:
             self.listing("--all"),
         )
 
-    def _ordered(self, word: str, ranked: Sequence[Named]) -> None:
-        """Refused when the start times cannot order the runs ``word`` ranks, newest first: one
-        took its start from its file's modification time, which says when the file was written
-        or copied, not when the run ran, or two of them started at the same moment. Either way
-        the word could pick the older run as the newer, so the runs are listed by name, which
-        says nothing of their order. The file time is named first where both hold, since it is
-        the cause."""
+    def _ordered(self, word: str, pool: Sequence[Named], rank: int) -> None:
+        """Refused when the start times cannot say that the run at ``rank`` of ``pool``, newest
+        first, is the one ``word`` means: a run beside it took its start from its file's
+        modification time, which says when the file was written or copied, not when the run ran;
+        two of them started at the same moment; or a start with no time zone may be off by more
+        than the time between two runs (``Named.before``). In each the word could pick the older
+        run as the newer, so the runs are listed by name, which says nothing of their order. The
+        file time is named first where several hold, since it is the cause."""
+        ranked = pool[: rank + 2]
         if len(ranked) < 2:
             return
         filed = [r for r in ranked if r.started_from == FILE_TIME]
@@ -574,6 +593,21 @@ class Index:
             raise Unordered(
                 word, runs, f"{_listed(runs)} started at the same moment", False, self.listing()
             )
+        # every run of the pool is asked, not the neighbours alone: one listed far below may
+        # have started last, where its start has no zone
+        meant = pool[rank]
+        unsure = [r for r in pool[:rank] if not meant.before(r)]
+        unsure += [r for r in pool[rank + 1 :] if not _earlier(r, meant)]
+        if unsure:
+            runs = sorted(self.word_for(r) for r in (meant, *unsure))
+            bare = sorted(self.word_for(r) for r in (meant, *unsure) if r.unzoned)
+            between = "them" if len(bare) == len(runs) == 2 else _and(runs)
+            cause = (
+                f"the {'start' if len(bare) == 1 else 'starts'} of {_and(bare)} "
+                f"{'has' if len(bare) == 1 else 'have'} no time zone and may be hours off, which "
+                f"is more than the time between {between}"
+            )
+            raise Unordered(word, runs, cause, True, self.listing())
 
     def _numbered(self, text: str) -> Named:
         digits = text[1:]

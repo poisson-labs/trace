@@ -4470,6 +4470,22 @@ def _store_runs(store: Any) -> list[dict[str, Any]]:
     return list(api.runs(str(store)).runs)
 
 
+def not_ordered(store: Any, form: str = "target") -> list[str]:
+    """The names of the runs whose start times cannot tell which two are ``previous`` and
+    ``latest``, in a store of two complete runs or more; none where they can."""
+    from poisson_trace import names
+
+    opened, held = _open(str(store))
+    index = names.index(opened, held, str(store), form=form)
+    index.notes = []
+    try:
+        index.resolve("previous")
+        index.resolve("latest")
+    except names.Unordered as e:
+        return e.runs
+    return []
+
+
 def saved_verdicts(store: Any) -> list[SavedVerdict]:
     """Trace's saved verdicts in a store, newest first (by save time, then kind, then id, as the
     runs page orders them); a store that is not one is ``runs``'s refusal."""

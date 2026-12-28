@@ -1147,7 +1147,21 @@ class TraceApp(Shell):
         turn = ["before"]
         asked: dict[str, Any] = {"typing": None, "value": None}
 
+        unsure = (
+            core.not_ordered(path, held.names_from if held is not None else "target")
+            if len(runs) > 1
+            else []
+        )
+
         def latest() -> None:
+            if unsure:
+                # which run is older is not known, so neither is chosen for the user
+                chosen["before"], chosen["after"], turn[0] = None, None, "before"
+                page.message = (
+                    "note: choose before, then after, with space: Trace can't tell which of "
+                    f"{', '.join(unsure[:-1])} and {unsure[-1]} is older"
+                )
+                return
             chosen["after"] = str(runs[0]["run_id"]) if runs else None
             chosen["before"] = str(runs[1]["run_id"]) if len(runs) > 1 else None
             turn[0] = "before"
