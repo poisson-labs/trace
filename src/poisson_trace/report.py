@@ -468,9 +468,12 @@ def _config_cell(config: Any) -> str:
     return text.replace("|", "\\|")
 
 
-def _flag_lines(block: Mapping[str, Any], top: int, first: str, second: str) -> list[str]:
+def _flag_lines(
+    block: Mapping[str, Any], top: int, first: str, second: str, every: str | None
+) -> list[str]:
     """The flags table and the attainability sentences. ``first`` and ``second`` name the two
-    arms in the column heads and in the flag."""
+    arms in the column heads and in the flag; ``every`` is the command that lists every input,
+    given where an input the table leaves out failed in the second."""
     tested = block["tested"]
     lines = [
         FLAGS_CAPTION.format(
@@ -496,11 +499,18 @@ def _flag_lines(block: Mapping[str, Any], top: int, first: str, second: str) -> 
             f"{_p(r['p'])} | {_p(r['q'])} | {flag} |"
         )
     if len(shown) < tested:
-        lines += [
-            "",
+        left = rest[len(shown) - len(flagged) :]
+        failing = portable.isum(1 for r in left if r["failed_b"])
+        line = (
             f"{count(len(shown))} of {count(tested)} inputs shown, by ascending p; "
-            "--json lists all.",
-        ]
+            "--json lists all."
+        )
+        if failing and every is not None:
+            line += (
+                f" Of the {count(len(left))} left out, {count(failing)} failed at least once in "
+                f"{second}: `{every}` lists every input."
+            )
+        lines += ["", line]
     lone = (
         f"A lone changed input is flagged only if its p is below α / M = "
         f"{_sig(block['lone_threshold'])}, and the smallest p an input of this design can give "
@@ -838,7 +848,7 @@ class FixCheckReport:
         if d["guidance"] is not None:
             lines += self._guidance_lines() + [""]
         lines += ["## Inputs that changed", ""]
-        lines += _flag_lines(d["changes"], d["_top"], "old", "new")
+        lines += _flag_lines(d["changes"], d["_top"], "old", "new", d.get("_every_input"))
         if d.get("_measures_section"):
             # the continuous measures, when asked for: its lines are made by the
             # verb, so that this module reads no statistic
@@ -1137,7 +1147,7 @@ class ChangesReport:
             # the failure breakdown: its lines are made by the verb
             lines += ["", *d["_breakdown_section"]]
         lines += ["", "## Inputs that changed", ""]
-        lines += _flag_lines(d, d.get("_top", 10), "A", "B")
+        lines += _flag_lines(d, d.get("_top", 10), "A", "B", d.get("_every_input"))
         lines += [""] + _cannot_say_lines(d["cannot_say"]) + [""]
         return "\n".join(lines)
 

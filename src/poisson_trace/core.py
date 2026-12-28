@@ -176,6 +176,7 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     # every verb of two runs saves the measures with them, fix-check prints them
     ns.ceilings = _ceilings(held, getattr(ns, "max_change", None) or [])
     ns.joined = None  # the --verdicts join, once made
+    ns.filled = False  # whether the join changed a row
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
@@ -1068,6 +1069,7 @@ def _signals(
             n = len(before[arm])
             after[arm] = tuple(_kinds_filled(joined.rows[at : at + n]))
             at += n
+        ns.filled = after != before
     return before, after
 
 
@@ -3612,6 +3614,10 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             for name, arm in (("old", arm_old), ("new", arm_new))
         },
     }
+    shared = portable.isum(
+        1 for h in set(arm_old) & set(arm_new) if arm_old[h].runs and arm_new[h].runs
+    )
+    data["_every_input"] = _every_input(index, (run_old, run_new), ns, shared)
     plain = summary.fix_check(data, verdict, _next(index, "changes", (run_old, run_new), ns))
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats
     sentence = plain.sentence
@@ -3752,6 +3758,15 @@ def _fix_check_next(
     return look.command("poisson-trace", "fix-check", "--help")
 
 
+def _every_input(index: Any, runs: Sequence[Any], ns: argparse.Namespace, n: int) -> str:
+    """The ``changes`` command whose table holds each of the ``n`` inputs two runs share, joined
+    with the verdicts this verb joined where they filled a row in."""
+    joined = []
+    if ns.filled:
+        joined.append(look.option("--verdicts", str(ns.verdicts)))
+    return _next(index, "changes", runs, ns, *joined, "--top", str(n))
+
+
 def changes(ns: argparse.Namespace) -> Counted:
     import poisson_prove
 
@@ -3814,6 +3829,7 @@ def changes(ns: argparse.Namespace) -> Counted:
             1 for h in set(arm_a) & set(arm_b) if not (arm_a[h].runs and arm_b[h].runs)
         ),
     }
+    data["_every_input"] = _every_input(index, (run_a, run_b), ns, len(compared))
     overall = _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all")
     following = " ".join([overall, *look.size_words("fix-check", ns.settings)])
     plain = summary.changes(data, overall)
