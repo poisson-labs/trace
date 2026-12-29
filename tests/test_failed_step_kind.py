@@ -32,11 +32,8 @@ T0 = 1_780_000_000_000 * MS
 #: type it ended with, or None for a span that ended well. Spans start in the order written.
 Shape = tuple[int, int, str, str | None]
 
-#: Each conversation, and the step kind and failure kind both readers give it. Where the failure
-#: kinds differ, by the readers' own rules for the error type, they are given as (``import otel``,
-#: a run Prove swept): ``import otel`` reads an error type from the root, else from the last step
-#: that failed, and a run Prove swept from the span whose error is read.
-CASES: dict[str, tuple[list[Shape], str, str | tuple[str, str]]] = {
+#: Each conversation, and the step kind and failure kind both readers give it.
+CASES: dict[str, tuple[list[Shape], str, str]] = {
     "a retrieval error gone past, then the last model call failed": (
         [(1, 0, "AGENT", None), (2, 1, "RETRIEVER", "RetrievalError"), (3, 1, "LLM", None),
          (4, 1, "LLM", "ModelError")],
@@ -53,7 +50,7 @@ CASES: dict[str, tuple[list[Shape], str, str | tuple[str, str]]] = {
         "tool", "tool_error"),
     "no step failed, a span above the last step did": (
         [(1, 0, "AGENT", None), (2, 1, "CHAIN", "ChainError"), (3, 2, "LLM", None)],
-        "agent", ("unclassified_error", "crash")),
+        "agent", "crash"),
     "the last step failed under a root that errored": (
         [(1, 0, "AGENT", "ParseError"), (2, 1, "LLM", None), (3, 1, "TOOL", "ParseError")],
         "tool", "tool_error"),
@@ -110,10 +107,9 @@ def _swept(tmp_path: Path, payload: dict[str, Any]) -> Any:
 @pytest.mark.parametrize("label", list(CASES))
 @pytest.mark.parametrize("way", ["import otel", "a run Prove swept"])
 def test_fk_1_the_step_kind_is_the_last_failed_step_s(tmp_path: Path, label: str, way: str) -> None:
-    shapes, kind, failures = CASES[label]
+    shapes, kind, failure = CASES[label]
     payload = _payload(shapes)
     row = _imported(tmp_path, payload) if way == "import otel" else _swept(tmp_path, payload)
-    failure = failures if isinstance(failures, str) else failures[way != "import otel"]
     assert row.result == "fail", (label, way)
     assert (row.error_span_kind, row.failure_kind) == (kind, failure), (label, way)
 
