@@ -11,8 +11,9 @@ verdict reads:
 - a reliable range decides *no significant difference* when it lies inside plus or minus
   ``--max-mde``, the ends included: at ``--max-mde`` equal to the larger of ``-lo`` and ``hi`` it
   does; at the next float below, the verdict is *too small to tell*;
-- compare decides *no significant difference* by its detection limit when the limit is at or
-  under ``--max-mde-hr``: at the limit itself it does; at the next float below, *too small to tell*;
+- compare decides *no significant difference* by its range when the range lies inside one over
+  ``--max-mde-hr`` to ``--max-mde-hr``, the ends included: at the larger of its high end and one over
+  its low end it does; at the next float below, *too small to tell*;
 - the range excludes zero only when its low end is above zero or its high end below it, so an
   end exactly at zero, of either sign, includes zero; and it lies inside ``±m`` with the ends
   included.
@@ -71,14 +72,18 @@ def test_a_reliable_range_lies_inside_with_its_ends_included(tmp_path: Path) -> 
     assert (code, doc["verdict"]) == (0, "too small to tell"), doc["sentence"]
 
 
-def test_compare_passes_its_limit_at_the_limit_itself(tmp_path: Path) -> None:
-    mde = float.fromhex(_ties()["compare mde"])
+def test_compare_s_range_lies_inside_with_its_ends_included(tmp_path: Path) -> None:
+    lo, hi = (float.fromhex(v) for v in _ties()["compare range"])
+    edge = max(hi, 1.0 / lo)
     work = compare_store(tmp_path)
-    code, doc = compare_document(work, "--max-mde-hr", repr(mde))
-    assert (code, doc["comparison"]["mde_hazard_ratio"]) == (0, mde), "the command's limit is the golden one"
-    assert doc["comparison"]["p"] >= doc["comparison"]["alpha"]
-    assert doc["verdict"] == "no significant difference", doc["sentence"]
-    below = math.nextafter(mde, 0.0)
+    code, doc = compare_document(work, "--max-mde-hr", repr(edge))
+    c = doc["comparison"]
+    assert (code, c["hazard_ratio_lo"], c["hazard_ratio_hi"]) == (0, lo, hi), "the command's range is the golden one"
+    assert c["p"] >= c["alpha"]
+    # the detection limit is wider than the range's edge, so only the range can pass the size asked
+    assert c["mde_hazard_ratio"] > edge
+    assert (doc["verdict"], c["decided_by"]) == ("no significant difference", "range"), doc["sentence"]
+    below = math.nextafter(edge, 0.0)
     code, doc = compare_document(work, "--max-mde-hr", repr(below))
     assert (code, doc["verdict"]) == (0, "too small to tell"), doc["sentence"]
 
