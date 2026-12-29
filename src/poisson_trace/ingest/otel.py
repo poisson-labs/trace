@@ -78,7 +78,7 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -1411,7 +1411,8 @@ class _Reading:
     not_read: int = 0
     #: of each held span with values nested too deeply to read, how many
     too_deep: dict[tuple[str, str], int] = field(default_factory=dict)
-    #: of each trace with spans whose parents form a loop, how many
+    #: the spans that are in no conversation, by why, and how many of each trace are in a loop
+    left: defaultdict[str, list[_Span]] = field(default_factory=lambda: defaultdict(list))
     looped: dict[str, int] = field(default_factory=dict)
 
 
@@ -2194,6 +2195,23 @@ def _loop_said(looped: Mapping[str, int]) -> str:
     ) + last
 
 
+def _left_out(reading: _Reading, traces: Sequence[_Trace], key: str) -> str | None:
+    """What a refusal says where every span that carries ``key`` was left out: why."""
+    if any(key in span.named for trace in traces for span in trace.spans):
+        return None
+    why_left = [why for why, spans in reading.left.items() if any(key in s.named for s in spans)]
+    if not why_left:
+        return None
+    if why_left == ["several roots"]:
+        return f"the traces that carry {key} have several roots and were left out"
+    if why_left == ["a loop"]:
+        return f"the spans that carry {key} have parents that form a loop and were left out"
+    return (
+        f"the spans that carry {key} were left out, for a trace with several roots or for "
+        "parents that form a loop"
+    )
+
+
 def _traces(reading: _Reading) -> list[_Trace]:
     """The traces that are a conversation, or part of one: each with its root by the rules
     above. A trace with two spans without a parent is left out and counted."""
@@ -2207,6 +2225,7 @@ def _traces(reading: _Reading) -> list[_Trace]:
         looped = _looped(spans)
         if looped:
             reading.looped[trace_id] = len(looped)
+            reading.left["a loop"] += [span for span in spans if span.id in looped]
             # Prove keeps no span of a loop, and is never handed these
             counts["spans Prove dropped"] += len(looped)
             spans = [span for span in spans if span.id not in looped]
@@ -2217,6 +2236,7 @@ def _traces(reading: _Reading) -> list[_Trace]:
         tops = [span for span in spans if span.parent is not None and span.parent not in ids]
         if len(parentless) > 1:
             counts["several roots"] += 1
+            reading.left["several roots"] += spans
             continue
         root: _Span | None = None
         if parentless:
@@ -2253,6 +2273,9 @@ def _conversations(traces: Sequence[_Trace], reading: _Reading) -> list[_Convers
                 f"no span of the files carries {key}, so --episode-from attr:{key} finds no "
                 "conversation"
             )
+        left = _left_out(reading, traces, key)
+        if left is not None:
+            raise Refusal(f"{left}, so --episode-from attr:{key} finds no conversation")
         by_value: dict[str, list[_Trace]] = {}
         for trace in traces:
             values = {_spelt(s.named[key]) for s in trace.spans if key in s.named}
@@ -2900,6 +2923,10 @@ def read(ns: argparse.Namespace) -> Run:
             f"no span of the files carries {outcome_key}, so --outcome-from attr:{outcome_key} "
             "reads no outcome"
         )
+    if outcome_key is not None:
+        left = _left_out(reading, traces, outcome_key)
+        if left is not None:
+            raise Refusal(f"{left}, so --outcome-from attr:{outcome_key} reads no outcome")
     if how.evaluation is not None:
         for span in reading.spans.values():
             reading.results.extend(span.evaluations)

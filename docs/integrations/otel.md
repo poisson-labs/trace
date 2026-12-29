@@ -175,7 +175,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   root spans started. A trace with two spans that have no parent is left out and counted,
   since Trace cannot tell which one the conversation is. Spans whose parents form a loop, such
   as one that names itself as its parent, are left out too, and the summary says how many and in
-  which traces.
+  which traces. Where only what was left out carries the key you named, the import is refused and
+  says so.
 - **A simulated user's turns.** Where a simulated user plays the customer, its turns are not
   the agent's work. A span named `simulated_user.turn` that carries `poisson.simulated_user`
   with the boolean value true is such a turn; `demo.simulated_user` is the older name of the
