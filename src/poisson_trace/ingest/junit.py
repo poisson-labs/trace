@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.rows import Refusal, Row, Run, case_id
+from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.look import why
 
 CASES: tuple[str, ...] = ("classname-name", "name")
@@ -217,7 +217,8 @@ def _instant(path: Path, stamp: str) -> tuple[datetime, bool]:
     try:
         at = datetime.fromisoformat(stamp)
     except ValueError:
-        raise Refusal(f'{path} holds a suite timestamp that is not a time: "{stamp}"') from None
+        said = withheld(stamp) or f'"{stamp}"'
+        raise Refusal(f'{path} holds a suite timestamp that is not a time: {said}') from None
     zoned = at.tzinfo is not None and at.utcoffset() is not None
     try:
         return (at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC)), zoned

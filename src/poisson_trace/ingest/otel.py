@@ -78,7 +78,7 @@ import hashlib
 import json
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -442,6 +442,8 @@ _ENTRY = re.compile(
 )
 _HEX = re.compile(r"[0-9a-fA-F]+")
 _SCOPES_SHOWN = 10
+#: The most traces a line names.
+_TRACES_SHOWN = 3
 
 
 # ---------- the command line ----------
@@ -1113,10 +1115,10 @@ def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
     the JSON of any other value. Text that is not JSON (plain text, an empty text, text cut
     short) is measured as it was written, and so is JSON nested more than ``_DEPTH`` levels
-    deep, counted before it is decoded, which is also noted for the count of values not read."""
-    if key not in attrs:
-        return None
-    value = attrs[key]
+    deep, counted before it is decoded, which is also noted for the count of values not read.
+    JSON's ``null``, which MLflow writes for a function that returned None, and an attribute with
+    no value are no text: not recorded, which is not an empty answer."""
+    value = attrs.get(key)
     if isinstance(value, str):
         try:
             value = otel_files.loads(value, _DEPTH)
@@ -1125,6 +1127,8 @@ def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
         except RecursionError:
             _deep_texts.add(id(value))
             return _measured(value)
+    if value is None:
+        return None
     if isinstance(value, str):
         return _measured(value)
     return _measured(json.dumps(value))
@@ -1407,6 +1411,9 @@ class _Reading:
     not_read: int = 0
     #: of each held span with values nested too deeply to read, how many
     too_deep: dict[tuple[str, str], int] = field(default_factory=dict)
+    #: the spans that are in no conversation, by why, and how many of each trace are in a loop
+    left: defaultdict[str, list[_Span]] = field(default_factory=lambda: defaultdict(list))
+    looped: dict[str, int] = field(default_factory=dict)
 
 
 def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
@@ -2048,9 +2055,13 @@ def _new_reading(how: _How) -> _Reading:
     )
 
 
+#: The signals a file may hold beside traces, or in their place.
+_OTHER_SIGNALS = (("logs", otel_files.LOGS), ("metrics", otel_files.METRICS))
+
+
 def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[str, str], ...]]:
     reading = _new_reading(how)
-    other = False
+    other: set[str] = set()
     for path in paths:
         if otel_files.form(path) is None:
             raise otel_files.not_read(path)
@@ -2058,9 +2069,9 @@ def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[
         for doc in otel_files.documents(path):
             if not _read_document(doc, reading):
                 reading.counts["log and metric batches skipped"] += 1
-                other = other or any(k in doc for k in (*otel_files.LOGS, *otel_files.METRICS))
+                other |= {word for word, keys in _OTHER_SIGNALS if any(k in doc for k in keys)}
     if not reading.seen:
-        what = "OpenTelemetry logs or metrics and no span" if other else "no span"
+        what = f"OpenTelemetry {' and '.join(sorted(other))} and no span" if other else "no span"
         where = str(paths[0]) if len(paths) == 1 else "the files"
         verb = "holds" if len(paths) == 1 else "hold"
         raise Refusal(f"{where} {verb} {what}; this reader reads traces")
@@ -2154,6 +2165,53 @@ class _Conversation:
         )
 
 
+def _looped(spans: Sequence[_Span]) -> set[str]:
+    """The ids of the spans of one trace that are their own ancestor: a span that names itself as
+    its parent, and those whose parents lead back to them."""
+    parents = {span.id: span.parent for span in spans}
+    seen: set[str] = set()
+    found: set[str] = set()
+    for span in spans:
+        path: dict[str, None] = {}
+        at: str | None = span.id
+        while at is not None and at in parents and at not in seen:
+            seen.add(at)
+            path[at] = None
+            at = parents[at]
+        if at in path:
+            walked = list(path)
+            found.update(walked[walked.index(at) :])
+    return found
+
+
+def _loop_said(looped: Mapping[str, int]) -> str:
+    """The traces whose spans' parents form a loop, as a line names them."""
+    named = list(looped)[:_TRACES_SHOWN]
+    more = len(looped) - len(named)
+    listed = [*named, f"{more} more"] if more else named
+    last = f" and {listed[-1]}" if len(listed) > 1 else ""
+    return ("trace " if len(looped) == 1 else "traces ") + ", ".join(
+        listed[:-1] if last else listed
+    ) + last
+
+
+def _left_out(reading: _Reading, traces: Sequence[_Trace], key: str) -> str | None:
+    """What a refusal says where every span that carries ``key`` was left out: why."""
+    if any(key in span.named for trace in traces for span in trace.spans):
+        return None
+    why_left = [why for why, spans in reading.left.items() if any(key in s.named for s in spans)]
+    if not why_left:
+        return None
+    if why_left == ["several roots"]:
+        return f"the traces that carry {key} have several roots and were left out"
+    if why_left == ["a loop"]:
+        return f"the spans that carry {key} have parents that form a loop and were left out"
+    return (
+        f"the spans that carry {key} were left out, for a trace with several roots or for "
+        "parents that form a loop"
+    )
+
+
 def _traces(reading: _Reading) -> list[_Trace]:
     """The traces that are a conversation, or part of one: each with its root by the rules
     above. A trace with two spans without a parent is left out and counted."""
@@ -2164,11 +2222,21 @@ def _traces(reading: _Reading) -> list[_Trace]:
     out: list[_Trace] = []
     for trace_id in sorted(grouped):
         spans = sorted(grouped[trace_id], key=lambda s: (s.start, s.id))
+        looped = _looped(spans)
+        if looped:
+            reading.looped[trace_id] = len(looped)
+            reading.left["a loop"] += [span for span in spans if span.id in looped]
+            # Prove keeps no span of a loop, and is never handed these
+            counts["spans Prove dropped"] += len(looped)
+            spans = [span for span in spans if span.id not in looped]
+            if not spans:
+                continue
         ids = {span.id for span in spans}
         parentless = [span for span in spans if span.parent is None]
         tops = [span for span in spans if span.parent is not None and span.parent not in ids]
         if len(parentless) > 1:
             counts["several roots"] += 1
+            reading.left["several roots"] += spans
             continue
         root: _Span | None = None
         if parentless:
@@ -2205,6 +2273,9 @@ def _conversations(traces: Sequence[_Trace], reading: _Reading) -> list[_Convers
                 f"no span of the files carries {key}, so --episode-from attr:{key} finds no "
                 "conversation"
             )
+        left = _left_out(reading, traces, key)
+        if left is not None:
+            raise Refusal(f"{left}, so --episode-from attr:{key} finds no conversation")
         by_value: dict[str, list[_Trace]] = {}
         for trace in traces:
             values = {_spelt(s.named[key]) for s in trace.spans if key in s.named}
@@ -2657,6 +2728,10 @@ def _row(
         if error_type is None and leaf is not None:
             error_type = leaf.error_type
             typed_by = None if error_type is None else leaf
+        if error_type is None and leaf is None and chosen is not None:
+            # no step failed: the span whose kind is read below, as a run Prove swept is read
+            error_type = chosen.error_type
+            typed_by = None if error_type is None else chosen
         if error_type is None and model_calls:
             error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
         # the step it failed at: the last step that ended in error, else the span read for the
@@ -2833,7 +2908,14 @@ def read(ns: argparse.Namespace) -> Run:
     )
     counts["attribute keys left out"] = len(reading.left_out)
     counts["values not read"] = sum(s.not_read for s in reading.spans.values()) + reading.not_read
-    conversations = _conversations(_traces(reading), reading)
+    traces = _traces(reading)
+    if not traces and reading.looped:
+        others = "; the other traces have several roots" if counts["several roots"] else ""
+        raise Refusal(
+            f"the spans' parents form a loop in {_loop_said(reading.looped)}{others}, so no "
+            "conversation can be read and there is no run to write"
+        )
+    conversations = _conversations(traces, reading)
     counts["conversations"] = len(conversations)
     outcome_key = how.outcome_key
     if outcome_key is not None and outcome_key not in reading.carried:
@@ -2841,6 +2923,10 @@ def read(ns: argparse.Namespace) -> Run:
             f"no span of the files carries {outcome_key}, so --outcome-from attr:{outcome_key} "
             "reads no outcome"
         )
+    if outcome_key is not None:
+        left = _left_out(reading, traces, outcome_key)
+        if left is not None:
+            raise Refusal(f"{left}, so --outcome-from attr:{outcome_key} reads no outcome")
     if how.evaluation is not None:
         for span in reading.spans.values():
             reading.results.extend(span.evaluations)
@@ -2918,6 +3004,8 @@ def read(ns: argparse.Namespace) -> Run:
     unused = _unused_id(reading)
     if unused is not None:
         noted["conversation id"] = unused
+    if reading.looped:
+        noted["loops"] = sum(reading.looped.values()), _loop_said(reading.looped)
     return Run(
         name=ns.run,
         tool=TOOL,
