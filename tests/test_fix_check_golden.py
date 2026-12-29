@@ -71,12 +71,13 @@ def test_tr66_tau2_pair_all_inputs() -> None:
 def test_tr67_tau2_pair_compare_guidance() -> None:
     tight = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3, "--json")
     g = _json(tight, 0)["comparison"]["guidance"]
-    # the tries per input whose expected log-rank information reaches the
-    # asked ratio's (an independent check's search under the same model gives 11)
-    assert g["repeats"] == 11
-    assert g["accepts_at"] == pytest.approx(1.604, abs=1e-12)
-    assert _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604, "--json"), 0)["comparison"]["guidance"] is None
-    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604).code == 0
+    # the fewest tries per input whose expected log-rank would catch the asked ratio about 4 times
+    # in 5 (``compare_ratio_support.expected_sums``: 1.2864 at 10 tries, 1.3075 at 9)
+    assert g["repeats"] == 10
+    # the range's farther end, rounded up
+    assert g["accepts_at"] == pytest.approx(1.418, abs=1e-12)
+    assert _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418, "--json"), 0)["comparison"]["guidance"] is None
+    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418).code == 0
 
 
 # ---------- TR68 ----------
