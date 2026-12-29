@@ -9,7 +9,7 @@
     ],
     "compare": [
       0,
-      "36880db956393139c221dd4271e986574b2e4982bd327946339ee7afc0a1e86a",
+      "7ecc5165ca6104c093a45e8327487ffb8e51dc99e08e5dfd0c37dc6efe812ccd",
       "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     ]
   },
@@ -314,6 +314,6 @@
     "where M --svg": "603a0049bb36e53fd58fad430f2539a196337628636c7400c896ce11e8a0a334",
     "where M saved": "603a0049bb36e53fd58fad430f2539a196337628636c7400c896ce11e8a0a334",
     "compare M M2 saved curves": "99cd6cf4f96de7b74601fdb6d7e9ecfd0bcd44277fe26a617fa276d14e9cb13b",
-    "compare M M2 saved hazard ratio": "4657019b482cdcf60f690e03c8e0e8661ea97ce347a5233e1ec1f40597222070"
+    "compare M M2 saved hazard ratio": "b164d52ba8b4e8b2ce2e715f74d5047b6bfbf44e98722d71a5c0ca6af1fe58a1"
   }
 }
