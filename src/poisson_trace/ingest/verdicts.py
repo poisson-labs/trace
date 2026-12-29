@@ -105,6 +105,14 @@ def _named(what: str, name: str) -> str:
     return f"a {what} with a name of {len(name):,} characters"
 
 
+def _of(what: str, name: str) -> str:
+    """A score or a feedback of the file by its name: quoted, as a column or a key is, or by the
+    length of a name that is long or holds a space."""
+    if withheld(name) is None:
+        return f"{what} {json.dumps(name)} as"
+    return f"{what} with a name of {len(name):,} characters as"
+
+
 def _number(path: Path, line: int, what: str, value: Any, text: bool = False) -> float:
     """A number: in a CSV, a cell's text; in JSON Lines, a JSON number."""
     if isinstance(value, bool):
@@ -166,7 +174,7 @@ def _verdict(path: Path, line: int, cells: Mapping[str, Any], text: bool) -> Ver
         if not isinstance(held, Mapping):
             raise _bad(path, line, "gives scores that are not an object of names and numbers")
         for name, value in held.items():
-            scores[str(name)] = _number(path, line, f"the score {name}", value)
+            scores[str(name)] = _number(path, line, _of("the score", str(name)), value)
     feedback: dict[str, float | str | bool] = {}
     held = cells.get("feedback")
     if held is not None:
@@ -179,8 +187,8 @@ def _verdict(path: Path, line: int, cells: Mapping[str, Any], text: bool) -> Ver
                 feedback[str(name)] = float(value)
             else:
                 raise _bad(
-                    path, line, f"gives the feedback {name} a value that is not a number, text or "
-                    "true or false"
+                    path, line, f"gives {_of('the feedback', str(name))} a value that is not a "
+                    "number, text or true or false"
                 )
     return Verdict(
         line=line,

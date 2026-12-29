@@ -168,10 +168,15 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   JSON Lines and protobuf streams are read a record at a time. One JSON document is read
   whole, and one of more than 256 MB is refused: write JSON Lines instead. A line of JSON
   Lines is held to the same 256 MB, in a file and in a Collector's compressed batch; the line
-  ending is not counted. Phoenix's span export is read too.
+  ending is not counted. Phoenix's span export is read too. Batches of logs or metrics beside
+  the traces are skipped and counted. A file that is not OpenTelemetry's refuses the import by
+  its name, in a folder too, and so do files that hold no span between them.
 - **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
   root spans started. A trace with two spans that have no parent is left out and counted,
-  since Trace cannot tell which one the conversation is.
+  since Trace cannot tell which one the conversation is. Spans whose parents form a loop, such
+  as one that names itself as its parent, are left out too, and the summary says how many and in
+  which traces. Where only what was left out carries the key you named, the import is refused and
+  says so.
 - **A simulated user's turns.** Where a simulated user plays the customer, its turns are not
   the agent's work. A span named `simulated_user.turn` that carries `poisson.simulated_user`
   with the boolean value true is such a turn; `demo.simulated_user` is the older name of the
@@ -241,7 +246,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   Prove swept prints the name as written.
 - **Errors.** Set only on a conversation that failed, and read only from the spans that are not
   a simulated user's: the `error.type` of the last root span among them, else the type of its
-  `exception` event, else the same of the last step that failed. An `error.type` that is empty
+  `exception` event, else the same of the last step that failed; where no step failed, of the
+  span whose kind is read, below. An `error.type` that is empty
   or only spaces names none. Never a message or a stack trace. A conversation that failed with
   no error type takes one from its last model call's finish reason: `content_filter`, or
   `max_tokens` where the reason is `length`. The kind of the step that failed, which a
@@ -468,7 +474,8 @@ form a model call's token counts are read from `mlflow.chat.tokenUsage` and its 
 `mlflow.spanInputs` and `mlflow.spanOutputs`, are JSON text: their length, and the key
 `--case-from input` makes, are those of the text the JSON holds, or of the JSON of any other
 value it holds. A value that is not JSON, such as plain text, an empty text or text cut short,
-is measured as it was written.
+is measured as it was written. JSON's `null`, which MLflow writes where a function was given or
+returned nothing, is no text: its length is not recorded, and it is not an empty answer.
 
 ### CrewAI
 

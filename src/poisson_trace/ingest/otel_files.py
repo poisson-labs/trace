@@ -54,11 +54,14 @@ LOGS: tuple[str, ...] = ("resourceLogs", "resource_logs")
 METRICS: tuple[str, ...] = ("resourceMetrics", "resource_metrics")
 
 _ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
+#: The first byte of an OTLP protobuf body, whatever its signal: its field 1, a message.
+_FIRST_FIELD = b"\x0a"
 _READS = "it reads .json, .jsonl, .pb, .binpb and .proto, each also as .gz or .zst"
 _JSON_LINES = (
     "write the traces as JSON Lines, which are read a line at a time (the Collector's file "
     "exporter writes them)"
 )
+_NOT_PROTOBUF = "it is not OTLP protobuf"
 _SMALLER = "have the exporter send smaller batches, which are read a message at a time"
 
 
@@ -246,6 +249,10 @@ def loads(text: str, levels: int = LEVELS, *, constants: bool = True) -> Any:
 
 #: The most a line ending holds: what is read past the limit to see a line end at it.
 _ENDING = len(b"\r\n")
+_NO_SIGNAL = (
+    "it holds no resourceSpans, resourceLogs or resourceMetrics, nor the data list of spans "
+    "Phoenix exports"
+)
 _TOO_DEEP = "nested too deeply to read"
 
 
@@ -332,7 +339,7 @@ def _text_documents(path: Path, stream: BinaryIO, size: int | None) -> Iterator[
     except RecursionError:
         raise _not_otlp(path, f"it is {_TOO_DEEP}") from None
     if not marked(doc):
-        raise _not_otlp(path, "it holds no resourceSpans")
+        raise _not_otlp(path, _NO_SIGNAL)
     assert isinstance(doc, Mapping)
     yield doc
 
@@ -406,19 +413,28 @@ def _binary_documents(
             return
         # longer than is read whole: the Collector's stream, a message at a time
         stream = _Rest(data, stream)  # type: ignore[assignment]
+    first = True
     while True:
         head = _exactly(stream, 4)
         if not head:
             return
         if len(head) < 4:
-            raise _not_otlp(path, "it is not OTLP protobuf")
+            raise _not_otlp(path, _NOT_PROTOBUF)
         (n,) = struct.unpack(">I", head)
         if n > MOST:
             raise _too_big_a_message(path)
         body = _exactly(stream, n)
-        if len(body) < n:
-            raise _not_otlp(path, "it is not OTLP protobuf")
-        yield decode(body)
+        try:
+            if len(body) < n:
+                raise _not_otlp(path, _NOT_PROTOBUF)
+            doc = decode(body)
+        except Refusal:
+            if first and head[:1] == _FIRST_FIELD:
+                # no stream of messages, but one body: its first bytes are no length
+                raise _too_big_a_message(path) from None
+            raise
+        first = False
+        yield doc
 
 
 class _Rest(io.RawIOBase):
@@ -434,12 +450,28 @@ class _Rest(io.RawIOBase):
         return self._rest.read(n)
 
 
+def _strange(message: Any, unknown: Any) -> bool:
+    """Whether a batch with no items, or one of its resources and scopes, carries a field OTLP has
+    none of there: the bytes are another protobuf message's."""
+    if len(unknown(message)):
+        return True
+    for _, resources in message.ListFields():
+        for resource in resources:
+            if len(unknown(resource)):
+                return True
+            for field, scopes in resource.ListFields():
+                if field.name.startswith("scope_") and any(len(unknown(s)) for s in scopes):
+                    return True
+    return False
+
+
 def _decoder(path: Path) -> Any:
     """What turns one binary message into a document, or the refusal that names the extra. The
     packages are imported here, each time, and held nowhere else."""
     try:
         from google.protobuf import json_format
         from google.protobuf.message import DecodeError
+        from google.protobuf.unknown_fields import UnknownFieldSet
         from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
             ExportTraceServiceRequest,
         )
@@ -453,41 +485,54 @@ def _decoder(path: Path) -> Any:
     except ImportError:
         raise _no_protobuf(path) from None
 
-    def decode(body: bytes) -> Mapping[str, Any]:
-        message = ExportTraceServiceRequest()
+    def parsed(kind: Any, body: bytes) -> Any:
+        message = kind()
         try:
             message.ParseFromString(body)
         except DecodeError:
-            spans = None
-        else:
-            spans = [
-                span
-                for resource in message.resource_spans
-                for scope in resource.scope_spans
-                for span in scope.spans
-            ]
-        if spans is not None and (
-            not spans or any(len(s.trace_id) == 16 and len(s.span_id) == 8 for s in spans)
-        ):
-            doc: dict[str, Any] = json_format.MessageToDict(message)
-            doc.setdefault(SPANS[0], [])
+            return None
+        return message
+
+    def decode(body: bytes) -> Mapping[str, Any]:
+        # the three signals share the numbers of their outer fields, and protobuf keeps a field
+        # it does not know without a word: what a batch is, is told by what its items hold
+        traces = parsed(ExportTraceServiceRequest, body)
+        spans = [
+            span
+            for resource in (traces.resource_spans if traces is not None else ())
+            for scope in resource.scope_spans
+            for span in scope.spans
+        ]
+        identified = [s for s in spans if len(s.trace_id) == 16 and len(s.span_id) == 8]
+        metrics = parsed(ExportMetricsServiceRequest, body)
+        measured = [
+            metric
+            for resource in (metrics.resource_metrics if metrics is not None else ())
+            for scope in resource.scope_metrics
+            for metric in scope.metrics
+            if metric.name
+        ]
+        # a metric whose name and description are as long as a span's two ids reads as a span
+        # that has them and never started
+        started = any(s.start_time_unix_nano for s in identified)
+        if identified and (started or not any(m.WhichOneof("data") for m in measured)):
+            doc: dict[str, Any] = json_format.MessageToDict(traces)
             return doc
-        # a batch of another signal, which a Collector writes into the same file when one
-        # exporter serves two pipelines: read as spans, it does not parse or holds no span's ids
-        logs = ExportLogsServiceRequest()
-        try:
-            logs.ParseFromString(body)
-        except DecodeError:
-            pass
-        else:
+        if traces is not None and not spans and not _strange(traces, UnknownFieldSet):
+            # an empty batch, whose bytes are the same whichever signal it is of
+            return {SPANS[0]: []}
+        if measured:
+            return {METRICS[0]: []}
+        logs = parsed(ExportLogsServiceRequest, body)
+        if logs is not None and any(
+            record.ListFields()
+            for resource in logs.resource_logs
+            for scope in resource.scope_logs
+            for record in scope.log_records
+        ):
             held: dict[str, Any] = json_format.MessageToDict(logs)
-            held.setdefault(LOGS[0], [])
             return held
-        try:
-            ExportMetricsServiceRequest().ParseFromString(body)
-        except DecodeError:
-            raise _not_otlp(path, "it is not OTLP protobuf") from None
-        return {METRICS[0]: []}
+        raise _not_otlp(path, _NOT_PROTOBUF)
 
     return decode
 
@@ -530,7 +575,17 @@ def _zstandard_documents(path: Path, told: Form) -> Iterator[Mapping[str, Any]]:
                 declared = zstandard.frame_content_size(frame)
                 if declared > room:
                     raise _too_long(path) if decode is None else _too_big_a_message(path)
-                batch = zstandard.ZstdDecompressor().decompress(frame, max_output_size=room + 1)
+                try:
+                    batch = zstandard.ZstdDecompressor().decompress(
+                        frame, max_output_size=room + 1
+                    )
+                except zstandard.ZstdError:
+                    # a frame that does not say its size fails here when it holds more than the
+                    # room, as a damaged one does: which, is told by unpacking up to the room
+                    with zstandard.ZstdDecompressor().stream_reader(frame) as unpacked:
+                        batch = _exactly(unpacked, room + 1)
+                    if len(batch) <= room:
+                        raise
                 if len(batch) > room:
                     raise _too_long(path) if decode is None else _too_big_a_message(path)
                 if decode is None:
