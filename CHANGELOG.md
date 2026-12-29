@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.7.1 — unreleased
+
+### Fixed
+
+- **No command Trace prints names an order it does not know.** Where it could not tell which of two
+  runs is older, `import`, `runs` and `where` still ended on a command with the two in the order of
+  their names: `fix-check after before`, `fix-check new old`. Run as printed, it answered the
+  opposite of what happened. The line now holds `OLDER` and `NEWER` in place of the names and says
+  which runs they are; run as it stands, it stops with an error. `next` under `--json` holds the
+  same line. `doctor` took its two runs in the order `trace.toml` lists their files, so it could put
+  the new version first; it now goes by when they started, and does the same where that does not
+  tell.
+- **A run of a Poisson Break hunt is not offered as a version.** `where` and `runs` ended on a
+  comparison of two faults that Break put on one agent, as an old and a new version of it. They now
+  pass over a hunt's runs, and the app's two pickers choose neither run where one of the two newest
+  is a hunt's. Two such runs are still compared when you name them.
+- **The README's first lines can be pasted.** `init` asks a question, and a terminal that hands over
+  one line at a time gave it the next command as the answer. The comparison now stands in a block of
+  its own.
+
 ## 0.7.0 — 2026-12-28
 
 ### Added
