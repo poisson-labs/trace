@@ -37,9 +37,9 @@ def test_fix_check_offers_the_ceiling_a_reliable_range_accepts(tmp_path: Path) -
 
 
 def _short_design(rng: np.random.Generator) -> tuple[list[tuple[str, int, bool]], list[tuple[str, int, bool]], float]:
-    """Two runs of 3 tries on each of 20 inputs, drawn from the guidance's own model, that fall
-    just short of a ratio the model's expected information at 3 tries reaches."""
-    from poisson_trace.survival import fit_cells, information_limit, logrank_stratified, tries_needed
+    """Two runs of 3 tries on each of 20 inputs, drawn from the guidance's own model, whose range
+    does not lie inside a size that the model's expected sums at 3 tries reach."""
+    from poisson_trace.survival import fit_cells, logrank_stratified, pooled_ratio, tries_needed
 
     while True:
         runs: list[list[tuple[str, int, bool]]] = [[], []]
@@ -51,7 +51,12 @@ def _short_design(rng: np.random.Generator) -> tuple[list[tuple[str, int, bool]]
         lr = logrank_stratified(runs[0], runs[1])
         if lr.p < 0.05 or not lr.variance > 0:
             continue
-        asked = round(information_limit(lr.variance) * 0.98, 3)
+        found = pooled_ratio(lr, alpha=0.05)
+        assert found is not None
+        _, lo, hi = found
+        if not lo or hi is None:
+            continue
+        asked = round(max(hi, 1.0 / lo) * 0.98, 3)
         needed = tries_needed(fit_cells(runs[0] + runs[1]), asked)
         if needed is not None and needed <= 3:
             return runs[0], runs[1], asked
