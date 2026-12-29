@@ -19,6 +19,28 @@
 - **The README's first lines can be pasted.** `init` asks a question, and a terminal that hands over
   one line at a time gave it the next command as the answer. The comparison now stands in a block of
   its own.
+- **`import otel` refuses a protobuf file that is not OpenTelemetry's, naming it.** In a folder of
+  traces it could be passed over and counted as a batch of logs or metrics. The refusal of a file
+  of logs or of metrics alone now says which of the two it holds, and no metric is read as a span.
+- **`import otel` says that a protobuf or Zstandard file is too big where that is what is wrong.**
+  A body of more than 256 MB was said not to be protobuf, and a Zstandard batch that does not give
+  its own size was said to be unreadable.
+- **A failed conversation takes its error type from the span above the steps that failed**, where no
+  step did. It had none, so its failure was `unclassified_error`; it is now read by the failure
+  rules as any other error, as a run made with Prove is.
+- **`import otel` says why a key finds nothing when the traces that carry it were left out.** With
+  `--episode-from` or `--outcome-from` naming a key that only traces with several roots carry, it
+  said that no row was read, or that no row has an outcome.
+- **MLflow's `null` input or output has no length.** It was measured as four characters, and every
+  such input was one case under `--case-from input`. An empty text is still 0 characters.
+- **Spans whose parents form a loop are left out of an import, and the summary says so.** A trace of
+  nothing else could become a row with no steps and no service, counted as a conversation that never
+  ended. It makes no row now, and files with no other trace are refused, naming the trace.
+- **A start that is not a time is not printed whole.** `import junit`, `import promptfoo`, `import
+  inspect` and `import openai-evals` show it where it is one short word, and else say how long it is.
+- **A refusal quotes the name of a score or a feedback**, or gives a long name's length: `gives the
+  score "a" as "high"`, where it read `gives the score a "high"`.
+- **A JSON file that holds no traces is told which keys `import otel` looks for.**
 
 ## 0.7.0 — 2026-12-28
 

@@ -634,6 +634,13 @@ def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, Any]) -> list[str]:
             "The spans hold no input or output text (the instrumentation captured no content), "
             "so the lengths are not recorded."
         )
+    loops = noted.get("loops")
+    if loops:
+        spans, where = loops
+        said.append(
+            f"The parents of {_plural(spans, 'span', 'spans')} form a loop, in {where}; those "
+            "spans are left out."
+        )
     unused = noted.get("conversation id")
     if unused:
         key, traces, values = unused
@@ -807,11 +814,15 @@ class Imported:
     text: str
 
 
-def prepare(ns: argparse.Namespace, settings: Any) -> tuple[Any, Any, list[str]]:
+def prepare(
+    given: argparse.Namespace, settings: Any
+) -> tuple[argparse.Namespace, Any, Any, list[str]]:
     """The store the import writes into, the rules and the reach of its next command, from
     the call and the config: a store name the config holds is that store; with none, the
-    config's; a run's name checked before Prove is asked anything. ``(form, (rules, budgets),
-    reach)``; ``ns.store`` is the store's path once this returns."""
+    config's; a run's name checked before Prove is asked anything. ``(ns, form,
+    (rules, budgets), reach)``, where ``ns`` holds the call's options with the store's path as
+    ``store`` and the config's field mappings as ``signals``; ``given`` is left as it was."""
+    ns = argparse.Namespace(**vars(given))
     form = settings.names_from if settings is not None else "target"
     ns.signals = dict(settings.signals) if settings is not None else {}
     rules: Sequence[Any] = ()
@@ -834,7 +845,7 @@ def prepare(ns: argparse.Namespace, settings: Any) -> tuple[Any, Any, list[str]]
         hole = import_name_refusal(ns.run)
         if hole is not None:
             raise Refusal(hole)
-    return form, (rules, budgets), reach
+    return ns, form, (rules, budgets), reach
 
 
 def usage_fault(ns: argparse.Namespace) -> str | None:
@@ -852,7 +863,7 @@ def import_run(ns: argparse.Namespace, settings: Any, folders: Sequence[str]) ->
     own options and the reader's, as the parser gives them; ``settings`` the config, or None.
     Ctrl-C after the writer may have begun raises ``look.Interrupted`` with the line that
     says what the store holds."""
-    form, (rules, budgets), reach = prepare(ns, settings)
+    ns, form, (rules, budgets), reach = prepare(ns, settings)
     _prove_present()
     found: Resolved | None = None
     if folders:

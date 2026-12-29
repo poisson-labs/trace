@@ -28,7 +28,7 @@ from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
 from poisson_trace.ingest.otel_files import loads
-from poisson_trace.ingest.rows import Refusal, Row, Run, case_id
+from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.look import why
 
 #: How a line or a document past the depth JSON is read to is refused, as every reader says it.
@@ -168,7 +168,8 @@ def _started(path: Path, spec: Mapping[str, Any]) -> tuple[datetime, bool] | Non
     try:
         at = datetime.fromisoformat(stamp)
     except ValueError:
-        raise Refusal(f'{path} holds a spec created_at that is not a time: "{stamp}"') from None
+        said = withheld(stamp) or f'"{stamp}"'
+        raise Refusal(f'{path} holds a spec created_at that is not a time: {said}') from None
     zoned = at.tzinfo is not None and at.utcoffset() is not None
     return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
