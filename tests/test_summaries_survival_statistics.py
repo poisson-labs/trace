@@ -1,27 +1,27 @@
 """TF15-S20 to TF15-S34: compare's and where's statistics (docs/how-it-decides.md says them in
 plain words).
 
-- compare's detection limit is exp((z_{1-a/2} + z_{0.8}) / sqrt(V)), V the stratified
-  log-rank's own variance, in place of Schoenfeld's d/4; its "run each version N times" is the
-  smallest number of tries per input per version whose expected V, under a per-input model fitted
-  to the two runs (seeded), reaches ((z_{1-a/2} + z_{0.8}) / ln H)^2.
-- compare prints the after-against-before hazard ratio from the log-rank's own numbers (the
-  Peto one-step estimate) with its 95% range.
+- compare's detection limit is the size of change, either way, that the stratified log-rank's own
+  sums say these tries would catch about 4 times in 5, in place of Schoenfeld's d/4; its "run each
+  version N times" is the smallest number of tries per input per version whose expected sums, under
+  a per-input model fitted to the two runs, bring that size to the one asked, and always more than
+  any input had.
+- compare prints the after-against-before hazard ratio, the failures per try still going pooled over
+  steps and inputs, with its 95% score range. The range decides *no significant difference*.
 - where's curve is the share of tries not yet failed by each step, from the Aalen-Johansen
   estimator with "finished without failing" and "timed out" as ends of their own and only capped
   tries censored; the table by kind gives each kind's share failed by the last step; the band
   resamples inputs; the median is that of the failed tries' steps, and the step by which half of
   all tries had failed is printed when reached; compare's --at rows give the same share.
 
-References: an independent statistics check (its V, limits and Peto estimates on these fixtures,
-and its per-try counts), lifelines' AalenJohansenFitter (0.30.3,
+References: an independent statistics check (its V on these fixtures, and its per-try counts),
+``compare_ratio_support`` (the limits, the ratio and its range), lifelines' AalenJohansenFitter (0.30.3,
 the dev extra) called here as the oracle, and counts over tries where nothing is censored (the
 estimator then equals them).
 """
 
 from __future__ import annotations
 
-import math
 import re
 
 import numpy as np
@@ -32,7 +32,8 @@ from conftest import (
     CS, CS_EVENTS, CS_RECORD, CS_REPLAY, SYNTH_EVENTS, TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, Row, compare,
     deaths_rows, norm, roots, span, where,
 )
-from summaries_support import draw_run, fit_cells, section, z_sum
+from compare_ratio_support import ends, limit, ratio, tables_of
+from summaries_support import draw_run, fit_cells, section
 
 
 def _json(result):  # type: ignore[no-untyped-def]
@@ -42,11 +43,10 @@ def _json(result):  # type: ignore[no-untyped-def]
 
 # ---------- compare's limit and guidance from the test's own information ----------
 
-# an independent check's V on these fixtures, and exp(2.8016 / sqrt(V)) from it; the
-# guidance by its search, settled with 2,000 draws per R (expected V at
-# 11 tries 114.437 against the target 114.025, se 0.06; at 10, 103.165; cs at 17 tries 16.658
-# against 16.336, se 0.02; at 16, 15.676)
-TAU2_LIMIT, CS_LIMIT = 1.6032831137037962, 8.070200530192018
+# an independent check's V on these fixtures; the limits by ``compare_ratio_support.limit`` on the
+# runs' own step tables, and the tries by its expected sums (tau2 at 1.3: 1.2864 at 10 tries, 1.3075
+# at 9; cs at 2: 1.9788 at 21 tries, 2.0237 at 20)
+TAU2_LIMIT, CS_LIMIT = 1.532343874253615, 16.550487713034617
 
 
 def test_tf15_s20_tau2_limit_and_guidance() -> None:
@@ -55,19 +55,20 @@ def test_tf15_s20_tau2_limit_and_guidance() -> None:
     assert c["mde_hazard_ratio"] == pytest.approx(TAU2_LIMIT, abs=1e-6)
     assert c["verdict"] == "too small to tell"
     g = c["guidance"]
-    assert g["repeats"] == 11
-    assert g["accepts_at"] == pytest.approx(1.604, abs=1e-12)
+    assert g["repeats"] == 10
+    assert g["accepts_at"] == pytest.approx(1.418, abs=1e-12)
     out = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3).out
-    assert "--max-mde-hr 1.604" in out
+    assert "--max-mde-hr 1.418" in out
     assert "Schoenfeld" not in out
 
 
-def test_tf15_s21_tau2_at_one_and_a_half_is_too_small_to_tell_and_the_ceiling_is_accepted() -> None:
+def test_tf15_s21_tau2_at_one_and_a_half_is_no_significant_difference_and_the_ceiling_is_accepted() -> None:
+    # the range, 0.838 to 1.418, lies inside 1.5 though the limit, 1.532, is above it
     loose = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.5, "--json"))["comparison"]
-    assert loose["verdict"] == "too small to tell" and loose["guidance"] is not None
-    accepted = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604, "--json"))["comparison"]
+    assert loose["verdict"] == "no significant difference" and loose["guidance"] is None
+    accepted = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418, "--json"))["comparison"]
     assert accepted["verdict"] == "no significant difference" and accepted["guidance"] is None
-    below = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.603, "--json"))["comparison"]
+    below = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.417, "--json"))["comparison"]
     assert below["verdict"] == "too small to tell"
 
 
@@ -75,17 +76,20 @@ def test_tf15_s22_cs_limit_and_guidance() -> None:
     c = _json(compare(CS, CS_RECORD, CS_REPLAY, CS_EVENTS, 2.0, "--json"))["comparison"]
     assert c["variance"] == pytest.approx(1.8, abs=1e-5)
     assert c["mde_hazard_ratio"] == pytest.approx(CS_LIMIT, abs=1e-6)
-    assert c["guidance"]["repeats"] == 17
-    assert c["guidance"]["accepts_at"] == pytest.approx(8.071, abs=1e-12)
+    assert c["guidance"]["repeats"] == 21
+    # 7 failures a side: under the floor, no size is offered
+    assert c["guidance"]["accepts_at"] is None
 
 
 @pytest.mark.parametrize("alpha", ["0.05", "0.01"])
-def test_tf15_s23_the_limit_is_the_information_formula_at_the_stated_alpha(two_run_store, alpha) -> None:  # type: ignore[no-untyped-def]
-    root = two_run_store(deaths_rows([2, 3, 5, 7, 9, 11]) + deaths_rows([4, 8], died=False, start_rep=20),
-                         deaths_rows([3, 4, 6, 9, 11, 12, 13]) + deaths_rows([5], died=False, start_rep=20))
+def test_tf15_s23_the_limit_is_the_log_rank_s_own_sums_at_the_stated_alpha(two_run_store, alpha) -> None:  # type: ignore[no-untyped-def]
+    a = {True: [2, 3, 5, 7, 9, 11, 13, 14, 15, 17] * 3, False: [4, 8, 12, 16] * 3}
+    b = {True: [3, 4, 6, 9, 11, 12, 13, 14, 16, 18] * 3, False: [5, 10, 15] * 3}
+    root = two_run_store(*(deaths_rows(run[True]) + deaths_rows(run[False], died=False, start_rep=50) for run in (a, b)))
     c = _json(compare(root, "a", "b", ["fail"], 100.0, "--alpha", alpha, "--json"))["comparison"]
     assert c["variance"] > 0
-    assert c["mde_hazard_ratio"] == pytest.approx(math.exp(z_sum(float(alpha)) / math.sqrt(c["variance"])), rel=1e-9)
+    want = limit(tables_of(*([("A", s, died) for died, steps in run.items() for s in steps] for run in (a, b))), float(alpha))
+    assert want is not None and c["mde_hazard_ratio"] == pytest.approx(want, rel=1e-9)
 
 
 def _tau2_rows(run: str) -> list[tuple[str, int, bool]]:
@@ -102,8 +106,8 @@ def test_tf15_s24_a_change_at_the_printed_limit_is_caught_about_four_times_in_fi
     """The statistics check's model fitted to the two tau2 runs (summaries_support.fit_cells), 4 tries
     per input per version, the after version's failing clock multiplied by the printed limit; 1,000
     seeded draws. Schoenfeld's 1.457 is caught 69-71% of the time there (the check: 71.3% at 4,000
-    draws) and the information-based 1.603 88.6%. Monte Carlo se at 0.8 is 0.013; the floor 0.76 is
-    4.5 se above Schoenfeld's rate and 9 below the information-based one."""
+    draws) and the printed 1.532 about 80%. Monte Carlo se at 0.8 is 0.013; the floor 0.76 is 4.5 se
+    above Schoenfeld's rate and 3 below 0.8."""
     from poisson_trace.survival import logrank_stratified
 
     limit = _json(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3, "--json"))["comparison"]["mde_hazard_ratio"]
@@ -121,8 +125,8 @@ def test_tf15_s24_a_change_at_the_printed_limit_is_caught_about_four_times_in_fi
 
 # ---------- the estimate ----------
 
-# an independent check's Peto estimate: exp(-(O_A - E_A) / V) and exp(that +- 1.96 / sqrt(V))
-PETO = {"tau2": (1.114069, 0.800735, 1.550014), "cs": (1.0, 0.232034, 4.309711)}
+# ``compare_ratio_support.ratio`` and ``.ends`` on the runs' own step tables
+RATIO = {"tau2": (1.089249, 0.838409, 1.417675), "cs": (1.0, 0.422235, 2.368349)}
 
 
 @pytest.mark.parametrize("pair,argv", [
@@ -131,7 +135,7 @@ PETO = {"tau2": (1.114069, 0.800735, 1.550014), "cs": (1.0, 0.232034, 4.309711)}
 ])
 def test_tf15_s25_compare_prints_the_after_against_before_hazard_ratio(pair, argv) -> None:  # type: ignore[no-untyped-def]
     c = _json(compare(*argv, "--json"))["comparison"]
-    h, lo, hi = PETO[pair]
+    h, lo, hi = RATIO[pair]
     assert c["hazard_ratio"] == pytest.approx(h, abs=1e-5)
     assert c["hazard_ratio_lo"] == pytest.approx(lo, abs=1e-5)
     assert c["hazard_ratio_hi"] == pytest.approx(hi, abs=1e-5)
@@ -139,15 +143,14 @@ def test_tf15_s25_compare_prints_the_after_against_before_hazard_ratio(pair, arg
     assert line in norm(compare(*argv).out)
 
 
-def test_tf15_s26_the_estimate_is_the_peto_one_step_from_the_printed_numbers(two_run_store) -> None:  # type: ignore[no-untyped-def]
-    root = two_run_store(deaths_rows([2, 3, 5, 7, 9]) + deaths_rows([4, 8, 10], died=False, start_rep=20),
-                         deaths_rows([2, 3, 4, 6, 7, 9, 10]) + deaths_rows([5], died=False, start_rep=20))
+def test_tf15_s26_the_estimate_is_the_pooled_ratio_with_its_score_range(two_run_store) -> None:  # type: ignore[no-untyped-def]
+    a = {True: [2, 3, 5, 7, 9], False: [4, 8, 10]}
+    b = {True: [2, 3, 4, 6, 7, 9, 10], False: [5]}
+    root = two_run_store(*(deaths_rows(run[True]) + deaths_rows(run[False], died=False, start_rep=20) for run in (a, b)))
     c = _json(compare(root, "a", "b", ["fail"], 100.0, "--json"))["comparison"]
-    log_h = -(c["observed_a"] - c["expected_a"]) / c["variance"]
-    half = 1.959963984540054 / math.sqrt(c["variance"])
-    assert c["hazard_ratio"] == pytest.approx(math.exp(log_h), rel=1e-9)
-    assert c["hazard_ratio_lo"] == pytest.approx(math.exp(log_h - half), rel=1e-9)
-    assert c["hazard_ratio_hi"] == pytest.approx(math.exp(log_h + half), rel=1e-9)
+    tables = tables_of(*([("A", s, died) for died, steps in run.items() for s in steps] for run in (a, b)))
+    assert c["hazard_ratio"] == pytest.approx(ratio(tables), rel=1e-9)
+    assert (c["hazard_ratio_lo"], c["hazard_ratio_hi"]) == pytest.approx(ends(tables), rel=1e-9)
     assert c["hazard_ratio"] > 1.0  # b fails earlier: after against before is above 1
 
 
