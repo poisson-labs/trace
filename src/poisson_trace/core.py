@@ -58,7 +58,6 @@ class _Refusal(look.Refused):
 
 # the verbs that read two runs, the older version's first
 _TWO_RUNS = ("compare", "fix-check", "changes")
-PLACEHOLDERS = ("OLDER", "NEWER")
 
 
 def unordered(
@@ -69,6 +68,8 @@ def unordered(
     NEWER in place of each reserved word, so that it cannot be run the wrong way round as it
     stands; ``argv`` is the verb and its words as typed (the command line's) or as rebuilt
     from the call (the API's), ``valued`` the options that take a value."""
+    from poisson_trace.names import PLACEHOLDERS, in_your_order
+
     words: list[str] = []
     replaced: list[str] = []
     place = -1  # -1 until the verb is passed; then the place of each run given
@@ -93,10 +94,10 @@ def unordered(
         i += 1
     if not replaced:
         return str(e.sentence(two=False)), (str(e.listing),)
-    runs = " and ".join(f'"{r}"' for r in e.runs)
     if len(replaced) == 2:
-        said = f"OLDER and NEWER are {runs}, in the order you know"
+        said = in_your_order(e.runs)
     else:
+        runs = " and ".join(f'"{r}"' for r in e.runs)
         said = f"{replaced[0]} is one of {runs}, as you know them"
     line = look.command("poisson-trace", *words) + f"  # {said}"
     return str(e.sentence(two=True)), (line, str(e.listing))
@@ -684,11 +685,38 @@ def _next(
     (or ``events``), and to where and compare the scenario read, unless ``whole`` asks for the
     whole runs."""
     words = (look.word(index.word_for(r)) for r in runs)
+    rest = _rest_of_next(verb, ns, extra, whole, events)
+    return look.command("poisson-trace", verb, *words, *rest)
+
+
+def _next_pair(
+    index: Any,
+    verb: str,
+    pair: Sequence[Any],
+    ns: argparse.Namespace,
+    *extra: str,
+    whole: bool = False,
+    events: Sequence[str] | None = None,
+) -> str:
+    """A next command on two runs Trace chose, the older first, or with OLDER and NEWER in their
+    place where which is older is not known (``Index.comparison``); two runs the user named keep
+    the order they were given in (``_next``)."""
+    return str(index.comparison(verb, *pair, *_rest_of_next(verb, ns, extra, whole, events)))
+
+
+def _rest_of_next(
+    verb: str,
+    ns: argparse.Namespace,
+    extra: Sequence[str],
+    whole: bool,
+    events: Sequence[str] | None,
+) -> list[str]:
+    """What a next command holds after its runs."""
     chosen = [] if whole else _scenario_words(ns, verb)
     if ns.temp_store and ns.verdicts is not None:
         # the reader's flags may leave the outcomes to this file, and are refused without it
         chosen.append(look.option("--verdicts", str(ns.verdicts)))
-    return look.command("poisson-trace", verb, *words, *_flags(ns, events), *chosen, *extra)
+    return [*_flags(ns, events), *chosen, *extra]
 
 
 def _scenario_words(ns: argparse.Namespace, verb: str) -> list[str]:
@@ -2258,7 +2286,7 @@ def runs(ns: argparse.Namespace) -> Listed:
         taken = _events_taken(events, pair or (), held_outcomes, held_declared, "fix-check")
         if pair is not None and failed is not None and (taken or not events):
             size = look.size_words("fix-check", ns.settings)
-            following = _next(
+            following = _next_pair(
                 index, "fix-check", pair, ns, *failed, "--inputs", "all", *size,
                 events=None if taken == events else taken,
             )
@@ -2654,22 +2682,26 @@ def where(ns: argparse.Namespace) -> Counted:
         following = look.command("poisson-trace", "fix-check", "--help")
     elif both_traced:
         size = look.size_words("compare", ns.settings)
-        following = _next(index, "compare", (before, run), ns, *size, whole=whole)
+        following = _next_pair(index, "compare", (before, run), ns, *size, whole=whole)
     else:
         # compare reads traces, and one of the two has none: the fix check reads the outcomes
         size = look.size_words("fix-check", ns.settings)
-        following = _next(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
+        following = _next_pair(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
     data["_how"] = (
         f"it was imported from {run.backend[len('import:') :]}"
         if run.imported
         else "it was stored without traces"
     )
+    asked = ("--inputs", "all", "--max-mde", "X")
     plain = summary.where(
         data,
         compare=(
-            _next(index, "compare", (before, run), ns, whole=whole) if both_traced else None
+            _next_pair(index, "compare", (before, run), ns, "--max-mde-hr", "X", whole=whole)
+            if both_traced
+            else None
         ),
         paired=before is not None,
+        ordered=order is None,
         passing=look.command(
             "poisson-trace",
             "where",
@@ -2680,9 +2712,9 @@ def where(ns: argparse.Namespace) -> Counted:
             *_scenario_words(ns, "where"),
         ),
         fix_check=(
-            look.command("poisson-trace", "fix-check", "OLD", this, *_flags(ns), "--inputs", "all")
+            look.command("poisson-trace", "fix-check", "OLD", this, *_flags(ns), *asked)
             if before is None
-            else _next(index, "fix-check", (before, run), ns, "--inputs", "all")
+            else _next_pair(index, "fix-check", (before, run), ns, *asked)
         ),
     )
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats

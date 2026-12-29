@@ -188,8 +188,10 @@ yes it imports them into `trace-store` beside `trace.toml` (or the store the con
 them), writes `trace.toml` once more keeping every line the agent wrote and adding the store's
 table, and ends with `next: poisson-trace doctor`; `doctor` then reads ready, and its next
 command is the first fix-check on the first pair of one tool's runs, on every input, asking
-about a 20-point drop where `[check]` sets no `max_mde`. `--yes` or `--import`
-answers yes without the question; `--no-import` leaves the files pending.
+about a 20-point drop where `[check]` sets no `max_mde`. It puts the older run first by when the
+two started, whichever file `trace.toml` lists first. Where the start times cannot tell which is
+older, the command holds `OLDER` and `NEWER` in place of the names, for you to fill in. `--yes` or
+`--import` answers yes without the question; `--no-import` leaves the files pending.
 
 ## `[[import]]`
 

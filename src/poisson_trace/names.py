@@ -97,6 +97,39 @@ class Damaged(look.Refused):
     """The names file is not one: every verb that reads names refuses it."""
 
 
+# ---------- a command that compares two runs ----------
+
+# what such a command holds in place of the runs where which of them is older is not known
+PLACEHOLDERS = ("OLDER", "NEWER")
+
+
+def cannot_tell(a: str, b: str) -> str:
+    """The sentence over a command that compares two runs whose order is not known. The two come
+    sorted, since the order they are listed in says nothing of which ran first."""
+    first, second = (look.word(w) for w in sorted((a, b)))
+    return f"Trace can't tell which of {first} and {second} is older: put the older one first."
+
+
+def in_your_order(runs: Iterable[str]) -> str:
+    """What stands after a command that holds OLDER and NEWER: which runs they are. A shell at a
+    prompt may read these words, so a name it would act on is escaped."""
+    said = ((w, escaped_word(w)) for w in runs)
+    return "OLDER and NEWER are {}, in the order you know".format(
+        " and ".join(f'"{w}"' if w == shown else shown for w, shown in said)
+    )
+
+
+def comparison(verb: str, older: str, newer: str, known: bool, *rest: str) -> str:
+    """The command that compares two runs, for every place that prints one Trace chose: the two
+    by the words that reach them, the older first; where the order is not ``known``, OLDER and
+    NEWER in their place and what they are beside it, so that run as it stands it stops with an
+    error and never answers the wrong way round."""
+    if known:
+        return look.command("poisson-trace", verb, look.word(older), look.word(newer), *rest)
+    line = look.command("poisson-trace", verb, *PLACEHOLDERS, *rest)
+    return f"{line}  # {in_your_order(sorted((older, newer)))}"
+
+
 # ---------- a name alone ----------
 
 # the characters str.splitlines breaks a line at
@@ -675,8 +708,12 @@ class Index:
         tell which is the older (``Named.before``)."""
         if older.before(newer):
             return None
-        a, b = (look.word(self.word_for(r)) for r in (older, newer))
-        return f"Trace can't tell which of {a} and {b} is older: put the older one first."
+        return cannot_tell(self.word_for(older), self.word_for(newer))
+
+    def comparison(self, verb: str, older: Named, newer: Named, *rest: str) -> str:
+        """The command that compares two runs of this store that Trace chose (``comparison``)."""
+        known = older.before(newer) is True
+        return comparison(verb, self.word_for(older), self.word_for(newer), known, *rest)
 
     # ---------- what the names file allows ----------
 

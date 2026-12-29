@@ -1162,14 +1162,15 @@ def where(
     *,
     compare: str | None,
     paired: bool,
+    ordered: bool,
     passing: str,
     fix_check: str,
 ) -> Plain:
     """where's plain parts. ``compare`` compares the run before this one on its target with this
     one, None where there is none or one of the two has no traces; ``paired``: whether there is
-    one; ``passing`` is this verb again on an outcome to choose;
-    ``fix_check`` compares the two runs' failure shares (a placeholder names the other run where
-    there is no run before)."""
+    one; ``ordered``: whether that one is known to have run before;
+    ``passing`` is this verb again on an outcome to choose; ``fix_check`` compares the two runs'
+    failure shares (a placeholder names the other run where there is no run before)."""
     run = d["run"]
     unit = unit_of(run)
     placement = run["placement"]
@@ -1185,7 +1186,7 @@ def where(
         )
         other = "" if paired else ", OLD being the other version's run"
         nxt = (
-            f"Compare its failures with another version's: `{fix_check} --max-mde X`{other}, "
+            f"Compare its failures with another version's: `{fix_check}`{other}, "
             f"{CHOOSE_X}."
         )
         return Plain(
@@ -1236,11 +1237,12 @@ def where(
                 f"(not necessarily the cause), {span}."
             )
     if compare is not None:
-        nxt = f"See whether a change moved this: `{compare} --max-mde-hr X`, {CHOOSE_X}."
+        nxt = f"See whether a change moved this: `{compare}`, {CHOOSE_X}."
     elif paired:
+        other = "The run before this one" if ordered else "The other run"
         nxt = (
-            "The run before this one has no traces, so compare their failures alone: "
-            f"`{fix_check} --max-mde X`, {CHOOSE_X}."
+            f"{other} has no traces, so compare their failures alone: "
+            f"`{fix_check}`, {CHOOSE_X}."
         )
     elif died:
         nxt = (
