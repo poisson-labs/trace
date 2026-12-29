@@ -637,6 +637,13 @@ def _otel_caveats(d: Mapping[str, Any], noted: Mapping[str, Any]) -> list[str]:
             "The spans hold no input or output text (the instrumentation captured no content), "
             "so the lengths are not recorded."
         )
+    loops = noted.get("loops")
+    if loops:
+        spans, where = loops
+        said.append(
+            f"The parents of {_plural(spans, 'span', 'spans')} form a loop, in {where}; those "
+            "spans are left out."
+        )
     unused = noted.get("conversation id")
     if unused:
         key, traces, values = unused

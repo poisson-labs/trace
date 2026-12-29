@@ -442,6 +442,8 @@ _ENTRY = re.compile(
 )
 _HEX = re.compile(r"[0-9a-fA-F]+")
 _SCOPES_SHOWN = 10
+#: The most traces a line names.
+_TRACES_SHOWN = 3
 
 
 # ---------- the command line ----------
@@ -1409,6 +1411,8 @@ class _Reading:
     not_read: int = 0
     #: of each held span with values nested too deeply to read, how many
     too_deep: dict[tuple[str, str], int] = field(default_factory=dict)
+    #: of each trace with spans whose parents form a loop, how many
+    looped: dict[str, int] = field(default_factory=dict)
 
 
 def _count_of(attrs: Mapping[str, Any], keys: Sequence[str], missed: list[int]) -> int | None:
@@ -2160,6 +2164,36 @@ class _Conversation:
         )
 
 
+def _looped(spans: Sequence[_Span]) -> set[str]:
+    """The ids of the spans of one trace that are their own ancestor: a span that names itself as
+    its parent, and those whose parents lead back to them."""
+    parents = {span.id: span.parent for span in spans}
+    seen: set[str] = set()
+    found: set[str] = set()
+    for span in spans:
+        path: dict[str, None] = {}
+        at: str | None = span.id
+        while at is not None and at in parents and at not in seen:
+            seen.add(at)
+            path[at] = None
+            at = parents[at]
+        if at in path:
+            walked = list(path)
+            found.update(walked[walked.index(at) :])
+    return found
+
+
+def _loop_said(looped: Mapping[str, int]) -> str:
+    """The traces whose spans' parents form a loop, as a line names them."""
+    named = list(looped)[:_TRACES_SHOWN]
+    more = len(looped) - len(named)
+    listed = [*named, f"{more} more"] if more else named
+    last = f" and {listed[-1]}" if len(listed) > 1 else ""
+    return ("trace " if len(looped) == 1 else "traces ") + ", ".join(
+        listed[:-1] if last else listed
+    ) + last
+
+
 def _traces(reading: _Reading) -> list[_Trace]:
     """The traces that are a conversation, or part of one: each with its root by the rules
     above. A trace with two spans without a parent is left out and counted."""
@@ -2170,6 +2204,14 @@ def _traces(reading: _Reading) -> list[_Trace]:
     out: list[_Trace] = []
     for trace_id in sorted(grouped):
         spans = sorted(grouped[trace_id], key=lambda s: (s.start, s.id))
+        looped = _looped(spans)
+        if looped:
+            reading.looped[trace_id] = len(looped)
+            # Prove keeps no span of a loop, and is never handed these
+            counts["spans Prove dropped"] += len(looped)
+            spans = [span for span in spans if span.id not in looped]
+            if not spans:
+                continue
         ids = {span.id for span in spans}
         parentless = [span for span in spans if span.parent is None]
         tops = [span for span in spans if span.parent is not None and span.parent not in ids]
@@ -2843,7 +2885,14 @@ def read(ns: argparse.Namespace) -> Run:
     )
     counts["attribute keys left out"] = len(reading.left_out)
     counts["values not read"] = sum(s.not_read for s in reading.spans.values()) + reading.not_read
-    conversations = _conversations(_traces(reading), reading)
+    traces = _traces(reading)
+    if not traces and reading.looped:
+        others = "; the other traces have several roots" if counts["several roots"] else ""
+        raise Refusal(
+            f"the spans' parents form a loop in {_loop_said(reading.looped)}{others}, so no "
+            "conversation can be read and there is no run to write"
+        )
+    conversations = _conversations(traces, reading)
     counts["conversations"] = len(conversations)
     outcome_key = how.outcome_key
     if outcome_key is not None and outcome_key not in reading.carried:
@@ -2928,6 +2977,8 @@ def read(ns: argparse.Namespace) -> Run:
     unused = _unused_id(reading)
     if unused is not None:
         noted["conversation id"] = unused
+    if reading.looped:
+        noted["loops"] = sum(reading.looped.values()), _loop_said(reading.looped)
     return Run(
         name=ns.run,
         tool=TOOL,

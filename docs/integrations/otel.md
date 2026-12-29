@@ -173,7 +173,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   its name, in a folder too, and so do files that hold no span between them.
 - **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
   root spans started. A trace with two spans that have no parent is left out and counted,
-  since Trace cannot tell which one the conversation is.
+  since Trace cannot tell which one the conversation is. Spans whose parents form a loop, such
+  as one that names itself as its parent, are left out too, and the summary says how many and in
+  which traces.
 - **A simulated user's turns.** Where a simulated user plays the customer, its turns are not
   the agent's work. A span named `simulated_user.turn` that carries `poisson.simulated_user`
   with the boolean value true is such a turn; `demo.simulated_user` is the older name of the
