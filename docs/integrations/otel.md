@@ -168,7 +168,9 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   JSON Lines and protobuf streams are read a record at a time. One JSON document is read
   whole, and one of more than 256 MB is refused: write JSON Lines instead. A line of JSON
   Lines is held to the same 256 MB, in a file and in a Collector's compressed batch; the line
-  ending is not counted. Phoenix's span export is read too.
+  ending is not counted. Phoenix's span export is read too. Batches of logs or metrics beside
+  the traces are skipped and counted. A file that is not OpenTelemetry's refuses the import by
+  its name, in a folder too, and so do files that hold no span between them.
 - **Conversations.** One row a conversation. Repeats of a case are numbered in the order their
   root spans started. A trace with two spans that have no parent is left out and counted,
   since Trace cannot tell which one the conversation is.

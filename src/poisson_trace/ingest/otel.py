@@ -2048,9 +2048,13 @@ def _new_reading(how: _How) -> _Reading:
     )
 
 
+#: The signals a file may hold beside traces, or in their place.
+_OTHER_SIGNALS = (("logs", otel_files.LOGS), ("metrics", otel_files.METRICS))
+
+
 def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[str, str], ...]]:
     reading = _new_reading(how)
-    other = False
+    other: set[str] = set()
     for path in paths:
         if otel_files.form(path) is None:
             raise otel_files.not_read(path)
@@ -2058,9 +2062,9 @@ def _read_files(paths: Sequence[Path], how: _How) -> tuple[_Reading, tuple[dict[
         for doc in otel_files.documents(path):
             if not _read_document(doc, reading):
                 reading.counts["log and metric batches skipped"] += 1
-                other = other or any(k in doc for k in (*otel_files.LOGS, *otel_files.METRICS))
+                other |= {word for word, keys in _OTHER_SIGNALS if any(k in doc for k in keys)}
     if not reading.seen:
-        what = "OpenTelemetry logs or metrics and no span" if other else "no span"
+        what = f"OpenTelemetry {' and '.join(sorted(other))} and no span" if other else "no span"
         where = str(paths[0]) if len(paths) == 1 else "the files"
         verb = "holds" if len(paths) == 1 else "hold"
         raise Refusal(f"{where} {verb} {what}; this reader reads traces")
