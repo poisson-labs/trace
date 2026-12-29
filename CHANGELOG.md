@@ -1,9 +1,20 @@
 # Changelog
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-28
 
 ### Added
 
+- **The answer is on the screen when a long report ends.** At a terminal, `fix-check`, `compare`,
+  `where` and `changes` print their first line once more just above `next:`. Piped output, files
+  and `--json` are unchanged.
+- **`runs` and `import` end on a `fix-check` line that runs as printed.** With two runs of the same
+  inputs in the store, the line names both, the older first. `runs` prints it where no run listed
+  has traces and the failures are known: named, or the import's own. It leaves out a failure that
+  neither run carries.
+- **Trace says which of two runs is older only where their start times tell.** A start with no time
+  zone, or read from a file's name, may be hours off, and a file's own time says nothing of when a
+  run ran. There `runs`, `import` and `where` say that the order is not known, and `fix-check` no
+  longer says that the new run started first. An import records whether its start had a zone.
 - **A row says which service, version and environment its conversation ran in.** The record of an
   imported row, `poisson.trace-signals/1`, gains `service_name`, `service_namespace`,
   `service_version` and `deployment_environment`, read where the conversation started. `import
@@ -20,17 +31,6 @@
 - **The service and the memory calls change nothing a command prints**, but for that count of keys
   left out. A store an earlier version wrote reads as it did and holds none of these until its files
   are imported again.
-- **The answer is on the screen when a long report ends.** At a terminal, `fix-check`, `compare`,
-  `where` and `changes` print their first line once more just above `next:`. Piped output, files
-  and `--json` are unchanged.
-- **`runs` and `import` end on a `fix-check` line that runs as printed.** With two runs of the same
-  inputs in the store, the line names both, the older first. `runs` prints it where no run listed
-  has traces and the failures are known: named, or the import's own. It leaves out a failure that
-  neither run carries.
-- **Trace says which of two runs is older only where their start times tell.** A start with no time
-  zone, or read from a file's name, may be hours off, and a file's own time says nothing of when a
-  run ran. There `runs`, `import` and `where` say that the order is not known, and `fix-check` no
-  longer says that the new run started first. An import records whether its start had a zone.
 
 ### Fixed
 
@@ -61,8 +61,8 @@
 - **The import lines for a folder of two tools' files can be run.** There is one for each file, with
   the flags its tool needs and the config file you named. A word in capitals is yours to fill in.
 - **A line Trace prints to run next names each run in a way the command takes**: a run whose name
-  opens with a dash by its number, such a folder as `./-old`. `where --scenario` compares the whole
-  runs where the run before has no such scenario.
+  opens with a dash by its number, such a folder as `./-old`. After `where --scenario`, it compares
+  the whole runs where the run before has no such scenario.
 - **Two copies of one span that differ give the same row whatever order the files are read in.**
 - **An empty `error.type` no longer hides the exception's type** on a row, a tool call or a memory
   call. With no exception either, the type is null.
@@ -73,7 +73,7 @@
   that takes these words now refuses them, as it did for a file's own time: name the two runs, or
   import them again with `--started`. The app's two pickers then choose neither run.
 - **`changes` and `fix-check` say when an input their table leaves out still fails.** The table
-  stops at ten inputs, by how much each changed, so the ones that fail in both versions were cut.
+  stops at ten inputs, the clearest changes first, so the ones that fail in both versions were cut.
   The line under it now counts those that failed in the new version and gives the command that
   lists every input.
 - **`where` ends on a command that runs when the run before it has no traces.** It ended on
@@ -94,6 +94,8 @@
 
 ### Changed
 
+- **Saved verdict ids change.** Saved verdict ids carry Trace's major.minor version, so every
+  id saved by 0.6.2 has a new one when the verdict is saved again by this version.
 - **`compare` names tries cut off at the step limit as a cause**, beside timeouts and shorter
   passing tries: where the shares differ by more than 5 in 100, and the version with more of them
   is the one that reads as failing less often. A failure past the limit is not seen.
