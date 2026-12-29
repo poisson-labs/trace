@@ -342,6 +342,10 @@ error. They cannot tell where one is only a file's own time, where both are one 
 one was read with no zone, or from a file's name, and the two are within about a day of each
 other. The lines `import`, `where` and `doctor` end on do the same.
 
+A run that Poisson Break stored as part of a hunt is a fault put on an agent, not a version of
+it. `runs` and `where` offer no comparison with one. Name two such runs yourself and `fix-check`
+compares them.
+
 ## `poisson-trace name`
 
 `name` gives a run a name of yours, takes one back, or lists them. The names are kept in `trace-names.toml` at the store's root ([the config page](config.md)).

@@ -398,6 +398,8 @@ class Named:
     slack: tuple[timedelta, timedelta] | None = (timedelta(0), timedelta(0))
     # the name it was given when it was swept, if it has one a verb can take
     swept: str | None = None
+    # whether Poisson Break stored it as part of a hunt: a fault put on an agent, not a version
+    hunt: bool = False
 
     @property
     def target(self) -> str:
@@ -687,13 +689,17 @@ class Index:
     ) -> tuple[Named, Named] | None:
         """``run`` and the newest other complete run that ran one of its inputs, of its own target
         where one is, the older first by their start times; None where no run shares an input. An
-        import pairs only with an import of the same tool: two tools' files are not two versions."""
+        import pairs only with an import of the same tool: two tools' files are not two versions.
+        Nor is a hunt's run a version, so it pairs with none."""
+        if run.hunt:
+            return None
         mine = inputs(run)
         ranked = self.complete
         others = [
             r
             for r in ranked
             if r.run_id != run.run_id
+            and not r.hunt
             and (r.target_id == run.target_id or not (r.imported or run.imported))
         ]
         others.sort(key=lambda r: (r.target_id != run.target_id, r.target != run.target))
@@ -770,6 +776,18 @@ def _started_from(manifest: Any) -> str | None:
     return word if isinstance(word, str) else None
 
 
+# what Poisson Break writes in the manifest of every run a hunt stores
+_HUNT_MARK = ("poisson_break_version", "hunt", "stage")
+
+
+def _of_a_hunt(manifest: Any) -> bool:
+    """Whether Poisson Break stored a run as part of a hunt, by its mark and never by a name."""
+    environment = getattr(manifest, "environment", None)
+    return isinstance(environment, Mapping) and all(
+        isinstance(environment.get(key), str) for key in _HUNT_MARK
+    )
+
+
 def unzoned(manifest: Any) -> bool:
     """Whether a run's recorded start is a time with no zone, which may be hours off."""
     slack = _slack(manifest)
@@ -840,6 +858,7 @@ def index(
                 started_from=_started_from(manifest),
                 slack=_slack(manifest),
                 swept=swept_name(manifest),
+                hunt=_of_a_hunt(manifest),
             )
         )
     runs.sort(key=lambda r: (r.started, r.run_id))

@@ -781,13 +781,19 @@ def _above_next(c: Counted) -> str:
 
 
 def _run_before(index: Any, run: Any) -> Any | None:
-    """The complete run of the same target that started just before ``run``."""
+    """The complete run of the same target that started just before ``run``, passing over the runs
+    of a hunt; none before a hunt's own run, which is a fault put on an agent and no version."""
+    if run.hunt:
+        return None
     order = list(reversed(index.runs))
     at = next((i for i, r in enumerate(order) if r.run_id == run.run_id), None)
     if at is None:
         # a run whose start Prove's record does not give has no place in the order
         return None
-    return next((r for r in reversed(order[:at]) if r.complete and r.target == run.target), None)
+    return next(
+        (r for r in reversed(order[:at]) if r.complete and not r.hunt and r.target == run.target),
+        None,
+    )
 
 
 def _holds_scenario(store: Any, run: Any, name: str) -> bool:
@@ -2702,6 +2708,7 @@ def where(ns: argparse.Namespace) -> Counted:
         ),
         paired=before is not None,
         ordered=order is None,
+        hunt=run.hunt,
         passing=look.command(
             "poisson-trace",
             "where",
@@ -4569,6 +4576,15 @@ def not_ordered(store: Any, form: str = "target") -> list[str]:
     except names.Unordered as e:
         return e.runs
     return []
+
+
+def of_a_hunt(store: Any, form: str = "target") -> frozenset[str]:
+    """The ids of the runs that Poisson Break stored as part of a hunt, which are no versions."""
+    from poisson_trace import names
+
+    opened, held = _open(str(store))
+    index = names.index(opened, held, str(store), form=form)
+    return frozenset(r.run_id for r in index.runs if r.hunt)
 
 
 def saved_verdicts(store: Any) -> list[SavedVerdict]:

@@ -1157,20 +1157,29 @@ def _scenario_word(d: Mapping[str, Any]) -> str:
     return escaped_word(str(d["scenario"]["name"]))
 
 
+# what where says next of a run of a hunt, whose neighbours are other faults on the same agent
+OF_A_HUNT = (
+    "This run is part of a Break hunt, so it is not a version to compare. To compare it with a "
+    "run you choose, `poisson-trace fix-check --help` says how."
+)
+
+
 def where(
     d: Mapping[str, Any],
     *,
     compare: str | None,
     paired: bool,
     ordered: bool,
+    hunt: bool,
     passing: str,
     fix_check: str,
 ) -> Plain:
     """where's plain parts. ``compare`` compares the run before this one on its target with this
     one, None where there is none or one of the two has no traces; ``paired``: whether there is
-    one; ``ordered``: whether that one is known to have run before;
-    ``passing`` is this verb again on an outcome to choose; ``fix_check`` compares the two runs'
-    failure shares (a placeholder names the other run where there is no run before)."""
+    one; ``ordered``: whether that one is known to have run before; ``hunt``: whether this run is
+    part of a Break hunt, which is no version to compare; ``passing`` is this verb again on an
+    outcome to choose; ``fix_check`` compares the two runs' failure shares (a placeholder
+    names the other run where there is no run before)."""
     run = d["run"]
     unit = unit_of(run)
     placement = run["placement"]
@@ -1185,7 +1194,7 @@ def where(
             f"no {unit}s."
         )
         other = "" if paired else ", OLD being the other version's run"
-        nxt = (
+        nxt = OF_A_HUNT if hunt else (
             f"Compare its failures with another version's: `{fix_check}`{other}, "
             f"{CHOOSE_X}."
         )
@@ -1249,6 +1258,8 @@ def where(
             f"Before blaming that step, see where passing tries stop too: `{passing}`, naming an "
             f"outcome other than {or_list(events)} (init lists a store's outcomes)."
         )
+    elif hunt:
+        nxt = OF_A_HUNT
     else:
         nxt = (
             f"If {or_list(events)} {'is' if len(events) == 1 else 'are'} the failure you meant, "
