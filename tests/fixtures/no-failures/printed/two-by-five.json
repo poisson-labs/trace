@@ -94,7 +94,11 @@
     "lo": -0.2991450484195441,
     "hi": 0.2991450484195441,
     "variance": 0.0,
-    "interval": "stratified Miettinen-Nurminen score interval, Mantel-Haenszel weights"
+    "interval": "stratified Miettinen-Nurminen score interval, Mantel-Haenszel weights",
+    "reliable": false,
+    "rough": [
+      "fewer than 3 inputs"
+    ]
   },
   "by_input": {
     "moved": 0,
@@ -122,6 +126,7 @@
     "inputs": null,
     "accepts_at": null
   },
+  "decided_by": "limit",
   "changes": {
     "tested": 2,
     "flagged": 0,
