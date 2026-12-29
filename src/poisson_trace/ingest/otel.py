@@ -1113,10 +1113,10 @@ def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
     """MLflow's own input or output, which it writes as JSON text: the text it encodes, or
     the JSON of any other value. Text that is not JSON (plain text, an empty text, text cut
     short) is measured as it was written, and so is JSON nested more than ``_DEPTH`` levels
-    deep, counted before it is decoded, which is also noted for the count of values not read."""
-    if key not in attrs:
-        return None
-    value = attrs[key]
+    deep, counted before it is decoded, which is also noted for the count of values not read.
+    JSON's ``null``, which MLflow writes for a function that returned None, and an attribute with
+    no value are no text: not recorded, which is not an empty answer."""
+    value = attrs.get(key)
     if isinstance(value, str):
         try:
             value = otel_files.loads(value, _DEPTH)
@@ -1125,6 +1125,8 @@ def _mlflow_text(attrs: Mapping[str, Any], key: str) -> tuple[int, str] | None:
         except RecursionError:
             _deep_texts.add(id(value))
             return _measured(value)
+    if value is None:
+        return None
     if isinstance(value, str):
         return _measured(value)
     return _measured(json.dumps(value))

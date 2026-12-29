@@ -471,7 +471,8 @@ form a model call's token counts are read from `mlflow.chat.tokenUsage` and its 
 `mlflow.spanInputs` and `mlflow.spanOutputs`, are JSON text: their length, and the key
 `--case-from input` makes, are those of the text the JSON holds, or of the JSON of any other
 value it holds. A value that is not JSON, such as plain text, an empty text or text cut short,
-is measured as it was written.
+is measured as it was written. JSON's `null`, which MLflow writes where a function was given or
+returned nothing, is no text: its length is not recorded, and it is not an empty answer.
 
 ### CrewAI
 
