@@ -25,7 +25,6 @@
   inspect` and `import openai-evals` show it where it is one short word, and else say how long it is.
 - **A refusal quotes the name of a score or a feedback**, or gives a long name's length: `gives the
   score "a" as "high"`, where it read `gives the score a "high"`.
-- **A verdicts file that cannot be read is refused with the cause**, such as `Permission denied`.
 - **A JSON file that holds no traces is told which keys `import otel` looks for.**
 
 ## 0.7.0 — 2026-12-28

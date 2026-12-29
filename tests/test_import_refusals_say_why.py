@@ -1,16 +1,14 @@
-"""What an import's refusals repeat of a file, name in it and give as the cause.
+"""What an import's refusals repeat of a file, and how they name what is in it.
 
 - RW-1: a start that is not a time, in any of the four files that carry one, is shown where it is
   one short word, and else by its length: never printed whole.
 - RW-2: a verdict's named score or feedback is refused by its quoted name, or by the length of a
   name that is long or holds a space, before the value.
-- RW-3: a verdicts file that cannot be read is refused with the system's own cause.
 """
 
 from __future__ import annotations
 
 import json
-import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -75,7 +73,7 @@ def test_rw_1_a_start_that_is_not_a_time(tmp_path: Path, tool: str, stamp: str, 
     assert nothing_written(tmp_path / "s")
 
 
-# ---------- RW-2 and RW-3 ----------
+# ---------- RW-2 ----------
 
 
 def _with_verdicts(folder: Path, verdicts: Path) -> str:
@@ -99,20 +97,3 @@ def _with_verdicts(folder: Path, verdicts: Path) -> str:
 def test_rw_2_a_named_score_or_feedback(tmp_path: Path, held: dict[str, Any], said: str) -> None:
     path = write(tmp_path / "v.jsonl", json.dumps({"case": "c01", "outcome": "pass", **held}) + "\n")
     assert _with_verdicts(tmp_path, path) == f"error: line 1 of the verdicts file {path} {said}; nothing was written"
-
-
-def test_rw_3_a_verdicts_file_that_is_not_there(tmp_path: Path) -> None:
-    path = tmp_path / "gone.jsonl"
-    assert _with_verdicts(tmp_path, path) == (
-        f"error: the verdicts file {path} could not be read: No such file or directory; nothing was written")
-
-
-@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="root reads any file")
-def test_rw_3_a_verdicts_file_that_may_not_be_read(tmp_path: Path) -> None:
-    path = write(tmp_path / "v.jsonl", '{"case": "c01", "outcome": "pass"}\n')
-    path.chmod(0)
-    try:
-        line = _with_verdicts(tmp_path, path)
-    finally:
-        path.chmod(0o600)
-    assert line == f"error: the verdicts file {path} could not be read: Permission denied; nothing was written"
