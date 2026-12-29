@@ -6,7 +6,9 @@ worse, which failure kinds grew, and whether it is real or noise, from the resul
 already has in LangSmith, Braintrust or Weave.
 
 - TF5-40: the first screen is everything above the first ``---``: the title ``# Poisson
-  Trace``; the three commands in one block, in order (``pip install poisson-trace``,
+  Trace``; the three commands in order, the first two in one block and the third in a block of
+  its own after a line that says ``init`` asks a question first, since a shell pasting all three
+  would give ``init`` the third as its answer (``pip install poisson-trace``,
   ``poisson-trace init``, ``poisson-trace fix-check previous latest --inputs all --max-mde
   0.2``: a fix check takes the two runs it compares, which inputs to compare and the size
   asked about, and has no default for any of them, so nothing shorter runs as shown);
@@ -107,10 +109,12 @@ def _shows(verbs: tuple[str, ...], heading: str) -> list[list[list[str]]]:
 def test_tf5_40_the_first_screen() -> None:
     first = _first_screen()
     assert first.startswith("# Poisson Trace\n"), first[:40]
-    lines = [line.strip() for line in first.split("\n")]
+    paragraphs = [[line.strip() for line in part.split("\n")] for part in first.split("\n\n")]
     three = ["pip install poisson-trace", "poisson-trace init", "poisson-trace fix-check previous latest --inputs all --max-mde 0.2"]
-    at = lines.index(three[0]) if three[0] in lines else -1
-    assert at >= 0 and lines[at:at + 3] == three, "the three commands, in one block, in order"
+    at = paragraphs.index(three[:2]) if three[:2] in paragraphs else -1
+    assert at >= 0 and paragraphs[at + 2] == three[2:], "the three commands in order, the comparison in a block of its own"
+    said = " ".join(paragraphs[at + 1])
+    assert "`init`" in said and "asks" in said and "question" in said, said
     ran = [" ".join(command) for command in trace_commands(TEXT)]
     assert any(command == "init" or command.startswith("init ") for command in ran), "and the page runs init"
     assert three[2].removeprefix("poisson-trace ") in ran, "and the page runs that fix check, word for word"
