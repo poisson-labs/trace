@@ -7,8 +7,6 @@
 - A try counts only up to its last step. Where the passing tries ended sooner in the version that
   reads as failing more often (or later in the one that reads as failing less often), or one run
   timed out more, the answer says that alone can cause the result; where neither is so it does not.
-- The hazard ratio is a one-step estimate. Where, counting each step by its failures, more than one
-  in ten of the tries still going fail at a step, a line says to read it as a rough figure.
 - The table by kind counts the failures its own test read: those on the inputs both runs hold.
 - One input and one try are spoken of in the singular.
 """
@@ -151,40 +149,6 @@ def test_the_same_lengths_and_timeouts_name_no_other_cause(tmp_path: Path) -> No
 def test_a_result_that_is_no_difference_names_no_cause() -> None:
     out = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3).out
     assert first_line(out)[0] != "different" and ALONE not in out
-
-
-# ---------- the ratio ----------
-
-
-def _rough(out: str) -> list[str]:
-    return [c for c in caveats(out) if "as a rough figure" in c]
-
-
-def test_a_ratio_where_many_fail_at_one_step_is_called_rough(shorter: Path) -> None:
-    out = _said(shorter)[2]
-    ratio = compare(shorter, "a", "b", ("fail",), 1.5, "--json").json()["comparison"]["hazard_ratio"]
-    (line,) = _rough(out)
-    assert line.startswith(f"Read the {ratio:.2f} as a rough figure. At a step where tries fail, about ")
-    assert line.endswith(" in 100 of the tries still going fail at once, and that many can make the change look bigger than it is.")
-
-
-@pytest.mark.parametrize(("passing", "rough"), [(8, True), (9, False), (10, False)])
-def test_the_line_starts_above_one_in_ten(tmp_path: Path, passing: int, rough: bool) -> None:
-    # one try in nine, one in ten (which is not more than one in ten), one in eleven, all at step 1
-    root = _pair(tmp_path / "st", *[_rows([(1, "fail"), *[(2, "ok")] * passing])] * 2)
-    assert bool(_rough(_said(root)[2])) is rough
-
-
-def test_the_steps_are_weighed_by_their_failures(tmp_path: Path) -> None:
-    # nine fail of a hundred at step 1, then the one left at the last step fails: 0.9 of the weight at 0.09
-    tries: list[Try] = [*[(1, "fail")] * 9, *[(2, "ok")] * 90, (3, "fail")]
-    root = _pair(tmp_path / "st", *[_rows(tries)] * 2)
-    (line,) = _rough(_said(root)[2])
-    assert "about 18 in 100" in line
-
-
-def test_a_long_run_with_few_failures_a_step_has_no_such_line() -> None:
-    assert _rough(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3).out) == []
 
 
 # ---------- the table by kind ----------
