@@ -243,7 +243,8 @@ poisson-trace import otel ( FILE [FILE ...] | FOLDER ) --store ROOT --run NAME
   Prove swept prints the name as written.
 - **Errors.** Set only on a conversation that failed, and read only from the spans that are not
   a simulated user's: the `error.type` of the last root span among them, else the type of its
-  `exception` event, else the same of the last step that failed. An `error.type` that is empty
+  `exception` event, else the same of the last step that failed; where no step failed, of the
+  span whose kind is read, below. An `error.type` that is empty
   or only spaces names none. Never a message or a stack trace. A conversation that failed with
   no error type takes one from its last model call's finish reason: `content_filter`, or
   `max_tokens` where the reason is `length`. The kind of the step that failed, which a

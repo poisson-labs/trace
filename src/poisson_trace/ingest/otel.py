@@ -2661,6 +2661,10 @@ def _row(
         if error_type is None and leaf is not None:
             error_type = leaf.error_type
             typed_by = None if error_type is None else leaf
+        if error_type is None and leaf is None and chosen is not None:
+            # no step failed: the span whose kind is read below, as a run Prove swept is read
+            error_type = chosen.error_type
+            typed_by = None if error_type is None else chosen
         if error_type is None and model_calls:
             error_type = _FINISH_WORD.get(model_calls[-1].finish or "")
         # the step it failed at: the last step that ended in error, else the span read for the
