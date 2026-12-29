@@ -89,18 +89,20 @@ def test_tr34_golden_comparison() -> None:
     assert c["variance"] == pytest.approx(35.223, abs=1e-3)
     assert c["statistic"] == pytest.approx(0.411, abs=1e-3)
     assert c["p"] == pytest.approx(0.5215, abs=1e-3)
-    # from the log-rank's information: exp((z_0.975 + z_0.8) / sqrt(V)) = 1.603
-    assert c["mde_hazard_ratio"] == pytest.approx(1.603, abs=1e-3)
+    # failures per try still going, pooled over steps and inputs, with its score range
+    assert (c["hazard_ratio"], c["hazard_ratio_lo"], c["hazard_ratio_hi"]) == pytest.approx((1.089, 0.838, 1.418), abs=1e-3)
+    # the size these tries would catch about 4 times in 5, by the log-rank's own sums
+    assert c["mde_hazard_ratio"] == pytest.approx(1.532, abs=1e-3)
     assert c["verdict"] == "too small to tell"
     assert "earlier in B" in c["direction"]
     md_tight = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3)
     assert md_tight.code == 0 and "too small to tell" in md_tight.out  # a result exits 0, too small to tell included
     assert "unpaired" in md_tight.out
-    loose = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604)
+    loose = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418)
     assert loose.code == 0, loose.text
     assert "no significant difference" in loose.out
-    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604, "--json").json()["comparison"]["verdict"] == "no significant difference"
-    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.5, "--json").json()["comparison"]["verdict"] == "too small to tell"
+    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418, "--json").json()["comparison"]["verdict"] == "no significant difference"
+    assert compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.417, "--json").json()["comparison"]["verdict"] == "too small to tell"
     per = tight.json()["per_cause"]
     assert [(r["cause"], r["deaths_a"], r["deaths_b"]) for r in per] == [("llm", 110, 112)]
     assert per[0]["statistic"] == pytest.approx(0.411, abs=1e-3)
