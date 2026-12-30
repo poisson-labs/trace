@@ -154,7 +154,7 @@ MAIN_FAST: dict[str, str] = {
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5":
         "ded988a65e0cc53d3c05e79d635014947e74113ab6f47f9742a6f1090bdf96ca",
     "fix-check openai-evals-old openai-evals-new --event missed --inputs all --max-mde 0.5 --json":
-        "09fa6872d67e0de32fa433a4072e1214138839a56b60143846c834bfb114f7cb",
+        "f93a6d9261f95b6ffb8f98c1b7d269a25b5ba252c3c38c778117a792ed51ef1b",
     "changes openai-evals-old openai-evals-new --event missed":
         "cbb486af1adee7f3bb7f47bd628c4cfd684bbe17140814c120c2275b3bd79b44",
     "changes openai-evals-old openai-evals-new --event missed --json":
