@@ -82,7 +82,7 @@
   the range is bounded. Where it does not settle, the command prints `error: the range of this
   ratio could not be worked out` with what to try, exits 3, and prints and saves nothing else.
 
-## 0.7.1 — unreleased
+## 0.7.1 — 2026-12-30
 
 ### Fixed
 
