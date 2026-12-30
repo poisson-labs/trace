@@ -344,8 +344,8 @@ print(r.to_markdown().splitlines()[1])
 ```
 
 ```text
-.poisson/artifacts/where/9bc3cb0318330bb1
-  saved  where 9bc3cb031833
+.poisson/artifacts/where/9ef1195ed9d66a57
+  saved  where 9ef1195ed9d6
 ```
 
 ## api.load_bundle
