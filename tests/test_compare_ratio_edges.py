@@ -207,7 +207,10 @@ def test_cr_18_the_fix_check_with_no_range_gives_no_reason_and_names_the_limit(t
      "with a 95% range of 0.88 to 1.50004 times (counting tries as independent). That range still reaches a 1.5-fold rise."),
     (OVER, 1.4, "no significant difference (p = 0.855); the 95% range, 0.715 to 1.320, lies inside 0.714 to 1.4",
      "with a 95% range of 0.715 to 1.32 times (counting tries as independent). A 1.4-fold change, either way, lies outside it."),
-], ids=["a hair under the fall", "a hair over the rise", "a hair inside the fall"])
+    # the fall's fraction is 0.8, which two decimals print whole: an end under it is not printed as 0.80
+    ([(58, 120, 60, 120)], 1.25, "too small to tell: the 95% range, 0.799 to 1.341, does not lie inside 0.800 to 1.25, which was asked for",
+     "with a 95% range of 0.799 to 1.34 times (counting tries as independent). That range still reaches a 1.25-fold change either way."),
+], ids=["a hair under the fall", "a hair over the rise", "a hair inside the fall", "a hair under a fraction of two decimals"])
 def test_cr_21_an_end_a_hair_from_the_size_asked_is_printed_on_its_own_side(stores: Stores, tables: list[Table], size: float, bold: str, answer: str) -> None:
     out = _report(stores(tables), size)
     assert bold_line(out) == bold
@@ -318,10 +321,93 @@ def test_cr_23_both_ends_of_the_drawn_range_are_on_the_chart(tmp_path: Path, tab
     x1, x2 = (float(v) for v in re.search(r'<line class="line after" x1="(-?[\d.]+)" x2="(-?[\d.]+)"', drawn).groups())  # type: ignore[union-attr]
     assert LEFT <= x1 <= x2 <= RIGHT, (x1, x2)
     assert ("◀" in drawn, "▶" in drawn) == (arrow == "◀", arrow == "▶")
+    # the end there is none of is the chart's edge; the other lies where its number falls on the axis
     if arrow == "◀":
-        assert x1 == LEFT and x2 == RIGHT
+        assert x1 == LEFT and x2 < RIGHT
     if arrow == "▶":
-        assert x1 == LEFT and x2 == RIGHT
+        assert LEFT < x1 and x2 == RIGHT
+
+
+def _chart(root: Path, tables: list[Table]) -> str:
+    _stored(root / "st", tables)
+    got = compare(root / "st", "a", "b", ["fail"], 1.5, "--out", str(root / "bundle"))
+    assert got.code == 0, got.text
+    return (root / "bundle" / "charts" / "hazard-ratio.svg").read_text(encoding="utf-8")
+
+
+def _ticks(drawn: str) -> list[str]:
+    return re.findall(r'<text class="dimt" x="[\d.]+" y="98.0" text-anchor="middle">([\d.]+)</text>', drawn)
+
+
+@pytest.mark.parametrize(("tables", "ticks", "at"), [
+    ([(60, 60, 1, 60)], ["0.001", "0.01", "0.1", "1", "2"], "inside"),
+    (TINY, ["0.0001", "0.001", "0.01", "0.1", "1", "2"], "inside"),
+    ([(1, 1000, 1000, 1000)], ["0.5", "1", "10", "100", "1000", "10000"], "inside"),
+    (HUGE, ["0.5", "1", "10", "100", "1000", "10000"], "right"),
+    (swapped(HUGE), ["0.0001", "0.001", "0.01", "0.1", "1", "2"], "left"),
+], ids=["0.017", "0.005", "1,000", "55 million", "under 0.0001"])
+def test_cr_23_a_ratio_far_from_1_is_marked_on_the_chart_within_its_range(tmp_path: Path, tables: list[Table], ticks: list[str], at: str) -> None:
+    drawn = _chart(tmp_path, tables)
+    x1, x2 = (float(v) for v in re.search(r'<line class="line after" x1="(-?[\d.]+)" x2="(-?[\d.]+)"', drawn).groups())  # type: ignore[union-attr]
+    mark = float(re.search(r'<circle class="mark after" cx="(-?[\d.]+)"', drawn).group(1))  # type: ignore[union-attr]
+    # the range has a length, the mark is on it, and both are on the chart
+    assert LEFT <= x1 < x2 <= RIGHT, (x1, x2)
+    assert x1 <= mark <= x2, (x1, mark, x2)
+    assert (mark == LEFT, mark == RIGHT) == (at == "left", at == "right")
+    # the axis reaches the ratio by tens, with its two ends
+    assert _ticks(drawn) == ticks
+    # the ratio's number is written over the mark, and inward from an edge
+    over = re.search(r'<text class="label after" x="(-?[\d.]+)" y="50.0"(?: text-anchor="(\w+)")?>[▲▼] ', drawn)
+    assert over is not None and float(over.group(1)) == mark
+    assert over.group(2) == {"inside": "middle", "left": None, "right": "end"}[at]
+    # a size and its fraction stand too close on such an axis for a label each: they share one
+    assert ">asked 0.667 and 1.5<" in drawn and ">asked 1.5<" not in drawn and ">asked 0.667<" not in drawn
+    assert len(re.findall(r">limit [^<]*<", drawn)) in (1, 2)
+    assert (">limit 0.960 and 1.041<" in drawn) == (tables in (HUGE, swapped(HUGE)))
+
+
+def test_cr_23_a_chart_whose_numbers_lie_from_0_05_to_20_keeps_its_ticks_and_a_label_a_line(tmp_path: Path) -> None:
+    drawn = _chart(tmp_path, SHORT)
+    assert _ticks(drawn) == ["0.5", "1", "2"]
+    for label in ("asked 1.5", "asked 0.667", "limit 1.594", "limit 0.627"):
+        assert drawn.count(f">{label}<") == 1, label
+    assert " and " not in "".join(re.findall(r">(?:asked|limit) [^<]*<", drawn))
+
+
+# ---------- CR.21: a number above 0 where three decimals are given ----------
+
+
+@pytest.mark.parametrize(("value", "places", "said"), [
+    (0.0, 3, "0.000"), (0.00004, 3, "under 0.0001"), (0.00018, 3, "0.00018"), (0.00049, 3, "0.00049"), (0.00051, 3, "0.001"),
+    (0.0056, 3, "0.006"), (1.5, 3, "1.500"), (2603.801, 3, "2603.801"), (0.00004, 5, "0.00004"), (0.000004, 5, "under 0.0001"),
+])
+def test_cr_21_three_decimals_never_say_0_of_a_number_above_0(value: float, places: int, said: str) -> None:
+    from poisson_trace.report import _thousandths
+
+    assert _thousandths(value, places) == said
+    if value > 0.0:
+        assert not re.fullmatch(r"0(\.0*)?", _thousandths(value, places))
+
+
+def test_cr_21_an_end_under_0_0005_is_not_printed_as_0_000(stores: Stores, tmp_path: Path) -> None:
+    from poisson_trace import pages
+
+    # the bold line
+    c = _comparison(stores([(0, 1, 1, 2000)]), 1.5)
+    assert c["hazard_ratio_lo"] == pytest.approx(0.0002333359988761, rel=1e-9) and c["hazard_ratio_hi"] is None
+    assert bold_line(_report(stores([(0, 1, 1, 2000)]), 1.5)) == (
+        "too small to tell: the 95% range, from 0.00023 up, does not lie inside 0.667 to 1.5, which was asked for")
+    assert "the 95% range, from under 0.0001 up, does not" in bold_line(_report(stores([(0, 1, 1, 30_000)]), 1.5))
+    # the page's table and the chart's titles
+    c = _comparison(stores([(1000, 1000, 1, 1000)]), 1.5)
+    assert c["hazard_ratio_lo"] == pytest.approx(0.00017648457285, rel=1e-9) and c["hazard_ratio_hi"] == pytest.approx(0.0056445235888, rel=1e-9)
+    assert pages.hazard_rows(c)[1][:2] == ["0.001", "0.00018 to 0.006"]
+    drawn = _chart(tmp_path, [(1000, 1000, 1, 1000)])
+    assert "<title>95% range 0.00018 to 0.006</title>" in drawn and "<title>hazard ratio 0.001, after against before</title>" in drawn
+    c = _comparison(stores(swapped(HUGE)), 1.5)
+    assert pages.hazard_rows(c)[1][:2] == ["under 0.0001", "under 0.0001 to 0.00038"]
+    # a range that starts at 0 says so
+    assert "the 95% range, 0.000 to 215.983, does not" in bold_line(_report(stores(OPEN_DOWN), 1.5))
 
 
 # ---------- CR.37 ----------
