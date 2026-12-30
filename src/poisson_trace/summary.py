@@ -1128,7 +1128,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
     caveats = []
     if verdict == "different":
         # the first caution and no part of the Answer: with three causes named, the Answer
-        # would pass the length a saved result's text may have
+        # would be longer than a saved result's text may be
         other = _without_failing(d["_ends"], (na, nb), often, unit)
         if other:
             caveats.append(other)
