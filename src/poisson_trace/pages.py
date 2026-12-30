@@ -699,6 +699,25 @@ def curve_rows(series: Sequence[Mapping[str, Any]], unit: str) -> list[list[str]
 _HR_TICKS = (0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
 
 
+def _range_level(hazard: Mapping[str, Any]) -> str:
+    """The level of the ratio's range as a share: ``95%``. A payload that names none is at 95%."""
+    level = hazard.get("level")
+    return "95%" if level is None else f"{100.0 * level:g}%"
+
+
+def _range_words(hazard: Mapping[str, Any]) -> str:
+    """The range as it is written: both ends, or the one end there is with ``or more`` or
+    ``or less``; an en dash where there is no range."""
+    lo, hi = hazard.get("hazard_ratio_lo"), hazard.get("hazard_ratio_hi")
+    if lo is None:
+        return "–"
+    if hi is None:
+        return f"{_f(lo)} or more"
+    if not lo > 0:
+        return f"{_f(hi)} or less"
+    return f"{_f(lo)} to {_f(hi)}"
+
+
 def hazard_words(hazard: Mapping[str, Any]) -> str:
     cells = hazard.get("cells")
     alpha = hazard.get("alpha")
@@ -709,16 +728,21 @@ def hazard_words(hazard: Mapping[str, Any]) -> str:
     )
     level = "" if alpha is None else f", α = {alpha:g}"
     return (
-        "Hazard ratio, after against before, with its 95% range, beside the limit the test could "
-        f"not have seen below and the ratio asked for: log-rank, stratified by config cell{over}"
-        f"{level}, 80% power"
+        f"Hazard ratio, after against before, with its {_range_level(hazard)} range, beside the "
+        "size these tries would catch about 4 times in 5, by Trace's estimate, and the ratio asked "
+        f"for: log-rank, stratified by config cell{over}{level}, 80% power"
     )
 
 
+# an open end of the range is drawn at least this far from the edge it runs to
+_OPEN_STUB = 24.0
+
+
 def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone: bool) -> str:
-    """The hazard ratio with its 95% range on a log axis, the no-change line at 1, the limit the
-    test could not have seen below in both directions and the ratio asked for, each a
-    solid line with its value written on it; the direction marked ▲ or ▼."""
+    """The hazard ratio with its range on a log axis, the no-change line at 1, the size these
+    tries would catch in both directions and the ratio asked for, each a solid line with its
+    value written on it; the direction marked ▲ or ▼. A range with no upper end, or one that
+    starts at 0, runs to the edge of the axis and ends in an arrow there."""
     hr, lo, hi = (
         hazard.get("hazard_ratio"),
         hazard.get("hazard_ratio_lo"),
@@ -750,7 +774,8 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
         for v in (mde, 1.0 / mde):
             body.append(
                 f'<line class="thr" x1="{_n(x(v))}" x2="{_n(x(v))}" y1="38" y2="86">'
-                f"<title>could not have detected a hazard ratio below {_f(v)}</title></line>"
+                f"<title>would catch {_f(v)} about 4 times in 5, by Trace's estimate</title>"
+                "</line>"
             )
             body.append(_text(x(v), 114, f"limit {_f(v)}", anchor="middle"))
     if asked is not None and asked > 0:
@@ -761,11 +786,18 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
             )
             shown = f"{v:g}" if v == asked else _f(v)
             body.append(_text(x(v), 16, f"asked {shown}", cls="dimt", anchor="middle"))
-    if lo is not None and hi is not None and lo > 0 and hi > 0:
+    if lo is not None:
+        # an end there is none of is the edge of the axis, with an arrow on it
+        start = float(x0) if not lo > 0 else min(x(lo), x1 - _OPEN_STUB if hi is None else x1)
+        end = float(x1) if hi is None else max(x(hi), x0 + _OPEN_STUB if not lo > 0 else x0)
         body.append(
-            f'<line class="line after" x1="{_n(x(lo))}" x2="{_n(x(hi))}" y1="{mid}" y2="{mid}">'
-            f"<title>95% range {_f(lo)} to {_f(hi)}</title></line>"
+            f'<line class="line after" x1="{_n(start)}" x2="{_n(end)}" y1="{mid}" y2="{mid}">'
+            f"<title>{_range_level(hazard)} range {_range_words(hazard)}</title></line>"
         )
+        if hi is None:
+            body.append(_text(x1 + 2, mid + 4, "▶", cls="label after"))
+        elif not lo > 0:
+            body.append(_text(x0 - 2, mid + 4, "◀", cls="label after", anchor="end"))
     if hr is not None and hr > 0:
         body.append(
             f'<circle class="mark after" cx="{_n(x(hr))}" cy="{mid}" r="5">'
@@ -776,20 +808,25 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
             _text(x(hr), mid - 12, f"{arrow} {_f(hr)}".strip(), cls="label after", anchor="middle")
         )
     desc = (
-        "The per-step failure rate after against before on a log axis; the range is Peto's "
-        "one-step estimate's; the limit is from the log-rank's own information at 80% power."
+        "The per-step failure rate after against before on a log axis; the range is a score "
+        "range; the limit is the size these tries would catch about 4 times in 5, by Trace's "
+        "estimate."
     )
     return _svg(ident, title, desc, width, height, body, standalone)
 
 
 def hazard_rows(hazard: Mapping[str, Any]) -> list[list[str]]:
-    lo, hi = hazard.get("hazard_ratio_lo"), hazard.get("hazard_ratio_hi")
     mde, asked = hazard.get("mde_hazard_ratio"), hazard.get("max_mde_hr")
     return [
-        ["hazard ratio", "95% range", "could not have detected below", "asked for"],
+        [
+            "hazard ratio",
+            f"{_range_level(hazard)} range",
+            "would catch about 4 times in 5, by estimate",
+            "asked for",
+        ],
         [
             _f(hazard.get("hazard_ratio")),
-            "–" if lo is None or hi is None else f"{_f(lo)} to {_f(hi)}",
+            _range_words(hazard),
             "–" if mde is None else f"{_f(mde)} and {_f(1.0 / mde)}",
             "–" if asked is None else f"{asked:g}",
         ],

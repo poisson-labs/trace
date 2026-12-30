@@ -213,6 +213,17 @@ def prove_present(does: str = DOES) -> None:
         raise _Refusal(refusal, *look.prove_nexts())
 
 
+# compare's --alpha: the span over which the search for the range's ends is known to settle
+_COMPARE_ALPHA = (0.000001, 0.5)
+
+
+def _number_typed(x: float) -> str:
+    """A number as a refusal names it: the shortest text that reads back as it, a whole number
+    without its ``.0``."""
+    said = repr(float(x))
+    return said[:-2] if said.endswith(".0") else said
+
+
 def _validate(ns: argparse.Namespace) -> None:
     """The settings a verb refuses after the command line is read (the command line's own
     checks of ``--svg``, ``--out`` and ``--force`` stay with it)."""
@@ -229,10 +240,15 @@ def _validate(ns: argparse.Namespace) -> None:
                 "--max-mde-hr is required: the largest minimum detectable hazard ratio you "
                 "accept, such as 1.5; it has no default"
             )
-        if not 0.0 < ns.alpha < 1.0:
-            raise _Refusal("--alpha must be strictly between 0 and 1")
-        if not ns.max_mde_hr > 0.0:
-            raise _Refusal("--max-mde-hr must be a positive hazard ratio")
+        if not _COMPARE_ALPHA[0] <= ns.alpha <= _COMPARE_ALPHA[1]:
+            raise _Refusal(
+                f"--alpha takes a number from 0.000001 to 0.5, not {_number_typed(ns.alpha)}"
+            )
+        if not (math.isfinite(ns.max_mde_hr) and ns.max_mde_hr > 1.0):
+            raise _Refusal(
+                "--max-mde-hr takes a number above 1, such as 1.5, not "
+                f"{_number_typed(ns.max_mde_hr)}"
+            )
     if ns.verb in ("fix-check", "changes"):
         if not 0.0 < ns.alpha < 1.0:
             raise _Refusal("--alpha must be strictly between 0 and 1")
@@ -1666,23 +1682,34 @@ def _where_rows(data: Mapping[str, Any]) -> list[Any]:
     return rows
 
 
+# why a saved row of compare holds no value, where the test itself had something to go on
+_NO_FAILURE_BEFORE = "no failure before where both versions still had tries on the same input"
+_NO_SIZE = "the estimate gives no size"
+
+
 def _compare_rows(data: Mapping[str, Any]) -> list[Any]:
     from poisson_trace.saved import Row
 
     c = data["comparison"]
     band = 0.95
+    # the ratio's range is at the test's own level; the curves' rows below keep theirs
+    level = c["hazard_ratio_level"]
+    flat = not c["variance"] > 0.0
+    absent = "no information" if flat else _NO_FAILURE_BEFORE
+    no_size = "no information" if flat else _NO_SIZE
     rows = []
     for arm in ("a", "b"):
         placement = data["runs"][arm]["placement"]
         rows += [Row("tries", placement["placed"], arm), Row("failed", placement["died"], arm)]
     rows += [
         Row("p", c["p"]),
-        Row("hr", _none(c["hazard_ratio"]), note="no information"),
-        Row("hr_lo", _none(c["hazard_ratio_lo"]), level=band, note="no information"),
-        Row("hr_hi", _none(c["hazard_ratio_hi"]), level=band, note="no information"),
-        Row("mde_hr", _none(c["mde_hazard_ratio"]), note="no information"),
+        Row("hr", _none(c["hazard_ratio"]), note=absent),
+        Row("hr_lo", _none(c["hazard_ratio_lo"]), level=level, note=absent),
+        Row("hr_hi", _none(c["hazard_ratio_hi"]), level=level, note=absent),
+        Row("mde_hr", _none(c["mde_hazard_ratio"]), note=no_size),
         Row("max_mde_hr", c["max_mde_hr"]),
     ]
+    flat_causes = set(data.get("_flat_causes", ()))
     for per in data["per_cause"]:
         k = per["cause"]
         rows += [
@@ -1690,7 +1717,12 @@ def _compare_rows(data: Mapping[str, Any]) -> list[Any]:
             Row("failed", per["deaths_b"], "b", cause=k),
             Row("p", per["p"], cause=k),
             Row("q", _none(per["q"]), cause=k, note="no correction"),
-            Row("mde_hr", _none(per["mde_hazard_ratio"]), cause=k, note="no information"),
+            Row(
+                "mde_hr",
+                _none(per["mde_hazard_ratio"]),
+                cause=k,
+                note="no information" if k in flat_causes else _NO_SIZE,
+            ),
         ]
     for at in data["at"]:
         step = int(at["step"])
@@ -2797,13 +2829,16 @@ def compare(ns: argparse.Namespace) -> Counted:
     from poisson_trace.clock import placement as placement_of
     from poisson_trace.report import CANNOT_SAY, CompareReport
     from poisson_trace.survival import (
+        RangeNotSettled,
         bh,
         competing,
         difference_band,
+        floor_counts,
+        floor_met,
         information_limit,
+        leaning,
         logrank_stratified,
-        one_step,
-        step_share,
+        pooled_ratio,
     )
 
     store, index = _named(ns)
@@ -2935,15 +2970,26 @@ def compare(ns: argparse.Namespace) -> Counted:
         [(p.config_hash, p.index, p.died) for p in rows_a],
         [(p.config_hash, p.index, p.died) for p in rows_b],
     )
-    # the limit from the log-rank's own information over the common cells
-    mde = information_limit(lr.variance, alpha=ns.alpha)
-    estimate = one_step(lr)
+    # after against before: the pooled per-step rate ratio and its score range, at the test's
+    # own level; none of the three where the test has no variance
+    try:
+        ranged = pooled_ratio(lr, alpha=ns.alpha)
+    except RangeNotSettled:
+        raise look.Failed(
+            "the range of this ratio could not be worked out: its score stays too close to the "
+            "line at this --alpha. Try another, such as 0.05"
+        ) from None
+    ratio, low, high = (None, None, None) if ranged is None else ranged
+    # by estimate, the size of change these tries would catch 4 times in 5
+    mde = information_limit(lr, alpha=ns.alpha)
     unit = summary.unit_of({"t_unit": manifest_a.t_unit})
-    # the document's direction keeps these words: programs that read it look for them
-    if lr.observed_a < lr.expected_a:
+    # the direction is read from the same two sums as the ratio, so the two never disagree; the
+    # document keeps these words: programs that read it look for them
+    lean = leaning(lr)
+    if lean > 0:
         direction = "runs die later in A (before) than in B (after): runs die earlier in B"
         often = "more"
-    elif lr.observed_a > lr.expected_a:
+    elif lean < 0:
         direction = "runs die earlier in A (before) than in B (after): runs die later in B"
         often = "less"
     else:
@@ -2956,31 +3002,54 @@ def compare(ns: argparse.Namespace) -> Counted:
         else direction
     )
     p_text = f"{lr.p:.3f}" if lr.p >= 0.001 else f"{lr.p:.2e}"
+    level = f"{100.0 * (1.0 - ns.alpha):g}%"
+    # the test decides a difference; with none found, the range does: the whole of it inside the
+    # size asked, either way, on tries enough to believe it
+    reach = None if low is None or high is None or not low > 0.0 else max(high, 1.0 / low)
+    inside = reach is not None and reach <= ns.max_mde_hr
+    failed_floor, went_on_floor, unequal = floor_counts(lr)
+    met = floor_met(lr)
+    decided_by: str | None
     if lr.p < ns.alpha:
-        verdict = "different"
-        sentence = f"{found} (log-rank, stratified by cell, p = {p_text})"
-        verdict_line = f"different: {sentence}"
-    elif mde is not None and mde <= ns.max_mde_hr:
-        verdict = "no significant difference"
-        limit = f"could not have detected a hazard ratio below {mde:.3f}"
-        sentence = f"p = {p_text}; {limit}"
-        verdict_line = f"no significant difference (p = {p_text}); {limit}"
+        verdict, decided_by = "different", "test"
+        verdict_line = f"different: {found} (log-rank, stratified by cell, p = {p_text})"
+    elif low is None:
+        verdict, decided_by = "too small to tell", None
+        verdict_line = (
+            "too small to tell: the log-rank has no information on these runs, so it could not "
+            f"have detected any hazard ratio, and {ns.max_mde_hr:g} was asked for"
+        )
     else:
-        verdict = "too small to tell"
-        if mde is None:
-            sentence = (
-                "the log-rank has no information on these runs, so it could not have detected "
-                f"any hazard ratio, and {ns.max_mde_hr:g} was asked for"
+        span = f"from {low:.3f} up" if high is None else f"{low:.3f} to {high:.3f}"
+        ranged_words = f"the {level} range, {span},"
+        asked_span = f"{1.0 / ns.max_mde_hr:.3f} to {ns.max_mde_hr:g}"
+        if inside and met:
+            verdict, decided_by = "no significant difference", "range"
+            verdict_line = (
+                f"no significant difference (p = {p_text}); {ranged_words} lies inside "
+                f"{asked_span}"
+            )
+        elif inside:
+            verdict, decided_by = "too small to tell", "floor"
+            verdict_line = (
+                f"too small to tell: {ranged_words} lies inside {asked_span}, but rests on too "
+                "few tries"
             )
         else:
-            sentence = (
-                f"could not have detected a hazard ratio below {mde:.3f}, "
-                f"and {ns.max_mde_hr:g} was asked for"
+            verdict, decided_by = "too small to tell", "range"
+            verdict_line = (
+                f"too small to tell: {ranged_words} does not lie inside {asked_span}, which was "
+                "asked for"
             )
-        verdict_line = f"too small to tell: {sentence}"
-    guidance = information = None
+    guidance = fewest = None
     if verdict == "too small to tell":
-        guidance, information = _compare_guidance(ns, common_a, common_b, mde)
+        guidance, fewest = _compare_guidance(
+            ns,
+            common_a,
+            common_b,
+            floored=decided_by == "floor",
+            reach=reach if met else None,
+        )
     causes = _ordered({p.cause for p in rows_a + rows_b if p.died})
     tries_a, tries_b = _tries(placement_a), _tries(placement_b)
     at_rows = []
@@ -3000,6 +3069,7 @@ def compare(ns: argparse.Namespace) -> Counted:
                 }
             )
     per: list[dict[str, Any]] = []
+    flat_causes: list[str] = []
     for k in causes:
         lr_k = logrank_stratified(
             [(p.config_hash, p.index, p.died and p.cause == k) for p in rows_a],
@@ -3013,10 +3083,12 @@ def compare(ns: argparse.Namespace) -> Counted:
                 "statistic": lr_k.statistic,
                 "p": lr_k.p,
                 "q": None,
-                # each kind's limit from its own cause-specific log-rank information
-                "mde_hazard_ratio": information_limit(lr_k.variance, alpha=ns.alpha),
+                # what each kind's own cause-specific test would catch, by the same estimate
+                "mde_hazard_ratio": information_limit(lr_k, alpha=ns.alpha),
             }
         )
+        if not lr_k.variance > 0.0:
+            flat_causes.append(k)
     if per:
         qs = bh(np.array([r["p"] for r in per], dtype=np.float64), ns.alpha)
         for row, q_value in zip(per, qs, strict=True):
@@ -3053,14 +3125,20 @@ def compare(ns: argparse.Namespace) -> Counted:
             "alpha": ns.alpha,
             "direction": direction,
             "paired": False,
-            # after against before, Peto's one-step estimate from the numbers above
-            "hazard_ratio": None if estimate is None else estimate[0],
-            "hazard_ratio_lo": None if estimate is None else estimate[1],
-            "hazard_ratio_hi": None if estimate is None else estimate[2],
+            # after against before: no ratio and no upper end where nothing failed before over
+            # the steps the test reads, and none of the three where it has no variance
+            "hazard_ratio": ratio,
+            "hazard_ratio_lo": low,
+            "hazard_ratio_hi": high,
             "mde_hazard_ratio": mde,
             "max_mde_hr": ns.max_mde_hr,
             "verdict": verdict,
             "guidance": guidance,
+            # which rule gave the verdict: the test, the range, or the fewest tries a range
+            # inside the size asked is believed on; none where the test has no variance
+            "decided_by": decided_by,
+            "hazard_ratio_method": HAZARD_RATIO_METHOD,
+            "hazard_ratio_level": 1.0 - ns.alpha,
         },
         "per_cause": per,
         "steps": {
@@ -3080,10 +3158,22 @@ def compare(ns: argparse.Namespace) -> Counted:
         "_placed_common": len(common_a) + len(common_b),
         "_at_draws": _AT_DRAWS,
         "_at_inputs": len(cells_a | cells_b),
-        # the information a hazard ratio of the size asked needs, and what the tries offered
-        # are expected to give, for the guidance
-        "_information": information,
+        # for the guidance: the fewest tries per input that would catch the size asked, by
+        # estimate, and what the runs had
+        "_fewest": fewest,
         "_tries_per_input": _tries_per_input(common_a, common_b),
+        "_most_tries": _most_tries(common_a, common_b),
+        # what each version's tries count for against the fewest a range is believed on
+        "_floor": {
+            "failed": failed_floor,
+            "went_on": went_on_floor,
+            "unequal": unequal,
+            "met": met,
+        },
+        "_level": level,
+        "_often": often,
+        # the kinds whose own test has no variance
+        "_flat_causes": flat_causes,
         # for the summary: the tries and failures over the common cells, how far apart the two
         # started, and whether every common input failed as often of as many tries in both
         "_common": {
@@ -3092,9 +3182,6 @@ def compare(ns: argparse.Namespace) -> Counted:
         },
         # for the summary: how each run's tries that did not fail ended, over the common cells
         "_ends": {"a": _ends_of(common_a), "b": _ends_of(common_b)},
-        # for the summary: the share of the tries still going that fail at a step, over the
-        # common cells of both runs, each step weighted by its failures
-        "_step_share": step_share([(p.index, p.died) for p in [*common_a, *common_b]]),
         "_gap_seconds": _gap_between(run_a, manifest_a, run_b, manifest_b),
         "_matching": _per_cell(common_a) == _per_cell(common_b),
         "_no_replay": _no_replay(manifest_a, manifest_b),
@@ -3129,6 +3216,9 @@ def compare(ns: argparse.Namespace) -> Counted:
     )
     return _with_breakdown(counted)
 
+
+# how compare's ratio and its range are worked out, as its document names it
+HAZARD_RATIO_METHOD = "pooled per-step rate ratio, stratified Miettinen-Nurminen score range"
 
 # compare's --at band: resamples of the inputs, and their seed
 _AT_DRAWS = 2_000
@@ -3173,39 +3263,50 @@ def _tries_per_input(common_a: Sequence[Any], common_b: Sequence[Any]) -> int | 
     return numbers.pop() if len(numbers) == 1 else None
 
 
-def _compare_guidance(
-    ns: argparse.Namespace, common_a: Sequence[Any], common_b: Sequence[Any], mde: float | None
-) -> tuple[dict[str, Any], dict[str, float | None]]:
-    """The tries per input per version whose expected log-rank information under no change,
-    on the per-input model fitted to the two runs' common cells, reaches what the ratio asked
-    for needs, and more than any input had in either run: these runs fell short, so the model
-    reaching the target at their own tries does not make them enough. The ceiling offered is
-    the detectable hazard ratio rounded up, so it accepts the design as it stands. Deaths, runs
-    and inputs do not size the guidance and hold no value."""
-    from poisson_trace.paired import accepts_at
-    from poisson_trace.survival import (
-        expected_information,
-        fit_cells,
-        information_needed,
-        tries_needed,
-    )
+def _most_tries(common_a: Sequence[Any], common_b: Sequence[Any]) -> int:
+    """The most tries any one input had in either run, over the common cells."""
+    had = Counter(("a", p.config_hash) for p in common_a)
+    had.update(("b", p.config_hash) for p in common_b)
+    return max(had.values())
 
-    fit = fit_cells([(p.config_hash, p.index, p.died) for p in [*common_a, *common_b]])
-    repeats = tries_needed(fit, ns.max_mde_hr, alpha=ns.alpha)
-    if repeats is not None:
-        had = Counter(("a", p.config_hash) for p in common_a)
-        had.update(("b", p.config_hash) for p in common_b)
-        repeats = max(repeats, max(had.values()) + 1)
+
+def _compare_guidance(
+    ns: argparse.Namespace,
+    common_a: Sequence[Any],
+    common_b: Sequence[Any],
+    *,
+    floored: bool,
+    reach: float | None,
+) -> tuple[dict[str, Any], int | None]:
+    """What to do where compare cannot tell, and the fewest tries behind the number offered.
+
+    The tries per input per version: the fewest at which, by estimate, the test would catch a
+    change of the size asked 4 times in 5, on the per-input model fitted to the two runs'
+    common cells under no change, and more than any input had in either run: these runs fell
+    short, so the model reaching the size at their own tries does not make them enough. No
+    number is offered where the range lay inside the size asked and only the tries it rests on
+    were short: the estimate does not say how many would be enough for that.
+
+    The ceiling: ``reach``, the range's farther end from 1 as a ratio above 1, rounded up, so it
+    accepts these results as they stand; none where the caller hands none (an open end, or
+    tries too few to believe the range on). Deaths, runs and inputs do not size the guidance
+    and hold no value."""
+    from poisson_trace.paired import accepts_at
+    from poisson_trace.survival import fit_cells, tries_needed
+
+    fewest = repeats = None
+    if not floored:
+        fit = fit_cells([(p.config_hash, p.index, p.died) for p in [*common_a, *common_b]])
+        fewest = tries_needed(fit, ns.max_mde_hr, alpha=ns.alpha)
+        if fewest is not None:
+            repeats = max(fewest, _most_tries(common_a, common_b) + 1)
     return {
         "deaths": None,
         "runs": None,
         "inputs": None,
         "repeats": repeats,
-        "accepts_at": None if mde is None else accepts_at(mde, decimals=3),
-    }, {
-        "needed": information_needed(ns.max_mde_hr, alpha=ns.alpha),
-        "expected": None if repeats is None else expected_information(fit, repeats),
-    }
+        "accepts_at": None if reach is None else accepts_at(reach, decimals=3),
+    }, fewest
 
 
 # ---------- fix-check and changes ----------
@@ -3978,7 +4079,11 @@ def _artifact_of(c: Counted) -> tuple[Any, dict[str, str]]:
         result=result,
         report=report,
         events=sorted(ns.event),
-        rows=_TABLE_ROWS[c.kind](result),
+        # the rows are the document's numbers; why one is missing can rest on what the verb
+        # worked out and did not print (its keys that start with an underscore)
+        rows=_TABLE_ROWS[c.kind](
+            {**{k: v for k, v in c.data.items() if k.startswith("_")}, **result}
+        ),
         detail=[(label, line) for label, line in result["summary"]],
         charts=c.charts(),
     )
@@ -4028,6 +4133,7 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
     }
     hazard["alpha"] = comparison.get("alpha")
     hazard["cells"] = comparison.get("cells")
+    hazard["level"] = comparison.get("hazard_ratio_level")
     words = pages.hazard_words(hazard)
     hazard_svg = pages.hazard_svg("hazard-ratio", hazard, title=words, standalone=True)
     return [("curves", curves_svg, curves), ("hazard-ratio", hazard_svg, hazard)]

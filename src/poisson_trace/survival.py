@@ -1,7 +1,7 @@
 """The estimators: Aalen-Johansen with competing ends and a band from resampling inputs, the
-stratified log-rank with its own information, the detection limit and the tries it takes, the
-one-step hazard ratio, and Benjamini-Hochberg. Kaplan-Meier, the try-level bootstrap and
-Schoenfeld's formula stay as functions; no report prints them.
+stratified log-rank, the pooled per-step rate ratio with its score range, the size a pair of
+runs would catch and the tries it takes, and Benjamini-Hochberg. Kaplan-Meier, the try-level
+bootstrap and Schoenfeld's formula stay as functions; no report prints them.
 
 numpy, with every number computed by arithmetic that gives the same bits on every platform
 (``poisson_trace.stats.portable``): float sums by ``math.fsum`` or added in a fixed order, and
@@ -11,9 +11,8 @@ no function of the platform's math library.
 from __future__ import annotations
 
 import math
-from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -59,6 +58,9 @@ class LogRank:
     variance: float
     statistic: float
     p: float
+    # One row per step table the test counts, where both arms still have tries and one died:
+    # ``(d_a, n_a, d_b, n_b)``, cells sorted and steps rising.
+    tables: tuple[tuple[int, int, int, int], ...] = field(default=(), repr=False, compare=False)
 
 
 def _band(s: float, var: float) -> tuple[float, float]:
@@ -184,6 +186,7 @@ def logrank_stratified(
     arm_a, arm_b = _by_cell(a), _by_cell(b)
     cells = sorted(set(arm_a) & set(arm_b))
     observed = expected = variance = 0.0
+    tables: list[tuple[int, int, int, int]] = []
     for cell in cells:
         t_a, o_a = arm_a[cell]
         t_b, o_b = arm_b[cell]
@@ -200,6 +203,8 @@ def logrank_stratified(
             expected += n_a * d / n
             if n > 1:
                 variance += n_a * n_b * d * (n - d) / (n * n * (n - 1))
+            if n_a > 0 and n_b > 0:
+                tables.append((d_a, n_a, d_b, n_b))
     if variance <= 0.0:
         statistic, p = 0.0, 1.0
     else:
@@ -212,6 +217,7 @@ def logrank_stratified(
         variance=variance,
         statistic=float(statistic),
         p=p,
+        tables=tuple(tables),
     )
 
 
@@ -498,49 +504,261 @@ def difference_band(
     return _percentiles(np.concatenate(out))
 
 
-# ---------- compare: the log-rank's own information ----------
+# ---------- compare: the pooled ratio, its score range, and what a pair would catch ----------
+
+# Two sums within this share of their total are level: the ratio is exactly 1.
+TIE = 1e-12
+# A score this near the line may be counted on either side of it. In the score's own units, and
+# over a hundred times the most its arithmetic is off.
+TOUCH = 1e-9
+# An interval of ratios no wider than this share of its lower edge is not halved again.
+_NARROW = 2.0**-24
+# The most intervals the search for one end of the range looks at.
+MOST = 1_000_000
+# What each arm's tries must count for before a range inside the size asked is believed.
+FEWEST_FAILED, FEWEST_NOT_FAILED = 20, 10
+_FLOOR_SLACK = 1e-9
+
+
+class RangeNotSettled(ArithmeticError):
+    """The search for one end of the range looked at ``MOST`` intervals without settling."""
 
 
 def _z(alpha: float, power: float) -> float:
     return portable.norm_isf(alpha / 2.0) + portable.norm_ppf(power)
 
 
-def information_limit(variance: float, *, alpha: float = 0.05, power: float = 0.8) -> float | None:
-    """The smallest hazard ratio the stratified log-rank detects at ``power``, two-sided at
-    ``alpha``, from its own information ``V``: ``exp((z_{1-alpha/2} + z_power) / sqrt(V))``.
-    ``None`` where ``V`` is not positive."""
-    if not variance > 0.0:
-        return None
-    return float(portable.exp(_z(alpha, power) / math.sqrt(variance)))
+def _columns(lr: LogRank) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """The step tables as four columns of floats: ``d_a``, ``n_a``, ``d_b``, ``n_b``."""
+    held = np.array(lr.tables, dtype=np.float64).reshape(-1, 4)
+    return held[:, 0], held[:, 1], held[:, 2], held[:, 3]
 
 
-def one_step(lr: LogRank, *, level: float = 0.95) -> tuple[float, float, float] | None:
-    """The hazard ratio of arm B against arm A from the log-rank's own numbers, Peto's one-step
-    estimate ``exp(-(O_A - E_A) / V)``, and its range ``exp(log H -+ z / sqrt(V))``. ``None``
-    where ``V`` is not positive."""
-    if not lr.variance > 0.0:
-        return None
-    log_h = -(lr.observed_a - lr.expected_a) / lr.variance
-    half = portable.norm_isf((1.0 - level) / 2.0) / math.sqrt(lr.variance)
+def _fsum(values: np.ndarray) -> float:
+    return math.fsum(values.tolist())
+
+
+def rate_sums(lr: LogRank) -> tuple[float, float, float, float]:
+    """``(R, S, P, Q)`` over the step tables, each with ``n = n_a + n_b`` tries going, ``d`` of
+    them dying there, and ``w = n_a n_b / n``: ``R`` the deaths in B weighed by A's share of the
+    tries, ``S`` the deaths in A weighed by B's, ``P = sum w d / n`` and
+    ``Q = sum w d (d - 1) / (n (n - 1))``. The log-rank's numerator is ``R - S`` and its
+    variance ``P - Q``."""
+    d_a, n_a, d_b, n_b = _columns(lr)
+    n, d = n_a + n_b, d_a + d_b
+    w = n_a * n_b / n
     return (
-        float(portable.exp(log_h)),
-        float(portable.exp(log_h - half)),
-        float(portable.exp(log_h + half)),
+        _fsum(d_b * n_a / n),
+        _fsum(d_a * n_b / n),
+        _fsum(w * d / n),
+        _fsum(w * d * (d - 1.0) / (n * (n - 1.0))),
     )
 
 
-def step_share(rows: Sequence[tuple[int, bool]]) -> float | None:
-    """Of the tries still going at a step where one failed, the share that fails there, as an
-    average over those steps weighted by their failures; ``rows`` are ``(step, died)``. The
-    one-step hazard ratio is nearer a ratio of odds than of rates, and the two part as this share
-    grows. ``None`` where no try failed."""
-    steps = np.sort(np.array([s for s, _ in rows], dtype=np.int64))
-    failed = Counter(int(s) for s, died in rows if died)
-    total = portable.isum(failed.values())
-    if total == 0:
+def leaning(lr: LogRank) -> int:
+    """1 where tries still going die more often in B, -1 where less often, 0 where the two sums
+    are level within ``TIE`` of their total. The ratio and the direction are both read here."""
+    up, down, _, _ = rate_sums(lr)
+    if abs(up - down) <= TIE * (up + down):
+        return 0
+    return 1 if up > down else -1
+
+
+class _Score:
+    """The stratified score of a trial ratio ``theta`` of B's rate to A's (Miettinen-Nurminen):
+    ``Z(theta) = (R - theta S) / sqrt(sum c [q (1 - q) / n_b + theta^2 p (1 - p) / n_a])``, with
+    ``c = w^2 n / (n - 1)`` and each table's rates ``p`` and ``q = theta p`` fitted under
+    ``theta``. As ``theta`` rises ``p`` only falls and ``q`` only rises."""
+
+    def __init__(
+        self, columns: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray], up: float, down: float
+    ) -> None:
+        d_a, n_a, d_b, n_b = columns
+        n = n_a + n_b
+        w = n_a * n_b / n
+        c = w * w * n / (n - 1.0)
+        self.up, self.down = up, down
+        # each table's weight on its two parts of the variance, B's rate and A's
+        self.c_b, self.c_a = c / n_b, c / n_a
+        self.two_d = 2.0 * (d_a + d_b)
+        self.u = n_a + d_b
+        self.k = n_b + d_a
+        self.left = (n_a - d_a) * (n_b - d_b)
+        self._edges: dict[float, tuple[np.ndarray, np.ndarray]] = {}
+
+    def rates(self, theta: float) -> tuple[np.ndarray, np.ndarray]:
+        """Each table's fitted rates ``(p, q)``. The root is a sum of two numbers that are never
+        negative, so nothing cancels where nearly every try dies."""
+        held = self._edges.get(theta)
+        if held is None:
+            v = theta * self.k
+            root = np.sqrt((self.u - v) ** 2 + 4.0 * theta * self.left)
+            p = np.minimum(self.two_d / (self.u + v + root), 1.0)
+            held = self._edges[theta] = (p, np.minimum(theta * p, 1.0))
+        return held
+
+    def at(self, theta: float) -> float:
+        p, q = self.rates(theta)
+        variance = _fsum(self.c_b * (q * (1.0 - q)) + self.c_a * (theta * theta * p * (1.0 - p)))
+        return (self.up - theta * self.down) / math.sqrt(variance)
+
+    def bounds(self, a: float, b: float) -> tuple[float, float]:
+        """The least and the most the score's variance can be over ``[a, b]``."""
+        (p_a, q_a), (p_b, q_b) = self.rates(a), self.rates(b)
+        f_a, f_b = q_a * (1.0 - q_a), q_b * (1.0 - q_b)
+        top = np.where((q_a < 0.5) & (q_b > 0.5), 0.25, np.maximum(f_a, f_b))
+        least = _fsum(self.c_b * np.minimum(f_a, f_b) + self.c_a * (a * q_a * (1.0 - p_a)))
+        most = _fsum(self.c_b * top + self.c_a * (b * q_b * (1.0 - p_b)))
+        return least, most
+
+    def floor(self, start: float, z: float) -> float:
+        """A ratio at or under ``start`` below which every ratio is too low: ``start`` halved
+        until the score's numerator passes ``z`` times the most its variance can be there."""
+        first = _fsum(self.c_b)
+        second = _fsum(self.c_a) / 4.0
+        theta = start
+        while not self.up - theta * self.down > (z + TOUCH) * math.sqrt(
+            theta * first + theta * theta * second
+        ):
+            theta /= 2.0
+        return theta
+
+    def ceiling(self, z: float) -> float:
+        """Where nothing died in A: the first of 1, 2, 4, ... from which every ratio up fits."""
+        theta = 1.0
+        while True:
+            p, _ = self.rates(theta)
+            second = _fsum(self.c_a * (theta * theta * p * (1.0 - p)))
+            if self.up < (z - TOUCH) * math.sqrt(second):
+                return theta
+            theta *= 2.0
+
+
+def _low_end(score: _Score, z: float, different: bool) -> float:
+    """The low end of the range: a ratio is too low where its score is at or above ``z``. Where
+    the test says different it is the first ratio too low going down from the estimate, so the
+    stretch that holds the estimate; otherwise the first ratio that fits going up from one below
+    which nothing fits, so the outermost end.
+
+    The search has no step size. An interval of ratios is proved to hold only ratios too low, or
+    none, from bounds on the score over the whole of it, and is halved where neither is proved.
+    One no wider than ``_NARROW`` of itself is settled by the score at its two edges."""
+    up, down = score.up, score.down
+    if up == 0.0:
+        return 0.0
+    above = different and up > down
+    if above:
+        bottom, top = 1.0, (up / down if down > 0.0 else score.ceiling(z))
+    else:
+        top = min(1.0, up / down) if down > 0.0 else 1.0
+        bottom = score.floor(top, z)
+
+    def too_low(theta: float) -> bool:
+        # with a difference found and more deaths in B, 1 is too low: that is the test itself
+        return (above and theta == 1.0) or score.at(theta) >= z
+
+    found: float | None = None
+    waiting = [(bottom, top)]
+    looked = 0
+    while waiting:
+        a, b = waiting.pop()
+        if looked >= MOST:
+            raise RangeNotSettled
+        looked += 1
+        least, most = score.bounds(a, b)
+        all_low = up - b * down > (z + TOUCH) * math.sqrt(most)
+        none_low = up - a * down < (z - TOUCH) * math.sqrt(least)
+        if none_low if different else all_low:
+            continue
+        if b <= a * (1.0 + _NARROW):
+            if too_low(a) and not too_low(b):
+                found = portable.bisect_root(score.at, a, b, z)
+                break
+            continue
+        middle = math.sqrt(a * b)
+        # the stretch nearest the start is looked at first: the highest where the test says
+        # different, the lowest otherwise
+        waiting += [(a, middle), (middle, b)] if different else [(middle, b), (a, middle)]
+    if found is None:
+        found = bottom if different else top
+    if above:
+        return max(found, 1.0)
+    if not different and found >= 1.0:
+        return math.nextafter(1.0, 0.0)
+    return found
+
+
+def pooled_ratio(lr: LogRank, *, alpha: float) -> tuple[float | None, float, float | None] | None:
+    """The rate ratio of arm B against arm A and its range at ``1 - alpha``: of the tries still
+    going at a step, the share that dies in B over the share that dies in A, pooled over steps
+    and cells as ``R / S``, with the stratified score range. ``(ratio, low, high)``: the ratio
+    is ``None`` where nothing died in A over the step tables, and the high end with it; the low
+    end is 0 where nothing died in B. ``None`` where the log-rank's variance is not positive.
+
+    The ratios that fit are not always one stretch, and two ends are given: where the test says
+    different (``p < alpha``) those of the stretch that holds the ratio, otherwise the outermost.
+    So 1 is outside the range exactly where the test says different."""
+    if not lr.variance > 0.0:
         return None
-    going = {s: len(steps) - int(np.searchsorted(steps, s, side="left")) for s in failed}
-    return math.fsum(d * d / going[s] for s, d in sorted(failed.items())) / total
+    d_a, n_a, d_b, n_b = _columns(lr)
+    up, down, _, _ = rate_sums(lr)
+    z = portable.norm_isf(alpha / 2.0)
+    different = lr.p < alpha
+    if down == 0.0:
+        ratio = None
+    elif abs(up - down) <= TIE * (up + down):
+        ratio = 1.0
+    else:
+        ratio = up / down
+    low = _low_end(_Score((d_a, n_a, d_b, n_b), up, down), z, different)
+    turned = _low_end(_Score((d_b, n_b, d_a, n_a), down, up), z, different)
+    return ratio, low, (None if turned == 0.0 else 1.0 / turned)
+
+
+def floor_counts(lr: LogRank) -> tuple[tuple[float, float], tuple[float, float], bool]:
+    """What each arm's tries count for over the step tables, every step as if both arms had had
+    the smaller number of tries there: the deaths ``(A, B)``, the tries still going there that
+    did not die there ``(A, B)``, and whether any step had unequal tries."""
+    d_a, n_a, d_b, n_b = _columns(lr)
+    m = np.minimum(n_a, n_b)
+    return (
+        (_fsum(d_a * m / n_a), _fsum(d_b * m / n_b)),
+        (_fsum((n_a - d_a) * m / n_a), _fsum((n_b - d_b) * m / n_b)),
+        bool(np.any(n_a != n_b)),
+    )
+
+
+def floor_met(lr: LogRank) -> bool:
+    """At least ``FEWEST_FAILED`` deaths and ``FEWEST_NOT_FAILED`` tries that did not die, in
+    each arm, as ``floor_counts`` counts them."""
+    died, went_on, _ = floor_counts(lr)
+    return (
+        min(died) >= FEWEST_FAILED - _FLOOR_SLACK
+        and min(went_on) >= FEWEST_NOT_FAILED - _FLOOR_SLACK
+    )
+
+
+def _catchable(p: float, q: float, z: float) -> float | None:
+    """The fall to ``x`` times the old rate that solves ``P (1 - x) = z sqrt(P y - Q y^2)``,
+    ``y = (1 + x) / 2``, as the ratio ``1 / x``; ``None`` where no fall above 0 solves it. The
+    one half in ``y`` stands for equal tries in the two arms."""
+    if not p > 0.0:
+        return None
+    a = 4.0 * p * p + z * z * q
+    b = 8.0 * p * p + z * z * p
+    x = 16.0 * p * p / (b + math.sqrt(max(b * b - 16.0 * a * p * p, 0.0))) - 1.0
+    return 1.0 / x if x > 0.0 else None
+
+
+def information_limit(lr: LogRank, *, alpha: float = 0.05, power: float = 0.8) -> float | None:
+    """By estimate, the smallest change in the per-step rate, as a ratio above 1, that the
+    stratified log-rank on these tries catches at ``power`` whichever way it goes, two-sided at
+    ``alpha``. A fall leaves fewer deaths to count than a rise of the same size, so it is the
+    fall's. ``None`` where the variance is not positive, and where the estimate gives no size."""
+    if not lr.variance > 0.0:
+        return None
+    _, _, p, q = rate_sums(lr)
+    return _catchable(p, q, _z(alpha, power))
 
 
 def fit_cells(rows: Sequence[tuple[str, int, bool]]) -> dict[str, tuple[int, float, float]]:
@@ -559,23 +777,24 @@ def fit_cells(rows: Sequence[tuple[str, int, bool]]) -> dict[str, tuple[int, flo
     return fit
 
 
-# The sum over steps in the expected information stops where what is left is below this.
+# The sum over steps in the expected sums stops where what is left is below this.
 _TAIL = 1e-13
 _MOST_STEPS = 1_000_000
 
 
-def expected_information(fit: Mapping[str, tuple[int, float, float]], repeats: int) -> float:
-    """The stratified log-rank's expected variance under no change, ``repeats`` tries per input
-    in each run drawn from ``fit``, each try's step rounded up to a whole step after its
-    input's offset. In closed form, the limit of drawing such runs without end: at the ``k``-th
-    step after the offset each run's tries still going are binomial with ``p = q^(k-1)``,
-    ``q = exp(-(failing + ending))``; a try going fails there with
-    ``h = (1 - q) failing / (failing + ending)``; and the variance's term at that step has
-    expectation ``h (1 - h) R / (2 (2R - 1)) (2Rp - 1 + (1 - p)^(2R))``."""
+def _expected(
+    fit: Mapping[str, tuple[int, float, float]], repeats: int
+) -> Iterator[tuple[float, float]]:
+    """For each input that can fail, ``(h, G)``: the chance ``h`` that a try still going fails
+    at a step, and the expected sum over steps of ``w = n_a n_b / (n_a + n_b)`` with ``repeats``
+    tries per input in each run drawn from ``fit``, each try's step rounded up to a whole step
+    after its input's offset. In closed form: at the ``k``-th step after the offset each run's
+    tries still going are binomial with ``p = q^(k-1)``, ``q = exp(-(failing + ending))``;
+    ``h = (1 - q) failing / (failing + ending)``; and the term there has expectation
+    ``R / (2 (2R - 1)) (2Rp - 1 + (1 - p)^(2R))``."""
     if repeats < 1:
         raise ValueError("repeats must be at least 1")
     r = float(repeats)
-    total = 0.0
     for _, failing, ending in fit.values():
         rate = failing + ending
         if not failing > 0.0 or not rate > 0.0:
@@ -594,17 +813,23 @@ def expected_information(fit: Mapping[str, tuple[int, float, float]], repeats: i
         # q^j as e^(-rate j), elementwise
         p = portable.exp(-rate * np.arange(k, dtype=np.float64))
         terms = 2.0 * r * p + portable.expm1(2.0 * r * portable.log1p(-p))
-        total += h * (1.0 - h) * r / (2.0 * (2.0 * r - 1.0)) * math.fsum(terms.tolist())
+        yield h, r / (2.0 * (2.0 * r - 1.0)) * math.fsum(terms.tolist())
+
+
+def expected_information(fit: Mapping[str, tuple[int, float, float]], repeats: int) -> float:
+    """The stratified log-rank's expected variance under no change, ``repeats`` tries per input
+    in each run drawn from ``fit``: the sum over inputs of ``h (1 - h) G`` (``_expected``)."""
+    total = 0.0
+    for h, g in _expected(fit, repeats):
+        total += h * (1.0 - h) * g
     return total
 
 
-def information_needed(ratio: float, *, alpha: float = 0.05, power: float = 0.8) -> float | None:
-    """The log-rank information that detects ``ratio`` at ``power``: ``(z / ln ratio)^2``;
-    ``None`` for a ratio of 1 or below."""
-    if not ratio > 1.0:
-        return None
-    root = _z(alpha, power) / float(portable.log(ratio))
-    return root * root
+def expected_sums(fit: Mapping[str, tuple[int, float, float]], repeats: int) -> tuple[float, float]:
+    """The expected ``(P, Q)`` of ``rate_sums`` under no change, ``repeats`` tries per input in
+    each run drawn from ``fit``: ``P = sum h G`` and ``Q = sum h^2 G`` over inputs."""
+    held = list(_expected(fit, repeats))
+    return math.fsum(h * g for h, g in held), math.fsum(h * h * g for h, g in held)
 
 
 _TRIES_CEILING = 2**30
@@ -617,14 +842,16 @@ def tries_needed(
     alpha: float = 0.05,
     power: float = 0.8,
 ) -> int | None:
-    """The smallest number of tries per input per run whose expected information under no
-    change reaches what ``ratio`` needs; ``None`` where no number does."""
-    target = information_needed(ratio, alpha=alpha, power=power)
-    if target is None:
+    """The smallest number of tries per input per run at which, by the expected sums under no
+    change, a change of ``ratio`` either way is caught at ``power``; ``None`` where no number
+    does, and for a ratio of 1 or below."""
+    if not ratio > 1.0:
         return None
+    z = _z(alpha, power)
 
     def reaches(n: int) -> bool:
-        return expected_information(fit, n) >= target
+        size = _catchable(*expected_sums(fit, n), z)
+        return size is not None and size <= ratio
 
     hi = 1
     while not reaches(hi):

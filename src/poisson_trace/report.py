@@ -76,9 +76,42 @@ PER_CAUSE_CAPTION = (
     "counted as still going up to its last step; Benjamini–Hochberg at q = {alpha}"
 )
 MDE_LINE = (
-    "could not have detected a hazard ratio below {mde} (from the log-rank's own information, "
-    "its variance {variance} over the common cells; 80% power, α = {alpha})"
+    "by Trace's estimate these tries would catch a hazard ratio of {mde}, or a fall as large, "
+    "about 4 times in 5 (α = {alpha})"
 )
+# the test has something to go on, and the estimate still gives no size
+TOO_FEW_FOR_A_SIZE = (
+    "by Trace's estimate these tries are too few to put a size on what they would catch 4 times "
+    "in 5"
+)
+# what each version's tries must count for before compare believes a range inside the size asked
+FLOOR = "at least 20 failures and at least 10 tries that did not fail in each version"
+
+
+def floor_counts(counted: Mapping[str, Any]) -> str:
+    """What the two versions' tries count for against ``FLOOR``, before and after, as a clause.
+    Each is a sum of shares, shown as the whole number it has reached."""
+    (fa, fb), (ga, gb) = (
+        tuple(count(math.floor(x + 1e-9)) for x in counted[key]) for key in ("failed", "went_on")
+    )
+    return f"these runs count for {fa} and {fb} failures, and {ga} and {gb} that did not fail"
+
+
+def how_counted(unit: str, unequal: bool) -> list[str]:
+    """How a try is counted towards those numbers, and, where a step had unequal tries in the
+    two versions, how such a step counts."""
+    said = [
+        f"A try is counted at each {unit} where one failed on its input, if it was still running "
+        "there and did not fail there. So one try can count more than once, and a try that failed "
+        "later counts too."
+    ]
+    if unequal:
+        said.append(
+            f"A {unit} counts as if both versions had had the smaller number of tries there."
+        )
+    return said
+
+
 NO_INFORMATION = (
     "no detection limit: the log-rank's variance is 0 over the common cells, so it carries no "
     "information on these runs"
@@ -711,11 +744,22 @@ class CompareReport:
             f"p = {_p(c['p'])}",
             f"direction: {d['_direction']}",
         ]
-        if c["hazard_ratio"] is not None:
+        if c["hazard_ratio_lo"] is not None:
+            # nothing failed before over the steps the test reads: no ratio, and no upper end
+            level = d["_level"]
+            if c["hazard_ratio"] is None:
+                ratio = (
+                    "none, no try failed before where both versions still had tries on the same "
+                    f"input (from {c['hazard_ratio_lo']:.2f} up, {level})"
+                )
+            else:
+                ratio = (
+                    f"{c['hazard_ratio']:.2f} ({c['hazard_ratio_lo']:.2f} to "
+                    f"{c['hazard_ratio_hi']:.2f}, {level})"
+                )
             lines.append(
-                f"hazard ratio, after against before: {c['hazard_ratio']:.2f} "
-                f"({c['hazard_ratio_lo']:.2f} to {c['hazard_ratio_hi']:.2f}, 95%); Peto's "
-                "one-step estimate from the observed, expected and variance above"
+                f"hazard ratio, after against before: {ratio}; failures per try still going, "
+                "pooled over steps and inputs, with a score range"
             )
         lines += ["", TEST_AND_CURVES]
         if d["at"]:
@@ -736,7 +780,7 @@ class CompareReport:
         lines += [
             "",
             f"| {cause_word} | deaths A | deaths B | χ² | p | q | "
-            "could not have detected a hazard ratio below |",
+            "would catch about 4 times in 5, by estimate |",
             "|---|---|---|---|---|---|---|",
         ]
         for row in d["per_cause"]:
@@ -748,12 +792,10 @@ class CompareReport:
         lines += [
             "",
             (
-                MDE_LINE.format(
-                    mde=_f(c["mde_hazard_ratio"]),
-                    alpha=_g(c["alpha"]),
-                    variance=_f(c["variance"]),
-                )
+                MDE_LINE.format(mde=_f(c["mde_hazard_ratio"]), alpha=_g(c["alpha"]))
                 if c["mde_hazard_ratio"] is not None
+                else f"no limit: {TOO_FEW_FOR_A_SIZE}"
+                if c["hazard_ratio_lo"] is not None
                 else NO_INFORMATION
             ),
             "",
@@ -777,36 +819,49 @@ class CompareReport:
         asked = _g(c["max_mde_hr"])
         lines = ["## Guidance", ""]
         these = "this input" if c["cells"] == 1 else f"these {count(c['cells'])} inputs"
-        if g["repeats"] is None:
+        counted = d["_floor"]
+        # how the tries are counted, said once here, in brackets
+        how = "".join(f" ({s})" for s in how_counted("step", counted["unequal"]))
+        if c["decided_by"] == "floor":
+            lines.append(
+                f"- tries: no number offered. Trace asks for {FLOOR}; {floor_counts(counted)}.{how}"
+            )
+        elif g["repeats"] is None:
             lines.append(
                 f"- no number of tries per input per version on {these} reaches a "
                 f"hazard ratio of {asked}"
             )
         else:
-            info = d.get("_information") or {}
-            have = d.get("_tries_per_input")
+            fewest = d["_fewest"]
             line = (
-                f"- tries: {count(g['repeats'])} per input per version on {these} "
-                f"would bring the detectable hazard ratio to {asked}"
+                f"- tries: {count(g['repeats'])} per input per version on {these}. By Trace's "
+                f"estimate {count(fewest)} is the fewest that would catch a {asked}-fold change, "
+                "either way, about 4 times in 5"
             )
-            if info.get("expected") is not None and info.get("needed") is not None:
-                line += (
-                    f": the log-rank's expected information there, {info['expected']:.1f}, "
-                    f"reaches the {info['needed']:.1f} that {asked} needs"
-                )
+            have = d.get("_tries_per_input")
             if have is not None:
                 line += f"; this design has {count(have)}"
+            elif g["repeats"] != fewest:
+                # the inputs had different numbers of tries: the most any had sets the offer
+                line += f"; this design has {count(d['_most_tries'])}"
+            if not counted["met"]:
+                line += (
+                    f". Trace also asks for {FLOOR} before it says no significant difference; "
+                    f"{floor_counts(counted)}.{how}"
+                )
             lines.append(line)
         if g["accepts_at"] is not None:
             lines.append(
-                f"- ceiling: --max-mde-hr {g['accepts_at']:.3f} accepts this design as it stands"
+                f"- ceiling: --max-mde-hr {g['accepts_at']:.3f} accepts these results as they "
+                "stand"
             )
-        lines += [
-            "",
-            "These numbers assume each input fails and finishes, step by step, at the rates "
-            "these two runs show (no change between the versions), and that the next runs are "
-            "on the same inputs. " + GUIDE_NOT_PROMISE,
-        ]
+        if g["repeats"] is not None:
+            lines += [
+                "",
+                "These numbers assume each input fails and finishes, step by step, at the rates "
+                "these two runs show (no change between the versions), and that the next runs are "
+                "on the same inputs. It is a guide to the next design and not a promise about it.",
+            ]
         return lines
 
     def to_json(self) -> str:
