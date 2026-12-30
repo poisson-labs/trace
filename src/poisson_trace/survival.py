@@ -617,16 +617,18 @@ class _Score:
         """A ratio at or under ``start`` below which every ratio is too low: ``start`` halved
         until the score's numerator passes ``z`` times the most its variance can be there.
         It does so before the halving reaches 0 wherever the sums are numbers; where it has
-        not, the search has not settled."""
+        not, or the start is no finite number, the search has not settled."""
         first = _fsum(self.c_b)
         second = _fsum(self.c_a) / 4.0
         theta = start
+        if not math.isfinite(theta):
+            raise RangeNotSettled
         while not self.up - theta * self.down > (z + TOUCH) * math.sqrt(
             theta * first + theta * theta * second
         ):
+            theta /= 2.0
             if not theta > 0.0:
                 raise RangeNotSettled
-            theta /= 2.0
         return theta
 
     def ceiling(self, z: float) -> float:
