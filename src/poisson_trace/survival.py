@@ -754,9 +754,11 @@ def _catchable(p: float, q: float, z: float) -> float | None:
     one half in ``y`` stands for equal tries in the two arms."""
     if not p > 0.0:
         return None
-    a = 4.0 * p * p + z * z * q
     b = 8.0 * p * p + z * z * p
-    x = 16.0 * p * p / (b + math.sqrt(max(b * b - 16.0 * a * p * p, 0.0))) - 1.0
+    # the root of b^2 - 16 (4 P^2 + z^2 Q) P^2, written out as z^2 P^2 (16 (P - Q) + z^2): the
+    # two terms in P^4 are never formed, so no digits go where they would meet
+    root = z * p * math.sqrt(max(16.0 * (p - q) + z * z, 0.0))
+    x = 16.0 * p * p / (b + root) - 1.0
     return 1.0 / x if x > 0.0 else None
 
 
