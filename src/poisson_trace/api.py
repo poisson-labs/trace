@@ -642,6 +642,7 @@ class FixCheckResult(_TwoRuns):
     limits: dict[str, Any]
     direction: str
     guidance: dict[str, Any] | None
+    decided_by: str
     changes: dict[str, Any]
 
 

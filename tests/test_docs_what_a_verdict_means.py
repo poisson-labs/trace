@@ -1,8 +1,9 @@
 """What the pages and the helps say a verdict means is what the commands' rules decide.
 
 - *no significant difference* is said by each command's own rule, and nowhere that the tries "rule
-  out" a change: ``compare`` reads its smallest detectable ratio, and ``fix-check`` its range, or, where
-  that is rough, its smallest detectable drop.
+  out" a change: both read their range against the size asked about. ``compare`` also asks for enough
+  failures and enough tries that did not fail, and ``fix-check``, where its range is rough, reads its
+  smallest detectable drop.
 - The repeats a report suggests are what to run next, not what "would settle" the question.
 - ``changes``' rule on false alarms holds on average.
 - ``compare`` is said to ask how often tries still going fail, on its page, in its help and in the README.
@@ -46,14 +47,15 @@ def test_no_page_says_the_tries_rule_out_a_change_or_would_settle_it(page: Path)
 def test_the_page_gives_no_significant_difference_for_each_command() -> None:
     text = _text("docs/how-it-decides.md")
     said = text.split("- *no significant difference*:", 1)[1].split("- *too small to tell*:", 1)[0]
-    assert "In `compare`: these tries would have caught a change of the size you asked about at least 4 times in 5." in said
-    assert "In `fix-check`: the whole range of differences the results fit is smaller than the size you asked about" in said
-    assert "where the report calls that range rough" in said
+    assert "the whole range lies inside the size you asked about" in said
+    assert "In `compare`, each version must also have at least 20 failures and at least 10 tries that did not fail" in said
+    assert "In `fix-check`, where the report calls that range rough" in said
+    assert "at least 4 times in 5" not in said.split("In `fix-check`", 1)[0]
 
 
 def test_the_helps_give_it_too() -> None:
-    assert ("No significant difference means these tries would have caught a change of the size asked about at least 4 times in 5, "
-            "not that none is there.") in _help("compare")
+    assert ("No significant difference means the whole range lies inside the size asked about, on enough tries, "
+            "not that no change is there.") in _help("compare")
     assert ("No significant difference means the whole interval is smaller than --max-mde or, where the report calls the interval "
             "rough, that a drop that size would have been detected at least 4 times in 5.") in _help("fix-check")
 
@@ -66,7 +68,7 @@ def test_compare_is_said_to_ask_how_often_tries_still_running_fail() -> None:
     assert "`compare` asks whether, over all steps, tries still going fail at a different rate" in page
     assert "can read as failing more often over all steps with the same number of failures" in page
     assert "## `compare`: how often tries still going fail, between two runs" in page
-    assert "the report says that alone can cause the result" in page and "more than one in ten of the tries still going fail at a step" in page
+    assert "the report says that alone can cause the result" in page and "more than one in ten of the tries still going fail at a step" not in page
 
 
 @pytest.mark.parametrize("page", [*PAGES, REPO / "CHANGELOG.md", SKILL], ids=lambda p: p.name)

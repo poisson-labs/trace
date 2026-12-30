@@ -74,13 +74,12 @@ def test_tf15_p13_compare_cant_tell_yet() -> None:
         "Step by step, among tries still going, did the after version fail more or less often? You asked to "
         "see that rate change 1.3-fold, either way."
     )
-    assert s["Answer"].startswith(
-        "Can't tell yet. 112 of 200 tries failed after and 110 of 200 before; by Trace's estimate these tries "
-        "would catch a 1.60-fold change in that rate 4 times in 5, and you asked about 1.3-fold"), s["Answer"]
-    # the Answer gives the estimate
-    assert "after against before, the per-step failure rate is 1.11 times as high (0.80 to 1.55)" in s["Answer"]
+    assert s["Answer"] == (
+        "Can't tell yet. 112 of 200 tries failed after and 110 of 200 before; after against before, the per-step "
+        "failure rate is 1.09 times as high, with a 95% range of 0.84 to 1.42 times (counting tries as independent). "
+        "That range still reaches a 1.3-fold rise."), s["Answer"]
     assert s["Next"] == (
-        "Run each version 11 times on each of these 50 inputs with your own harness, then run "
+        "Run each version 10 times on each of these 50 inputs with your own harness, then run "
         "`poisson-trace compare` on the two new runs."
     )
     c = caveats(out)
@@ -95,26 +94,29 @@ def test_tf15_p13_compare_cant_tell_yet() -> None:
         "near copies, this is more confident than it should be."
     ) in c
     assert (
-        "A 1.60-fold change means the per-step failure rate among tries still going rises 1.60 times, or "
-        "falls to 0.62 of what it was; it is not the ratio of the failure counts."
+        "By Trace's estimate these tries would catch a 1.53-fold change, either way, about 4 times in 5; you asked about 1.3-fold."
     ) in c
-    # the clause naming a target number of failures goes
     assert (
-        "The 11 times per input is an estimate from these runs' failure rates. Even with good estimates, about "
-        "half of runs built to it end up a little too small. Make it a fresh run, judged on its own."
+        "A 1.53-fold change means the per-step failure rate among tries still going rises 1.53 times, or "
+        "falls to 0.65 of what it was; it is not the ratio of the failure counts."
     ) in c
-    accept = [x for x in c if "`--max-mde-hr 1.604`" in x]
+    # no share of runs that settle is claimed for the number
+    assert (
+        "The 10 times per input is an estimate from these runs' failure rates. Make it a fresh run, judged on its own."
+    ) in c
+    accept = [x for x in c if "`--max-mde-hr 1.418`" in x]
     assert len(accept) == 1 and accept[0].endswith("That changes the label only, not the evidence."), c
     # the report prints the estimate now, so the summary no longer says it prints none
     assert "prints no fold-change estimate" not in norm(out)
 
 
 def test_tf15_p14_compare_no_clear_change() -> None:
-    out = _ok(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604))
+    out = _ok(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418))
     s = summary(out)
-    assert s["Answer"].startswith(
-        "No clear change. 112 of 200 tries failed after and 110 of 200 before; by Trace's estimate these tries "
-        "would catch a 1.60-fold change in that rate 4 times in 5, so a smaller change could be hiding"), s["Answer"]
+    assert s["Answer"] == (
+        "No clear change. 112 of 200 tries failed after and 110 of 200 before; after against before, the per-step "
+        "failure rate is 1.09 times as high, with a 95% range of 0.84 to 1.418 times (counting tries as independent). "
+        "A 1.418-fold change, either way, lies outside it."), s["Answer"]
     assert s["Next"].startswith(f"Compare how often each version fails overall: `poisson-trace fix-check {TAU2_NAMES}"), s["Next"]
     assert s["Next"].endswith("--inputs all --max-mde X`, choosing X before you look."), s["Next"]
     assert _last_next(out) == _runnable(_command(s["Next"]))  # the summary's Next
@@ -124,10 +126,14 @@ def test_tf15_p15_compare_different(two_run_store) -> None:  # type: ignore[no-u
     root = two_run_store(deaths_rows(list(range(1, 21))), deaths_rows(list(range(21, 41))))
     out = _ok(compare(root, "a", "b", ["fail"], 100.0))
     s = summary(out)
-    assert s["Answer"].startswith(
+    assert s["Answer"] == (
         "Over all steps, tries still running fail less often after the change. Each version failed 20 of 20 tries; "
         "if each input failed equally often under both versions, a gap at least this big, either way, would turn up less than once in 1,000 (counting tries as "
-        "independent)"), s["Answer"]
+        "independent)."), s["Answer"]
+    assert (
+        "Where both versions still had tries on the same input, no try failed after; the 95% range runs from 0 to 0.08 "
+        "times the per-step failure rate before."
+    ) in caveats(out)
     assert "Before putting the difference down to the version, run both versions side by side." in caveats(out)
 
 

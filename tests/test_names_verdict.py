@@ -60,8 +60,8 @@ def compare_cases(two_run_store) -> dict[str, list[str]]:  # type: ignore[no-unt
     different = two_run_store(deaths_rows(list(range(1, 21))), deaths_rows(list(range(21, 41))))
     return {
         "different": ["compare", "a", "b", "--store", str(different), "--event", "fail", "--max-mde-hr", "100"],
-        # tau2's limit is 1.603, so a ceiling below it reads too small to tell
-        "no significant difference": compare_tau2("1.604"),
+        # tau2's range is 0.838 to 1.418, so a size below its high end reads too small to tell
+        "no significant difference": compare_tau2("1.418"),
         "too small to tell": compare_tau2("1.3"),
     }
 
@@ -77,12 +77,12 @@ FIX_CASES = {
 COMPARE_FIRST = {
     "different": "over all steps, tries still running fail less often after the change",
     "no significant difference": "the gap could be chance",
-    "too small to tell": "too few failures to see a 1.3-fold change",
+    "too small to tell": "the range still reaches a 1.3-fold rise",
 }
 COMPARE_BOLD = {
     "different": ("log-rank", "p = "),
-    "no significant difference": ("p = 0.521", "1.603"),
-    "too small to tell": ("1.603", "1.3"),
+    "no significant difference": ("p = 0.521", "the 95% range, 0.838 to 1.418, lies inside 0.705 to 1.418"),
+    "too small to tell": ("the 95% range, 0.838 to 1.418, does not lie inside 0.769 to 1.3",),
 }
 FIX_FIRST = {
     "different": "the new version failed slightly more often",

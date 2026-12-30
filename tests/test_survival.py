@@ -10,6 +10,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
+from compare_ratio_support import ends, limit, tables_of
 from conftest import (
     CS, CS_EVENTS, CS_RECORD, TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, compare, deaths_rows, where,
 )
@@ -336,16 +337,15 @@ def test_tr19_excluded_cells_are_counted_in_the_comparison(two_run_store) -> Non
     comparison = result.json()["comparison"]
     assert comparison["cells"] == 1
     assert comparison["excluded_cells"] == {"a_only": 1, "b_only": 1}
-    # the minimum detectable hazard ratio is the common cell's log-rank
-    # information, exp((z_0.975 + z_0.8) / sqrt(V)), V by the textbook formula over that cell alone
+    # the minimum detectable hazard ratio is the common cell's own, by the log-rank's sums over that
+    # cell alone; five tries against four are too few to put a size on
     t_a, o_a = np.array([2, 3, 5, 7]), np.ones(4, dtype=bool)
     t_b, o_b = np.array([3, 4, 6, 9, 11]), np.ones(5, dtype=bool)
     _, _, v = _cell_terms(t_a, o_a, t_b, o_b)
     assert comparison["variance"] == pytest.approx(v, abs=1e-12)
-    from scipy import stats
-
-    z = float(stats.norm.isf(0.025)) + float(stats.norm.ppf(0.8))
-    assert comparison["mde_hazard_ratio"] == pytest.approx(math.exp(z / math.sqrt(v)), abs=1e-12)
+    tables = tables_of([("A", s, True) for s in (2, 3, 5, 7)], [("A", s, True) for s in (3, 4, 6, 9, 11)])
+    assert limit(tables) is None and comparison["mde_hazard_ratio"] is None
+    assert (comparison["hazard_ratio_lo"], comparison["hazard_ratio_hi"]) == pytest.approx(ends(tables), rel=1e-9)
 
 
 def test_tr19_one_cell_equals_the_pooled_test() -> None:

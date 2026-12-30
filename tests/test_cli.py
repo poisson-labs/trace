@@ -230,7 +230,7 @@ def test_tr11_no_death_in_either_run_is_refused_and_where_still_prints(two_run_s
 
 def test_tr23_the_three_verdict_rows(two_run_store) -> None:  # type: ignore[no-untyped-def]
     different = two_run_store(deaths_rows(list(range(1, 21))), deaths_rows(list(range(21, 41))))
-    same = two_run_store(deaths_rows(list(range(1, 11))), deaths_rows(list(range(1, 11))))
+    same = two_run_store(deaths_rows(list(range(1, 11)) * 2), deaths_rows(list(range(1, 11)) * 2))
     d = compare(different, "a", "b", ["fail"], 100.0)
     assert d.code == 0, d.text
     assert "different:" in d.out and "p =" in d.out
@@ -238,14 +238,14 @@ def test_tr23_the_three_verdict_rows(two_run_store) -> None:  # type: ignore[no-
     assert dj["verdict"] == "different" and dj["p"] < 0.05
     n = compare(same, "a", "b", ["fail"], 100.0)
     assert n.code == 0, n.text
-    assert "no significant difference" in n.out and "could not have detected a hazard ratio below" in n.out
+    assert "no significant difference" in n.out and "the 95% range, 0.583 to 1.716, lies inside 0.010 to 100" in n.out
     nj = compare(same, "a", "b", ["fail"], 100.0, "--json").json()["comparison"]
-    assert nj["verdict"] == "no significant difference" and nj["p"] >= 0.05 and nj["mde_hazard_ratio"] <= 100.0
+    assert nj["verdict"] == "no significant difference" and nj["p"] >= 0.05 and nj["decided_by"] == "range"
     t = compare(same, "a", "b", ["fail"], 1.3)
     assert t.code == 0, t.text  # a result exits 0, too small to tell included
-    assert "too small to tell" in t.out and "could not have detected a hazard ratio below" in t.out and "1.3" in t.out
+    assert "too small to tell" in t.out and "the 95% range, 0.583 to 1.716, does not lie inside 0.769 to 1.3" in t.out
     tj = compare(same, "a", "b", ["fail"], 1.3, "--json").json()["comparison"]
-    assert tj["verdict"] == "too small to tell" and tj["mde_hazard_ratio"] > 1.3 and tj["max_mde_hr"] == 1.3
+    assert tj["verdict"] == "too small to tell" and tj["hazard_ratio_hi"] > 1.3 and tj["max_mde_hr"] == 1.3
     for out in (d.out, n.out, t.out):
         assert sum(word in out for word in ("different:", "no significant difference", "too small to tell")) == 1
 

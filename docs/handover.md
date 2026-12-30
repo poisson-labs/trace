@@ -134,6 +134,37 @@ has a `result.json` saved by an earlier Trace, which a bundle written from it to
 as it was saved. In a `result.json`, `versions.trace` has named the Trace that saved it since
 before this key.
 
+### What decided, and the ratio's keys
+
+`compare/1` and `fix-check/2` say which rule gave the verdict. These keys are optional: a
+document written before they were added has none, and then nothing in it says which rule
+decided. A reader treats that as unknown, never as one rule or another.
+
+| document | key | what it is |
+|---|---|---|
+| `compare/1` | `comparison.decided_by` | `test` where the log-rank test said *different*; `range` where the ratio's range decided; `floor` where the range lay inside the size asked and the tries it rests on were too few; null where the test had no variance to go on |
+| `compare/1` | `comparison.hazard_ratio_method` | how the ratio and its range were worked out: `pooled per-step rate ratio, stratified Miettinen-Nurminen score range`. A document without it holds the ratio of an earlier Trace, worked out another way |
+| `compare/1` | `comparison.hazard_ratio_level` | the level of the range, 1 less `alpha`: `0.95` at the default |
+| `fix-check/2` | `decided_by` | `test`; `range` where the range is reliable and decided; `limit` where it is rough, or there is no range, and the smallest drop the tries could have caught decided |
+| `fix-check/2` | `difference.reliable` | whether the range can carry the verdict; null where there is no range |
+| `fix-check/2` | `difference.rough` | why it cannot, as a list of the report's own words; empty where it is reliable, and where there is no range |
+
+In `compare/1` a number can be null, each for its own reason:
+
+- `hazard_ratio` and `hazard_ratio_hi` are null where no try failed before at the steps the
+  test reads: there is no ratio, and the range has no upper end. `hazard_ratio_lo` is where
+  the range starts. Where no try failed after, `hazard_ratio` and `hazard_ratio_lo` are 0.
+- `hazard_ratio`, both ends and `mde_hazard_ratio` are null where the test has no variance,
+  and `decided_by` is null with them.
+- `mde_hazard_ratio`, the size these tries would catch about 4 times in 5 by estimate, is
+  null where the estimate gives no size, though the ratio and its range are there.
+- `guidance` is null unless the verdict is *too small to tell*. In it, `repeats` is null
+  where `decided_by` is `floor`, and `accepts_at` is null where the range has an open end or
+  the tries were too few.
+
+In `table.parquet`, the rows `hr_lo` and `hr_hi` carry the range's own level in `level`, and
+a row with no value says why in `note`. In `charts/hazard-ratio.json`, `level` is that level.
+
 A number is a JSON number and never `NaN`; a value that is missing is null. The same inputs
 give the same bytes on macOS and on Linux, on every Python Trace declares, and with any numpy
 and scipy at or above the declared floors. The numbers that come from random draws (the

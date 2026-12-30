@@ -4,7 +4,7 @@
 inputs (``portable_support.entries``): each portable function at 200 fixed points; the fix
 check's exact test, difference and range at two levels, by-input reading (enumerated, drawn, and
 one case compared in floating point), consistency, both detection limits and the per-input flags
-on 400 seeded tables; the log-rank, its detection limit, the one-step hazard ratio, Schoenfeld's
+on 400 seeded tables; the log-rank, its detection limit, the pooled hazard ratio with its range, Schoenfeld's
 limit and Benjamini-Hochberg on 50 seeded pairs of runs; the measures' t range, sign-flip p,
 smallest catchable change and Walsh-average range on 50 seeded samples; and the values the tie
 tests stand on.

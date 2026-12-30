@@ -65,7 +65,7 @@ CANNOT_SAY_LINES = (
 FIX_KEYS = (
     "schema", "verdict", "sentence", "prove", "runs", "gap_seconds", "events", "inputs", "rows",
     "control", "test", "difference", "by_input", "consistency", "limits", "direction", "guidance",
-    "changes", "cannot_say", "failure_taxonomy_diff", "next",
+    "decided_by", "changes", "cannot_say", "failure_taxonomy_diff", "next",
 )
 CHANGES_KEYS = (
     "schema", "verdict", "sentence", "prove", "runs", "events", "tested", "flagged", "alpha",
@@ -78,7 +78,7 @@ INPUTS_KEYS = {"rule", "failing_from", "min_failures", "selected", "compared", "
 ROWS_KEYS = {"runs", "failed", "timed_out", "no_outcome", "short", "mixed"}
 CONTROL_KEYS = {"old_did_not_fail_share", "new_did_not_fail_share"}
 TEST_KEYS = {"name", "observed_new", "expected_new", "variance", "weight", "p", "alpha"}
-DIFFERENCE_KEYS = {"points", "lo", "hi", "variance", "interval"}
+DIFFERENCE_KEYS = {"points", "lo", "hi", "variance", "interval", "reliable", "rough"}
 BY_INPUT_KEYS = {"moved", "p", "method", "draws", "seed"}
 CONSISTENCY_KEYS = {"failure_share", "fails_again", "kappa", "within", "pooled"}
 LIMITS_KEYS = {"drop", "rise", "power", "max_mde"}

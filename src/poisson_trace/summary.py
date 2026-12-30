@@ -17,10 +17,15 @@ from typing import Any
 
 from poisson_trace.look import count
 from poisson_trace.report import (
+    FLOOR,
+    TOO_FEW_FOR_A_SIZE,
     _apart,
     _gap,
     _p,
+    _times,
     file_timed,
+    floor_counts,
+    how_counted,
     input_words,
     no_zone_words,
     value_words,
@@ -474,7 +479,7 @@ def _shared_caveats(p: _Pair) -> list[str]:
     lo, hi = diff["lo"], diff["hi"]
     if lo is None or hi is None:
         said.append("Trace can't put a range around the difference on these counts.")
-    elif d["_reliable"]:
+    elif diff["reliable"]:
         if hi < -p.ceiling:
             # the whole range is past the size asked about
             kept = f"is more than {a_or_an(p.asked)} {p.asked}-point drop from end to end"
@@ -491,12 +496,13 @@ def _shared_caveats(p: _Pair) -> list[str]:
         # differ, and that even that figure is rough here
         said.append(
             "Neither version failed here. Their true failure rates could still differ by about "
-            f"{num(100.0 * max(-lo, hi))} points either way, and with {d['_rough'][0]} even that "
+            f"{num(100.0 * max(-lo, hi))} points either way, and with {diff['rough'][0]} even that "
             "figure is rough: don't use it to rule any size in or out."
         )
     else:
         why = [
-            "the range and the test disagree" if w.endswith("disagree") else w for w in d["_rough"]
+            "the range and the test disagree" if w.endswith("disagree") else w
+            for w in diff["rough"]
         ]
         said.append(
             f"On these inputs, the results fit {range_words(lo, hi, p.ceiling)}, but that range "
@@ -557,7 +563,8 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
     lo, hi = diff["lo"], diff["hi"]
     more = diff["points"] > 0
     word = "more" if more else "fewer"
-    small = bool(d["_reliable"] and lo is not None and hi is not None and max(-lo, hi) < p.ceiling)
+    ranged = lo is not None and hi is not None
+    small = bool(diff["reliable"] and ranged and max(-lo, hi) < p.ceiling)
     unconfirmed = d.get("_unconfirmed")
     reversed_ = bool(d.get("_new_first"))
     head = f"Slightly {word} failures" if small else f"{word.capitalize()} failures"
@@ -664,7 +671,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             f"always failing would need {tries(block['lone_flip_repeats'])} per input on each side."
         )
     bigger = "plan a bigger run with your own harness"
-    if d.get("_none_failed") and d["_decided_by"] == "range":
+    if d.get("_none_failed") and d["decided_by"] == "range":
         # no run failed in either version: there is no gap, and no input that moved to list
         answer = (
             f"Neither version failed. {p.counts}; on these inputs, the results fit "
@@ -676,7 +683,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             "`poisson-trace fix-check` on it."
         )
         return NEITHER_FAILED, answer, nxt, "poisson-trace fix-check --help", caveats
-    if d["_decided_by"] == "range":
+    if d["decided_by"] == "range":
         sentence = "the gap could be chance"
         answer = (
             f"No clear change. {p.counts}; on these inputs, the results fit "
@@ -739,7 +746,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     asked, article = p.asked, a_or_an(p.asked)
     lo, hi = diff["lo"], diff["hi"]
     ruled_out = d.get("_drop_ruled_out") is not None and lo is not None and hi is not None
-    clean = bool(d.get("_none_failed") and d["_reliable"]) and lo is not None and hi is not None
+    clean = bool(d.get("_none_failed") and diff["reliable"]) and lo is not None and hi is not None
     fit = ""
     if lo is not None and hi is not None:
         fit = f"on these inputs, they fit {range_words(lo, hi, p.ceiling)}"
@@ -782,7 +789,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             f"Can't tell yet. {p.counts}; {fit}: a drop of {asked} points or more does not "
             f"fit them, but a rise of {asked} or more still does"
         )
-    elif d["_decided_by"] == "range" and d["_tries_enough"]:
+    elif d["decided_by"] == "range" and d["_tries_enough"]:
         sentence = f"the results still fit {article} {asked}-point drop"
         answer = (
             f"Can't tell yet. {p.counts}; {fit}, so a drop of {asked} points or more still "
@@ -791,12 +798,12 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     else:
         sentence = f"too few tries to see {article} {asked}-point drop"
         drop = points(limits["drop"], p.ceiling)
-        rough = "" if d["_reliable"] else "rough "
+        rough = "" if diff["reliable"] else "rough "
         answer = (
             f"Can't tell yet. {p.counts}; by Trace's {rough}estimate, these tries would catch "
             f"{a_or_an(drop)} {drop}-point drop 4 times in 5 and smaller ones less often, and you "
             f"asked for {asked}"
-            + (" (the range below says which sizes fit)" if d["_reliable"] else "")
+            + (" (the range below says which sizes fit)" if diff["reliable"] else "")
         )
     if p.no_outcome_gap:
         answer += "; the gap is no bigger than the gap in tries with no outcome"
@@ -936,8 +943,6 @@ def fix_check(d: Mapping[str, Any], verdict: str, changes: str) -> Plain:
 # ---------- compare ----------
 
 
-# compare's ratio is rough where more than this share of the tries still going fail at one step
-MANY_AT_ONE_STEP = 0.1
 # compare names tries that timed out, or were cut off, where the two versions' shares of them
 # differ by more than this many in 100
 ENDED_GAP = 5
@@ -983,7 +988,11 @@ def _without_failing(ends: Mapping[str, Any], held: tuple[int, int], often: str,
         return ""
     said = and_list(causes)
     alone = {1: "that", 2: "either"}.get(len(causes), "any one of them")
-    return f" {said[0].upper()}{said[1:]}; {alone} alone can cause this result."
+    return f"{said[0].upper()}{said[1:]}; {alone} alone can cause this result."
+
+
+# where compare's test reads: the steps of an input at which both versions still had tries
+SAME_STEPS = "where both versions still had tries on the same input"
 
 
 def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
@@ -1032,43 +1041,83 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         if (da, na) == (db, nb)
         else f"{count(db)} of {count(nb)} tries failed after and {count(da)} of {count(na)} before"
     )
-    estimate = ""
-    if c["hazard_ratio"] is not None:
-        estimate = (
-            f"; after against before, the per-{unit} failure rate is {c['hazard_ratio']:.2f} times "
-            f"as high ({c['hazard_ratio_lo']:.2f} to {c['hazard_ratio_hi']:.2f})"
-        )
+    level = d["_level"]
+    ratio, lo, hi = c["hazard_ratio"], c["hazard_ratio_lo"], c["hazard_ratio_hi"]
+    # with no variance the test has no ratio, no range and no size to speak of
+    flat = lo is None
+    floored = c["decided_by"] == "floor"
     mde = c["mde_hazard_ratio"]
     fold = None if mde is None else f"{mde:.2f}"
-    catch = (
-        f"by Trace's estimate these tries would catch a {fold}-fold change in that rate 4 times "
-        "in 5"
-        if fold is not None
-        else "these tries carry no information on that rate, so Trace can't say what change they "
-        "would catch"
-    )
-    often = "less" if c["observed_a"] > c["expected_a"] else "more"
+
+    def estimate(ranged: bool) -> str:
+        """The ratio and its range as a clause; where one version had no failure to count, what
+        the range still says. Where the sentence after it reads the range against the size
+        asked, each end prints past that size exactly where it is past it."""
+        size = c["max_mde_hr"]
+        under, over = (1.0 / size, size) if ranged else (None, None)
+        low = "" if lo is None or not lo > 0.0 else _times(lo, under, low=True)
+        high = "" if hi is None else _times(hi, over)
+        if ratio is None:
+            return (
+                f"{SAME_STEPS}, no try failed before, so there is no ratio; the {level} range "
+                f"starts at {low} times as high after and has no upper end"
+            )
+        if ratio == 0.0:
+            return (
+                f"{SAME_STEPS}, no try failed after; the {level} range runs from 0 to {high} "
+                f"times the per-{unit} failure rate before"
+            )
+        said = f"after against before, the per-{unit} failure rate is {_times(ratio)} times as high"
+        if ranged:
+            return f"{said}, with a {level} range of {low} to {high} times"
+        return f"{said} ({low} to {high})"
+
+    reaches = ""
+    if not flat:
+        size = c["max_mde_hr"]
+        up = hi is None or hi > size
+        down = lo == 0.0 or 1.0 / lo > size
+        reaches = "change either way" if up and down else "rise" if up else "fall"
+    often = d["_often"] or "more"
     if verdict == "different":
         sentence = f"over all {unit}s, tries still running fail {often} often after the change"
+        # a version with no failure to count has no ratio to quote here: a caution says so
+        quoted = f"; {estimate(False)}" if ratio else ""
         answer = (
             f"{sentence[0].upper()}{sentence[1:]}. {counts}; if each input failed "
             "equally often under both versions, a gap at least this big, either way, would turn up "
-            f"{chance(c['p'])} (counting tries as independent){estimate}."
-            + _without_failing(d["_ends"], (na, nb), often, unit)
+            f"{chance(c['p'])} (counting tries as independent){quoted}."
         )
-    elif verdict == "no significant difference":
-        sentence = "the gap could be chance"
+    elif flat:
+        sentence = "these tries give the test no way to tell the rates apart"
         answer = (
-            f"No clear change. {counts}; {catch}, so a smaller change could be hiding{estimate}."
+            f"Can't tell yet. {counts}; {sentence}, so Trace can't say what change they would "
+            f"catch, and you asked about {asked}-fold."
         )
     else:
-        sentence = f"too few failures to see a {asked}-fold change"
-        answer = f"Can't tell yet. {counts}; {catch}, and you asked about {asked}-fold{estimate}."
+        head = f"{counts}; {estimate(True)} (counting tries as independent). "
+        if verdict == "no significant difference":
+            sentence = "the gap could be chance"
+            answer = f"No clear change. {head}A {asked}-fold change, either way, lies outside it."
+        elif floored:
+            sentence = f"too few tries to rule out a {asked}-fold change"
+            answer = (
+                f"Can't tell yet. {head}A {asked}-fold change lies outside it, but that rests on "
+                "too few tries to rule one out."
+            )
+        else:
+            sentence = f"the range still reaches a {asked}-fold {reaches}"
+            answer = f"Can't tell yet. {head}That range still reaches a {asked}-fold {reaches}."
     g = c.get("guidance")
     if verdict == "too small to tell" and g is not None and g["repeats"] is not None:
         nxt = (
             f"Run each version {count(g['repeats'])} times on {each_of}{these} with your own "
             "harness, then run `poisson-trace compare` on the two new runs."
+        )
+    elif verdict == "too small to tell" and floored:
+        nxt = (
+            "Run more tries of each version, or more inputs, with your own harness, then run "
+            "`poisson-trace compare` on the two new runs."
         )
     elif verdict == "too small to tell":
         nxt = (
@@ -1082,21 +1131,33 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         )
     if targets[0] != targets[1] and matching and not no_replay:
         nxt = replay_check(*targets, "compare a real second version instead. ") + nxt
-    caveats = [when_they_ran([a, b], d.get("_gap_seconds"))]
+    caveats = []
+    if verdict == "different":
+        # the first caution and no part of the Answer: with three causes named, the Answer
+        # would be longer than a saved result's text may be
+        other = _without_failing(d["_ends"], (na, nb), often, unit)
+        if other:
+            caveats.append(other)
+    caveats.append(when_they_ran([a, b], d.get("_gap_seconds")))
     if targets[0] == targets[1]:
         caveats.append(same_target(targets[0]))
-    share = d["_step_share"]
-    if c["hazard_ratio"] is not None and share is not None and share > MANY_AT_ONE_STEP:
-        caveats.append(
-            f"Read the {c['hazard_ratio']:.2f} as a rough figure. At a {unit} where tries fail, "
-            f"about {round(100 * share)} in 100 of the tries still going fail at once, and that "
-            "many can make the change look bigger than it is."
-        )
     caveats.append(
         f"A try that finished without failing counts as still going up to its last {unit}, so this "
         "mixes how often and how early tries fail. Tries of the same input are counted as separate "
         "chances; if they are near copies, this is more confident than it should be."
     )
+    if verdict == "different":
+        if not flat and not ratio:
+            said = estimate(False)
+            caveats.append(f"{said[0].upper()}{said[1:]}.")
+    elif not flat:
+        # what these tries would catch is said beside the answer, never as the answer
+        caveats.append(
+            f"{TOO_FEW_FOR_A_SIZE[0].upper()}{TOO_FEW_FOR_A_SIZE[1:]}."
+            if fold is None
+            else f"By Trace's estimate these tries would catch a {fold}-fold change, either way, "
+            f"about 4 times in 5; you asked about {asked}-fold."
+        )
     if mde is not None and fold is not None:
         caveats.append(
             f"A {fold}-fold change means the per-{unit} failure rate among tries still going rises "
@@ -1107,6 +1168,12 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         f"This asks whether tries still going fail more or less often over all {unit}s. Whether a "
         "version fails more often overall is fix-check's question, and on the same two runs the "
         "two can read differently."
+    )
+    caveats.append(
+        f"This compares like inputs with each other, at the {unit}s where both versions still had "
+        "tries, and takes the change to be about the same on every input. If the change helps "
+        "some inputs and hurts others, the range and the verdict can be wrong, most of all where "
+        "the two versions had very different numbers of tries."
     )
     only = [
         (n, side)
@@ -1129,16 +1196,27 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
             "Before putting the difference down to the version, run both versions side by side."
         )
     if verdict == "too small to tell" and g is not None:
+        counted = d["_floor"]
+        said_of_tries = []
         if g["repeats"] is not None:
-            caveats.append(
+            said_of_tries.append(
                 f"The {count(g['repeats'])} times per input is an estimate from these runs' "
-                f"failure rates. {FRESH}."
+                "failure rates. Make it a fresh run, judged on its own."
             )
-        if g["accepts_at"] is not None and fold is not None:
+        if not counted["met"]:
+            said_of_tries.append(
+                f"Trace also asks for {FLOOR} before it says no significant difference; "
+                f"{floor_counts(counted)}."
+            )
+        if said_of_tries:
+            caveats.append(" ".join(said_of_tries))
+        if not counted["met"]:
+            caveats.append(" ".join(how_counted(unit, counted["unequal"])))
+        if g["accepts_at"] is not None:
             caveats.append(
-                f"If a {fold}-fold change is the smallest that matters to you, and you would have "
-                f"said so before seeing this, `--max-mde-hr {g['accepts_at']:.3f}` accepts this "
-                f"design as it stands. {LABEL_ONLY}"
+                f"If a {g['accepts_at']:.2f}-fold change is the smallest that matters to you, and "
+                "you would have said so before seeing this, `--max-mde-hr "
+                f"{g['accepts_at']:.3f}` accepts these results as they stand. {LABEL_ONLY}"
             )
     return Plain(
         sentence=sentence,

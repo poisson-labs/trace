@@ -26,7 +26,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from conftest import FIXTURES
+from conftest import FIXTURES, TAU2, TAU2_A, TAU2_B, TAU2_EVENTS
 
 REPO = Path(__file__).resolve().parent.parent
 SRC = REPO / "src" / "poisson_trace"
@@ -259,8 +259,8 @@ def _survival() -> list[dict[str, Any]]:
         deaths = sum(1 for row in [*a, *b] if row[2])
         rows.append({
             "logrank": _hex([lr.cells, lr.observed_a, lr.expected_a, lr.variance, lr.statistic, lr.p]),
-            "information_limit": _hex(survival.information_limit(lr.variance)),
-            "one_step": _hex(survival.one_step(lr)),
+            "information_limit": _hex(survival.information_limit(lr, alpha=0.05)),
+            "pooled_ratio": _hex(survival.pooled_ratio(lr, alpha=0.05)),
             "mde_hazard_ratio": _hex(survival.mde_hazard_ratio(deaths, len(a) / (len(a) + len(b))) if deaths else None),
             "bh": _hex([float(q) for q in survival.bh(np.array(ps, dtype=np.float64), 0.05)]),
         })
@@ -296,17 +296,16 @@ TIE_RANGE_TABLE: list[tuple[int, int, int, int]] = [
     (2, 4, 2, 4), (4, 6, 3, 6), (3, 6, 5, 6), (5, 6, 1, 6), (2, 3, 1, 3), (1, 3, 1, 3), (1, 3, 3, 3),
     (2, 3, 2, 3), (0, 5, 1, 5), (4, 4, 3, 4), (0, 4, 2, 4), (0, 5, 1, 5), (2, 4, 1, 4),
 ]
-#: compare on the committed Prove 0.1.3 store at a level below its log-rank's p, so the verdict
-#: falls to the detection limit.
-TIE_COMPARE_ARGV: list[str] = ["compare", "agent before", "agent after", "--store", "store", "--event",
-                               "violated", "--event", "timeout", "--alpha", "1e-12", "--json"]
+#: compare on the two stored tau2 runs, whose log-rank's p is above 0.05 and whose tries meet the
+#: floor, so the verdict falls to the range.
+TIE_COMPARE_ARGV: list[str] = ["compare", TAU2_A, TAU2_B, "--store", "store", "--event", *TAU2_EVENTS, "--json"]
 
 
 def compare_store(tmp: Path) -> Path:
-    """A folder holding ``store``, a copy of the committed Prove 0.1.3 store."""
+    """A folder holding ``store``, a copy of the committed tau2 store."""
     import shutil
 
-    shutil.copytree(FIXTURES / "prove-stores" / "prove-0.1.3", tmp / "store")
+    shutil.copytree(TAU2, tmp / "store")
     return tmp
 
 
@@ -328,7 +327,7 @@ def _ties() -> dict[str, Any]:
     return {
         "fix-check p": _hex(paired.paired_test(counts(TIE_P_TABLE)).p),
         "fix-check range": _hex([lo, hi]),
-        "compare mde": _hex(doc["comparison"]["mde_hazard_ratio"]),
+        "compare range": _hex([doc["comparison"]["hazard_ratio_lo"], doc["comparison"]["hazard_ratio_hi"]]),
     }
 
 

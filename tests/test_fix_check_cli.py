@@ -652,36 +652,29 @@ def test_tr55_the_suggested_ceiling_is_accepted() -> None:
 
 
 def test_tr56_compare_guidance_and_the_pointer_line(two_run_store) -> None:  # type: ignore[no-untyped-def]
-    """The guidance is the smallest number of tries per input per version
-    whose expected log-rank information, under the per-input model fitted to the two runs, reaches
-    ((z_0.975 + z_0.8) / ln 1.3)^2; Schoenfeld's deaths do not size it. Checked here with the
-    statistics check's model (summaries_support) at 1,000 seeded draws: one try more adds about 0.375 to
-    the expected information on this store, and the allowance of 0.6 admits a seeded estimate one
-    try either side of the exact answer, about 304, and nothing Schoenfeld's rule gives (about 265,
-    whose expected information is 99)."""
-    from poisson_trace.survival import logrank_stratified
-    from summaries_support import draw_run, fit_cells, z_sum
+    """The guidance is the smallest number of tries per input per version whose expected log-rank,
+    under the per-input model fitted to the two runs, would catch the size asked about 4 times in 5
+    (``compare_ratio_support.expected_sums``, a count over every number of tries still going);
+    Schoenfeld's deaths do not size it. The size to accept is the farther end of the range, where
+    both versions have the failures and the tries that did not fail that the words ask for."""
+    from compare_ratio_support import ends, expected_sums, floor, limit_of, tables_of
+    from summaries_support import fit_cells
 
-    root = two_run_store(deaths_rows(list(range(2, 12))) + deaths_rows([12, 13, 14], died=False, start_rep=20),
-                         deaths_rows(list(range(3, 11)) + [4, 6]) )
+    a = [("A", s, True) for s in range(2, 16)] * 2
+    b = [("A", s, True) for s in range(3, 17)] * 2
+    root = two_run_store(deaths_rows([s for _, s, _ in a]), deaths_rows([s for _, s, _ in b]))
     tight = compare(root, "a", "b", ["fail"], 1.3, "--json")
     assert tight.code == 0, tight.text  # a result exits 0, too small to tell included
     d = tight.json()
     c = d["comparison"]
     g = c["guidance"]
-    a = [("A", s, True) for s in range(2, 12)] + [("A", s, False) for s in (12, 13, 14)]
-    b = [("A", s, True) for s in [*range(3, 11), 4, 6]]
     fit = fit_cells(a + b)
-    target = (z_sum() / math.log(1.3)) ** 2
-
-    def expected(r: int) -> float:
-        rng = np.random.default_rng(r)
-        return float(np.mean([logrank_stratified(draw_run(rng, fit, r), draw_run(rng, fit, r)).variance for _ in range(1000)]))
-
     r = g["repeats"]
-    assert expected(r) >= target - 0.6, (r, expected(r), target)
-    assert expected(r - 2) < target, (r, expected(r - 2), target)
-    assert g["accepts_at"] >= c["mde_hazard_ratio"] and g["accepts_at"] == pytest.approx(math.ceil(c["mde_hazard_ratio"] * 1000) / 1000, abs=1e-12)
+    reached, short = limit_of(*expected_sums(fit, r)), limit_of(*expected_sums(fit, r - 1))
+    assert reached is not None and short is not None and reached <= 1.3 < short, (r, reached, short)
+    lo, hi = ends(tables_of(a, b))
+    assert floor(tables_of(a, b)).met and lo and hi is not None
+    assert g["accepts_at"] == pytest.approx(math.ceil(max(hi, 1 / lo) * 1000) / 1000, abs=1e-12)
     again = compare(root, "a", "b", ["fail"], g["accepts_at"], "--json")
     assert again.code == 0, again.text
     assert again.json()["comparison"]["guidance"] is None
@@ -690,15 +683,14 @@ def test_tr56_compare_guidance_and_the_pointer_line(two_run_store) -> None:  # t
 
 
 def test_tr56_compare_accepts_at_rounds_up(two_run_store) -> None:  # type: ignore[no-untyped-def]
-    # the limit is exp(2.8016 / sqrt(V)); this store's V is 5.883454, its
-    # limit 3.174071, which rounds down at three decimals (a store of 22 deaths does not)
-    root = two_run_store(deaths_rows(list(range(2, 16))), deaths_rows(list(range(3, 17))))  # 28 deaths, share 1/2
+    # the range is 0.5827 to 1.71614 (``compare_ratio_support.ends``): its high end rounds down at
+    # three decimals, and the size offered is the thousandth above it
+    root = two_run_store(deaths_rows(list(range(1, 11)) * 2), deaths_rows(list(range(1, 11)) * 2))
     d = compare(root, "a", "b", ["fail"], 1.3, "--json")
     assert d.code == 0, d.text  # a result exits 0, too small to tell included
     c = d.json()["comparison"]
-    assert c["variance"] == pytest.approx(5.883454, abs=1e-6)
-    assert c["mde_hazard_ratio"] == pytest.approx(3.174071, abs=1e-6)  # rounds down at three decimals
-    assert c["guidance"]["accepts_at"] == pytest.approx(3.175, abs=1e-12)
+    assert c["hazard_ratio_hi"] == pytest.approx(1.7161399, abs=1e-6)  # rounds down at three decimals
+    assert c["guidance"]["accepts_at"] == pytest.approx(1.717, abs=1e-12)
     assert compare(root, "a", "b", ["fail"], c["guidance"]["accepts_at"]).code == 0
 
 
@@ -708,11 +700,11 @@ def test_tr56_compare_guidance_is_null_unless_too_small_to_tell(two_run_store) -
     assert d.code == 0 and d.json()["comparison"]["verdict"] == "different"
     assert "guidance" in d.json()["comparison"] and d.json()["comparison"]["guidance"] is None
     assert POINTER in norm(compare(different, "a", "b", ["fail"], 100.0).out)
-    # tau2's limit is 1.603, so 1.5 reads too small to tell and 1.604 is accepted
-    loose = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.604, "--json")
+    # tau2's range ends at 1.4177, so 1.3 reads too small to tell and 1.418 is accepted
+    loose = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.418, "--json")
     assert loose.code == 0 and loose.json()["comparison"]["guidance"] is None
     tight = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3)
-    assert tight.code == 0 and "--max-mde-hr 1.604" in tight.out  # a result exits 0, too small to tell included
+    assert tight.code == 0 and "--max-mde-hr 1.418" in tight.out  # a result exits 0, too small to tell included
     assert set(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3, "--json").json()["comparison"]["guidance"]) == {
         "deaths", "runs", "inputs", "repeats", "accepts_at"}
 
@@ -790,7 +782,7 @@ def test_tr63_no_banned_word_in_any_output(tmp_path: Path, two_run_store) -> Non
     outputs.append(ok(changes(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS)).out)
     outputs.append(ok(changes(HUMANEVAL, HE_A, HE_B, HE_EVENTS)).out)
     tight = compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.3)
-    assert tight.code == 0 and "--max-mde-hr 1.604" in tight.out  # a result exits 0
+    assert tight.code == 0 and "--max-mde-hr 1.418" in tight.out  # a result exits 0
     outputs.append(tight.out)
     outputs.append(compare(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS, 1.5).out)
     different = two_run_store(deaths_rows(list(range(1, 21))), deaths_rows(list(range(21, 41))))

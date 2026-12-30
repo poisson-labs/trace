@@ -136,7 +136,7 @@ api.compare(store, a, b, *, event=None, config=None, by='kind', at=(), timings=F
 
 `poisson-trace compare`: a before (A) and an after (B), compared by the log-rank test stratified by config cell. `CompareResult` holds `trace`, `comparison`, `per_cause`, `at`, `steps`, `timings` and the rest of the JSON, with `failure_taxonomy_diff` and `continuous_measures` as a save writes them. `steps` holds a list for each run under `a` and `b`. `timings` is `None` unless asked for with `timings=True` or `timings_of=[...]`, as on `api.where`; the pairs named apply to both runs. `scenario="NAME"` reads that scenario of both runs, as `--scenario` does, and `CompareResult.scenario` is then the JSON's `scenario`, with each run's `rows` and `run_rows` under `a` and `b`; `None` without it.
 
-**Refusals.** `api.Refusal` for a run with no traces (fix-check reads it), no death in either run, no common config cell, an alpha outside 0 to 1, a `timings_of` pair that is a try of neither run; with exit code 1 for a `scenario` that either run lacks, a run with no scenarios, an imported run and a scenario with no traces; with exit code 2 when nothing gives a store or the failures. `max_mde_hr` has no default: left out, with none in the config, it is refused. `ValueError` for a value the flag would refuse (an `alpha` given as text, a `scenario` as on `api.where`).
+**Refusals.** `api.Refusal` for a run with no traces (fix-check reads it), no death in either run, no common config cell, an alpha outside `0.000001` to `0.5`, a `max_mde_hr` that is not a number above `1`, a `timings_of` pair that is a try of neither run; with exit code 1 for a `scenario` that either run lacks, a run with no scenarios, an imported run and a scenario with no traces; with exit code 2 when nothing gives a store or the failures; with exit code 3 where the range of the ratio could not be worked out, in the command's own line. `max_mde_hr` has no default: left out, with none in the config, it is refused. `ValueError` for a value the flag would refuse (an `alpha` given as text, a `scenario` as on `api.where`).
 
 ```python
 from poisson_trace import api
@@ -157,7 +157,7 @@ different 4
 api.fix_check(store, old, new, *, event=None, config=None, alpha=0.05, top=10, failing_from=None, min_failures=None, inputs=None, max_mde=None, seed=0, measures=False, max_change=(), verdicts=None, **reader_flags)
 ```
 
-`poisson-trace fix-check`: an old and a new version re-run on the same inputs, compared input by input. `FixCheckResult` holds `inputs`, `rows`, `test`, `difference`, `limits`, `changes` and the rest of the JSON; `measures=True` adds the time, length, tokens and cost section, as `--measures` does.
+`poisson-trace fix-check`: an old and a new version re-run on the same inputs, compared input by input. `FixCheckResult` holds `inputs`, `rows`, `test`, `difference`, `limits`, `decided_by`, `changes` and the rest of the JSON; `measures=True` adds the time, length, tokens and cost section, as `--measures` does.
 
 **Refusals.** `api.Refusal` when neither `inputs="all"` nor `failing_from` is given, when `max_mde` is neither given nor in the config, for a ceiling outside 0 to 1, for OLD and NEW that are one run, for a selecting run that is also an arm, for no input left to compare; with exit code 2 when nothing gives a store or the failures. `ValueError` for a value the flag would refuse (a `max_mde` given as text, a `max_change` that is not a list of `(measure, share)` pairs).
 

@@ -338,12 +338,11 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         description=(
             "Two stored runs, a before (A) and an after (B), compared: whether, over all steps,\n"
             "tries still running fail more or less often after the change, by the log-rank test\n"
-            "stratified by config cell over the cells both runs carry; the smallest hazard ratio\n"
-            "the design could have detected; and one of three lines: different, no significant\n"
-            "difference, or too small to tell. No significant difference means these tries would\n"
-            "have caught a change of the size asked about at least 4 times in 5, not that none\n"
-            "is there. --max-mde-hr is the largest detectable hazard ratio you accept, and it has\n"
-            "no default."
+            "stratified by config cell over the cells both runs carry; the ratio of the two\n"
+            "rates and its range; and one of three lines: different, no significant difference,\n"
+            "or too small to tell. No significant difference means the whole range lies inside\n"
+            "the size asked about, on enough tries, not that no change is there. --max-mde-hr is\n"
+            "the smallest change that would matter to you, and it has no default."
         ),
         epilog=_example(
             'poisson-trace compare "#3" previous --store prove-runs --event unsolved \\',
@@ -358,12 +357,17 @@ def _build_parser() -> tuple[look.Parser, dict[str, look.Parser]]:
         "--max-mde-hr",
         type=float,
         metavar="X",
-        help="the largest minimum detectable hazard ratio you accept, such as 1.5 "
+        help="the smallest change in the per-step failure rate that would matter to you, as a "
+        "ratio above 1: 1.5 is half as often again, or as often divided by 1.5 "
         "(default: max_mde_hr in trace.toml's [check], else none)",
     )
     compare.show_required(ceiling)
     compare.add_argument(
-        "--alpha", type=float, default=0.05, metavar="A", help="the test's level (default: 0.05)"
+        "--alpha",
+        type=float,
+        default=0.05,
+        metavar="A",
+        help="the test's level, from 0.000001 to 0.5 (default: 0.05)",
     )
     verdicts(compare)
     saving(compare)
@@ -807,8 +811,9 @@ def _init_parser(verbs: Any) -> look.Parser:
         "--max-mde-hr",
         type=float,
         metavar="X",
-        help="the largest detectable hazard ratio compare accepts, written to [check] (no "
-        "default; written only when given)",
+        help="the smallest change in the per-step failure rate that would matter to you, as a "
+        "ratio above 1: 1.5 is half as often again, or as often divided by 1.5; written to "
+        "[check] (no default; written only when given)",
     )
     init.add_argument(
         "--fail-on",

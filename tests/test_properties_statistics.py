@@ -19,13 +19,14 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from compare_ratio_support import limit_of
 from poisson_trace.paired import Counts, by_input, detection_limit, difference, flags, paired_test
 from poisson_trace.stats.continuous import (
     FLIPS, Try, Version, compare, hl_range, hodges_lehmann, mde, p_floor, signflip_p, t_range,
 )
 from poisson_trace.survival import (
     CAPPED, DIED, FINISHED, TIMED_OUT, _band, competing, competing_band, difference_band,
-    expected_information, fit_cells, information_limit, kaplan_meier, logrank_stratified, one_step,
+    expected_sums, fit_cells, information_limit, kaplan_meier, logrank_stratified, pooled_ratio,
 )
 
 _COMMON: dict[str, Any] = dict(deadline=None, derandomize=True, database=None,
@@ -155,14 +156,14 @@ def _hy3(a, b) -> None:  # type: ignore[no-untyped-def]
     assert ba.p == pytest.approx(ab.p, abs=1e-12)
     assert ba.statistic == pytest.approx(ab.statistic, rel=1e-9, abs=1e-12)
     assert ba.variance == pytest.approx(ab.variance, rel=1e-12, abs=1e-12)
-    one, other = one_step(ab), one_step(ba)
-    assert (one is None) == (other is None)
+    one, other = pooled_ratio(ab, alpha=0.05), pooled_ratio(ba, alpha=0.05)
+    assert (one is None) == (other is None) == (ab.variance == 0.0)
     if one is not None and other is not None:
-        hr, lo, hi = one
+        hr, lo, hi = (math.inf if x is None else x for x in one)
         assert lo <= hr <= hi
-        assert other[0] == pytest.approx(1.0 / hr, rel=1e-9)
-        assert other[1] == pytest.approx(1.0 / hi, rel=1e-9)
-        assert other[2] == pytest.approx(1.0 / lo, rel=1e-9)
+        # a ratio of 0 turned round is none, and an end of 0 no end
+        for got, want in zip(other, (hr, hi, lo), strict=True):
+            assert (math.inf if got is None else got) == pytest.approx(1.0 / want if want else math.inf, rel=1e-9)
 
 
 test_hy3_the_hazard_ratio_inverts_and_p_is_symmetric, test_hy3_wide = twin(arm, arm)(_hy3)
@@ -174,16 +175,20 @@ test_hy3_the_hazard_ratio_inverts_and_p_is_symmetric, test_hy3_wide = twin(arm, 
 def _hy4(a, b) -> None:  # type: ignore[no-untyped-def]
     base, more = logrank_stratified(a, b), logrank_stratified(a + a, b + b)
     assert more.variance >= base.variance - EPS
-    lim, lim_more = information_limit(base.variance), information_limit(more.variance)
+    lim, lim_more = information_limit(base, alpha=0.05), information_limit(more, alpha=0.05)
     if lim is not None:
         assert lim_more is not None and lim_more <= lim * (1 + EPS)
-        r_base, r_more = one_step(base), one_step(more)
-        assert r_base is not None and r_more is not None
-        assert math.log(r_more[2] / r_more[1]) <= math.log(r_base[2] / r_base[1]) + EPS
+    r_base, r_more = pooled_ratio(base, alpha=0.05), pooled_ratio(more, alpha=0.05)
+    if r_base is not None:
+        assert r_more is not None
+        assert r_more[1] >= r_base[1] * (1 - EPS)
+        if r_base[2] is not None:
+            assert r_more[2] is not None and r_more[2] <= r_base[2] * (1 + EPS)
     fit = fit_cells([*a, *b])
-    info = [expected_information(fit, r) for r in range(1, 7)]
+    held = [expected_sums(fit, r) for r in range(1, 7)]
+    info = [p - q for p, q in held]
     assert all(y >= x - EPS * max(1.0, x) for x, y in zip(info, info[1:]))
-    limits = [information_limit(v) for v in info]
+    limits = [limit_of(p, q) for p, q in held]
     for x, y in zip(limits, limits[1:]):
         if x is not None:
             assert y is not None and y <= x * (1 + EPS)

@@ -116,9 +116,10 @@ KEPT_NONE = "stopped  interrupted; nothing was saved, named or imported"
 KEPT = "stopped  interrupted; kept "
 #: The widest a ``label: value`` line's label is before the line reads as prose.
 LABEL_WIDTH = 36
-#: The limit a comparison could not have seen below: the report says it under the per-kind
-#: table, the verdict screen carries it under its own table.
-LIMIT = "could not have detected"
+#: The size of change a comparison's tries would catch: the report says it under the per-kind
+#: table, the verdict screen carries it under its own table. The words are the report's own
+#: (``report.MDE_LINE``): a line that does not start with them is not carried.
+LIMIT = "by Trace's estimate these tries would catch"
 _RULE = re.compile(r"\|(?:-+\|)+")
 _NUMBER = re.compile(r"^[-+−]?[\d,.]+(?:e[-+]?\d+)?(?:%| points)?$|^–$|^-$")
 _OPEN_KEYS = [MOVE, OPEN, BACK]

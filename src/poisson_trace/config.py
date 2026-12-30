@@ -544,7 +544,7 @@ class _Checker:
                     )
                 out["max_mde"] = float(value)
             elif key == "max_mde_hr":
-                if not _number(value) or not value > 1.0:
+                if not _number(value) or not (math.isfinite(value) and value > 1.0):
                     raise self.fault(
                         at,
                         f"[check] max_mde_hr is a number above 1, such as 1.5, not {_value(value)}",

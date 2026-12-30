@@ -6,7 +6,8 @@ passes. These change only with the schema number they are listed under.
 The cases of ``import table``, ``import junit`` and ``ui`` were taken as main a076c56 wrote them.
 ``/trace`` and ``/trace/version`` in ``where/1`` and ``compare/1`` are the member those two
 documents gained, which names the Trace that answered; an added key, pinned from when it was
-added.
+added. So are ``decided_by`` in ``compare/1``'s comparison and in ``fix-check/2``, the method and the
+level of the comparison's range, and whether the fix check's range is reliable and why it is rough.
 """
 
 from __future__ import annotations
@@ -269,6 +270,7 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/comparison',
         '/comparison/alpha',
         '/comparison/cells',
+        '/comparison/decided_by',
         '/comparison/direction',
         '/comparison/excluded_cells',
         '/comparison/excluded_cells/a_only',
@@ -278,6 +280,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/comparison/hazard_ratio',
         '/comparison/hazard_ratio_hi',
         '/comparison/hazard_ratio_lo',
+        '/comparison/hazard_ratio_level',
+        '/comparison/hazard_ratio_method',
         '/comparison/max_mde_hr',
         '/comparison/mde_hazard_ratio',
         '/comparison/observed_a',
@@ -382,6 +386,7 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/comparison',
         '/comparison/alpha',
         '/comparison/cells',
+        '/comparison/decided_by',
         '/comparison/direction',
         '/comparison/excluded_cells',
         '/comparison/excluded_cells/a_only',
@@ -391,6 +396,8 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/comparison/hazard_ratio',
         '/comparison/hazard_ratio_hi',
         '/comparison/hazard_ratio_lo',
+        '/comparison/hazard_ratio_level',
+        '/comparison/hazard_ratio_method',
         '/comparison/max_mde_hr',
         '/comparison/mde_hazard_ratio',
         '/comparison/observed_a',
@@ -587,11 +594,14 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/control',
         '/control/new_did_not_fail_share',
         '/control/old_did_not_fail_share',
+        '/decided_by',
         '/difference',
         '/difference/hi',
         '/difference/interval',
         '/difference/lo',
         '/difference/points',
+        '/difference/reliable',
+        '/difference/rough',
         '/difference/variance',
         '/direction',
         '/events',
@@ -773,11 +783,14 @@ COMMON: dict[str, tuple[str, ...]] = {
         '/control',
         '/control/new_did_not_fail_share',
         '/control/old_did_not_fail_share',
+        '/decided_by',
         '/difference',
         '/difference/hi',
         '/difference/interval',
         '/difference/lo',
         '/difference/points',
+        '/difference/reliable',
+        '/difference/rough',
         '/difference/variance',
         '/direction',
         '/events',

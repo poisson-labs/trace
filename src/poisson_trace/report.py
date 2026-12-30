@@ -76,9 +76,42 @@ PER_CAUSE_CAPTION = (
     "counted as still going up to its last step; Benjamini–Hochberg at q = {alpha}"
 )
 MDE_LINE = (
-    "could not have detected a hazard ratio below {mde} (from the log-rank's own information, "
-    "its variance {variance} over the common cells; 80% power, α = {alpha})"
+    "by Trace's estimate these tries would catch a hazard ratio of {mde}, or a fall as large, "
+    "about 4 times in 5 (α = {alpha})"
 )
+# the test has something to go on, and the estimate still gives no size
+TOO_FEW_FOR_A_SIZE = (
+    "by Trace's estimate these tries are too few to put a size on what they would catch 4 times "
+    "in 5"
+)
+# what each version's tries must count for before compare believes a range inside the size asked
+FLOOR = "at least 20 failures and at least 10 tries that did not fail in each version"
+
+
+def floor_counts(counted: Mapping[str, Any]) -> str:
+    """What the two versions' tries count for against ``FLOOR``, before and after, as a clause.
+    Each is a sum of shares, shown as the whole number it has reached."""
+    (fa, fb), (ga, gb) = (
+        tuple(count(math.floor(x + 1e-9)) for x in counted[key]) for key in ("failed", "went_on")
+    )
+    return f"these runs count for {fa} and {fb} failures, and {ga} and {gb} that did not fail"
+
+
+def how_counted(unit: str, unequal: bool) -> list[str]:
+    """How a try is counted towards those numbers, and, where a step had unequal tries in the
+    two versions, how such a step counts."""
+    said = [
+        f"A try is counted at each {unit} where one failed on its input, if it was still running "
+        "there and did not fail there. So one try can count more than once, and a try that failed "
+        "later counts too."
+    ]
+    if unequal:
+        said.append(
+            f"A {unit} counts as if both versions had had the smaller number of tries there."
+        )
+    return said
+
+
 NO_INFORMATION = (
     "no detection limit: the log-rank's variance is 0 over the common cells, so it carries no "
     "information on these runs"
@@ -321,6 +354,58 @@ def _apart(value: float, asked: float, places: int) -> int:
     ):
         places += 1
     return places
+
+
+def _past(value: float, edge: float, low: bool) -> bool:
+    """Whether a range's end is past the size asked: its high end above it, its low end below."""
+    return value < edge if low else value > edge
+
+
+def _beside(
+    value: float, edge: float, places: int, *, low: bool = False, both: bool = False
+) -> int:
+    """The decimals an end of a range prints with beside the size asked, ``edge``: ``places``,
+    or as many more, to nine, as leave the printed end past the size exactly where the end is
+    past it. A range's ``low`` end is past a size that it is under. With ``both`` the size is
+    printed with the same decimals, and it is the two printed numbers that are read. An end
+    within 1e-9 of the size keeps ``places``."""
+    if abs(value - edge) <= 1e-9:
+        return places
+    while places < 9:
+        against = float(f"{edge:.{places}f}") if both else edge
+        if _past(float(f"{value:.{places}f}"), against, low) == _past(value, edge, low):
+            break
+        places += 1
+    return places
+
+
+def _times(x: float, edge: float | None = None, *, low: bool = False) -> str:
+    """A ratio as a sentence gives it: two decimals; ``over 10,000`` from there up; above 0 and
+    under 0.01, two significant digits, and ``under 0.0001`` below that. So no ratio prints
+    long, and one above 0 never prints as 0. An end of a range, beside the size asked as
+    ``edge``, gets the digits that leave it past that size exactly where it is past it."""
+    if round(x, 2) >= 10_000.0:
+        return "over 10,000"
+    if 0.0 < x < 0.0001:
+        return "under 0.0001"
+    if 0.0 < x < 0.01 and float(f"{x:#.2g}") < 0.01:
+        digits = 2
+        while (
+            edge is not None
+            and digits < 9
+            and abs(x - edge) > 1e-9
+            and _past(float(f"{x:#.{digits}g}"), edge, low) != _past(x, edge, low)
+        ):
+            digits += 1
+        return f"{x:#.{digits}g}"
+    return f"{x:.{2 if edge is None else _beside(x, edge, 2, low=low)}f}"
+
+
+def _thousandths(x: float, places: int = 3) -> str:
+    """A ratio to ``places`` decimals, three where a line or a table gives one. A ratio above 0
+    that those decimals would print as 0 is said as ``_times`` says it."""
+    text = f"{x:.{places}f}"
+    return _times(x) if x > 0.0 and float(text) == 0.0 else text
 
 
 def _percent(x: float) -> str:
@@ -711,11 +796,22 @@ class CompareReport:
             f"p = {_p(c['p'])}",
             f"direction: {d['_direction']}",
         ]
-        if c["hazard_ratio"] is not None:
+        if c["hazard_ratio_lo"] is not None:
+            # nothing failed before over the steps the test reads: no ratio, and no upper end
+            level = d["_level"]
+            if c["hazard_ratio"] is None:
+                ratio = (
+                    "none, no try failed before where both versions still had tries on the same "
+                    f"input (from {_times(c['hazard_ratio_lo'])} up, {level})"
+                )
+            else:
+                ratio = (
+                    f"{_times(c['hazard_ratio'])} ({_times(c['hazard_ratio_lo'])} to "
+                    f"{_times(c['hazard_ratio_hi'])}, {level})"
+                )
             lines.append(
-                f"hazard ratio, after against before: {c['hazard_ratio']:.2f} "
-                f"({c['hazard_ratio_lo']:.2f} to {c['hazard_ratio_hi']:.2f}, 95%); Peto's "
-                "one-step estimate from the observed, expected and variance above"
+                f"hazard ratio, after against before: {ratio}; failures per try still going, "
+                "pooled over steps and inputs, with a score range"
             )
         lines += ["", TEST_AND_CURVES]
         if d["at"]:
@@ -736,7 +832,7 @@ class CompareReport:
         lines += [
             "",
             f"| {cause_word} | deaths A | deaths B | χ² | p | q | "
-            "could not have detected a hazard ratio below |",
+            "would catch about 4 times in 5, by estimate |",
             "|---|---|---|---|---|---|---|",
         ]
         for row in d["per_cause"]:
@@ -748,12 +844,10 @@ class CompareReport:
         lines += [
             "",
             (
-                MDE_LINE.format(
-                    mde=_f(c["mde_hazard_ratio"]),
-                    alpha=_g(c["alpha"]),
-                    variance=_f(c["variance"]),
-                )
+                MDE_LINE.format(mde=_f(c["mde_hazard_ratio"]), alpha=_g(c["alpha"]))
                 if c["mde_hazard_ratio"] is not None
+                else f"no limit: {TOO_FEW_FOR_A_SIZE}"
+                if c["hazard_ratio_lo"] is not None
                 else NO_INFORMATION
             ),
             "",
@@ -777,36 +871,49 @@ class CompareReport:
         asked = _g(c["max_mde_hr"])
         lines = ["## Guidance", ""]
         these = "this input" if c["cells"] == 1 else f"these {count(c['cells'])} inputs"
-        if g["repeats"] is None:
+        counted = d["_floor"]
+        # how the tries are counted, said once here, in brackets
+        how = "".join(f" ({s})" for s in how_counted("step", counted["unequal"]))
+        if c["decided_by"] == "floor":
+            lines.append(
+                f"- tries: no number offered. Trace asks for {FLOOR}; {floor_counts(counted)}.{how}"
+            )
+        elif g["repeats"] is None:
             lines.append(
                 f"- no number of tries per input per version on {these} reaches a "
                 f"hazard ratio of {asked}"
             )
         else:
-            info = d.get("_information") or {}
-            have = d.get("_tries_per_input")
+            fewest = d["_fewest"]
             line = (
-                f"- tries: {count(g['repeats'])} per input per version on {these} "
-                f"would bring the detectable hazard ratio to {asked}"
+                f"- tries: {count(g['repeats'])} per input per version on {these}. By Trace's "
+                f"estimate {count(fewest)} is the fewest that would catch a {asked}-fold change, "
+                "either way, about 4 times in 5"
             )
-            if info.get("expected") is not None and info.get("needed") is not None:
-                line += (
-                    f": the log-rank's expected information there, {info['expected']:.1f}, "
-                    f"reaches the {info['needed']:.1f} that {asked} needs"
-                )
+            have = d.get("_tries_per_input")
             if have is not None:
                 line += f"; this design has {count(have)}"
+            elif g["repeats"] != fewest:
+                # the inputs had different numbers of tries: the most any had sets the offer
+                line += f"; this design has {count(d['_most_tries'])}"
+            if not counted["met"]:
+                line += (
+                    f". Trace also asks for {FLOOR} before it says no significant difference; "
+                    f"{floor_counts(counted)}.{how}"
+                )
             lines.append(line)
         if g["accepts_at"] is not None:
             lines.append(
-                f"- ceiling: --max-mde-hr {g['accepts_at']:.3f} accepts this design as it stands"
+                f"- ceiling: --max-mde-hr {g['accepts_at']:.3f} accepts these results as they "
+                "stand"
             )
-        lines += [
-            "",
-            "These numbers assume each input fails and finishes, step by step, at the rates "
-            "these two runs show (no change between the versions), and that the next runs are "
-            "on the same inputs. " + GUIDE_NOT_PROMISE,
-        ]
+        if g["repeats"] is not None:
+            lines += [
+                "",
+                "These numbers assume each input fails and finishes, step by step, at the rates "
+                "these two runs show (no change between the versions), and that the next runs are "
+                "on the same inputs. It is a guide to the next design and not a promise about it.",
+            ]
         return lines
 
     def to_json(self) -> str:
@@ -969,7 +1076,7 @@ class FixCheckReport:
             figures = (diff["points"], diff["lo"], diff["hi"])
             places = 2 if all(abs(100.0 * x) < 1.0 for x in figures) else 1
             point, lo, hi = (_points(x, signed=True, places=places) for x in figures)
-            rough = d.get("_rough") or []
+            rough = d["difference"]["rough"]
             why = f"; rough here: {' and '.join(rough)}" if rough else ""
             lines.append(
                 f"difference: {point} points, new minus old ({lo} to {hi}; {caption}{why})"
@@ -1029,7 +1136,7 @@ class FixCheckReport:
                     f"- a {name} in failure share: could not have detected one below "
                     f"{_points(limit)} points"
                 )
-        if self.data.get("_decided_by") == "range":
+        if self.data["decided_by"] == "range":
             lines += ["", RANGE_DECIDES]
         return lines
 
@@ -1049,7 +1156,7 @@ class FixCheckReport:
                 f"the {asked} asked for; the range, not the number of tries, reads this answer, "
                 "and a plan for more tries of this design would not be one Trace can stand behind"
             ]
-        if d.get("_none_failed") and d.get("_reliable"):
+        if d.get("_none_failed") and d["difference"]["reliable"]:
             # no run failed in either version: the tries that bring the range inside
             if g["repeats"] is not None:
                 lines.append(
@@ -1067,7 +1174,7 @@ class FixCheckReport:
                     f"- ceiling: --max-mde {g['accepts_at']:.4f} accepts this design as it stands"
                 )
             return lines + ["", CLEAN_GUIDANCE]
-        if d.get("_none_failed") and not d.get("_reliable"):
+        if d.get("_none_failed") and not d["difference"]["reliable"]:
             # no run failed in either version and the range is rough: what would make it one
             # to read, since no drop limit is there to bring anywhere
             tries = d.get("_clean_tries")

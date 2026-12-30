@@ -36,7 +36,7 @@ JSON_TEXT = "cd6a95146770cb215d1f4fea32c2576ecd64177a24edf88fb3f868523bbe3536"
 #: The tests that hold each document's public keys, and their lines: main's, but for the two the
 #: promise of ``import/1``, ``ui/1`` and the ``trace`` key changed.
 KEY_TESTS = {
-    "tests/json_promise_pins.py": "5502ebeaf24ae3aee33b2c7c8c6283a87030abddbf3ca153eaee649535c1227d",
+    "tests/json_promise_pins.py": "89258537074dcb67f83ab94c392a1f75796f446586ff61f33eef36db5d42d049",
     "tests/test_json_promise.py": "6c797d4952db208ba982e19eb7ffba7d60d6602981cbd3232da2c57a1e5ab924",
     "tests/test_steps_timings_promise.py": "1c3a594b9e71f1f605643c18f35147bf3c51c24cd3a47692f28e6d8403942f20",
 }

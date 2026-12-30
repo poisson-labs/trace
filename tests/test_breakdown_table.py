@@ -286,7 +286,7 @@ def _tables() -> dict[str, tuple[list[str], list[list[str]]]]:
         ['{"task_id":"search","tool_fail_rate":0.55}', "32/40", "10/40", "-55.0 points", "1.45e-06", "5.80e-06", "failed less in B"],
         ['{"task_id":"refund","tool_fail_rate":0.55}', "40/40", "31/40", "-22.5 points", "0.002", "0.005", "failed less in B"],
         ['{"task_id":"refund","tool_fail_rate":0.0}', "0/40", "0/40", "0.0 points", "1.000", "1.000", "–"]])
-    out["per kind"] = (["kind", "deaths A", "deaths B", "χ²", "p", "q", "could not have detected a hazard ratio below"], [
+    out["per kind"] = (["kind", "deaths A", "deaths B", "χ²", "p", "q", "would catch about 4 times in 5, by estimate"], [
         ["tool", "72", "41", "43.174", "5.01e-11", "5.01e-11", "1.890"]])
     out["phrases"] = (["what", "when", "verdict"], [
         ["the old version failed more often on hard inputs", "after the second deploy of the week", "no significant difference"],
