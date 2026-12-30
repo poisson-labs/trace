@@ -40,6 +40,8 @@ from conftest import compare
 ALPHAS = (0.01, 0.05, 0.1)
 #: ten inputs of 1 try against 9, one failure each, one of them before: the two sums are level
 TEN_LEVEL: list[Table] = [(1, 1, 0, 9), *[(0, 1, 1, 9)] * 9]
+#: Two sums that are the same fraction, 41/22, and come out a last digit apart as floats.
+LAST_DIGIT: list[Table] = [(20, 20, 1, 2), (1, 21, 1, 1)]
 #: 327 inputs where every try fails beside one of 28 against 32
 NEARLY_ALL: list[Table] = [*[(32, 32, 32, 32)] * 327, (28, 32, 32, 32)]
 FIVE: list[Table] = [(0, 5, 1, 1), *[(5, 5, 1, 1)] * 4]
@@ -165,7 +167,7 @@ def _side(said: str) -> int:
     return 1 if sooner else -1
 
 
-@pytest.mark.parametrize("tables", [TEN_LEVEL, swapped(TEN_LEVEL), *_drawn(6, "directions", 9)], ids=str)
+@pytest.mark.parametrize("tables", [TEN_LEVEL, swapped(TEN_LEVEL), LAST_DIGIT, swapped(LAST_DIGIT), *_drawn(6, "directions", 9)], ids=str)
 def test_cr_3_the_ratio_and_the_direction_are_on_the_sums_side_of_one(tables: list[Table], tmp_path: Path) -> None:
     c = _comparison(store_of(tmp_path, tables))
     want = direction(tables)
