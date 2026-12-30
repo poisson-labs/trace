@@ -145,7 +145,7 @@ decided. A reader treats that as unknown, never as one rule or another.
 | `compare/1` | `comparison.decided_by` | `test` where the log-rank test said *different*; `range` where the ratio's range decided; `floor` where the range lay inside the size asked and the tries it rests on were too few; null where the test had no variance to go on |
 | `compare/1` | `comparison.hazard_ratio_method` | how the ratio and its range were worked out: `pooled per-step rate ratio, stratified Miettinen-Nurminen score range`. A document without it holds the ratio of an earlier Trace, worked out another way |
 | `compare/1` | `comparison.hazard_ratio_level` | the level of the range, 1 less `alpha`: `0.95` at the default |
-| `fix-check/2` | `decided_by` | `test`; `range` where the range is reliable and decided; `limit` where it is rough and the smallest drop the tries could have caught decided |
+| `fix-check/2` | `decided_by` | `test`; `range` where the range is reliable and decided; `limit` where it is rough, or there is no range, and the smallest drop the tries could have caught decided |
 | `fix-check/2` | `difference.reliable` | whether the range can carry the verdict; null where there is no range |
 | `fix-check/2` | `difference.rough` | why it cannot, as a list of the report's own words; empty where it is reliable |
 
