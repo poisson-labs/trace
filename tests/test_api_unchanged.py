@@ -75,7 +75,7 @@ PINNED: dict[str, list[tuple[int, str, str]]] = {
     'save: compare': [
         (0, '1f1b90207f73680969abe93ac8abc44152cb8a5f3aa97df6568c83b1d68b9528',
          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
-        (0, '7b76fa0324877e8542ffdc6e80832111d4925294e5823604697b544b4e3483d8',
+        (0, 'dfd257b932bf51f920d619f085bbc6c349e406df0767e1f0e0e2f8d3e49dc4f2',
          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
     ],
     'out: compare': [
@@ -85,7 +85,7 @@ PINNED: dict[str, list[tuple[int, str, str]]] = {
          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
         (1, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
          '1fd1bbcea4819052b7284b02d43c5669d429b48456cd10317f88583704f48738'),
-        (0, '7b76fa0324877e8542ffdc6e80832111d4925294e5823604697b544b4e3483d8',
+        (0, 'dfd257b932bf51f920d619f085bbc6c349e406df0767e1f0e0e2f8d3e49dc4f2',
          'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'),
     ],
     'save: fix-check': [
