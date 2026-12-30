@@ -787,9 +787,11 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
             shown = f"{v:g}" if v == asked else _f(v)
             body.append(_text(x(v), 16, f"asked {shown}", cls="dimt", anchor="middle"))
     if lo is not None:
-        # an end there is none of is the edge of the axis, with an arrow on it
+        # an end there is none of is the edge of the axis, with an arrow on it; an end past the
+        # axis's last tick is drawn at the edge, so the line stays on the chart
         start = float(x0) if not lo > 0 else min(x(lo), x1 - _OPEN_STUB if hi is None else x1)
         end = float(x1) if hi is None else max(x(hi), x0 + _OPEN_STUB if not lo > 0 else x0)
+        start, end = max(start, float(x0)), min(end, float(x1))
         body.append(
             f'<line class="line after" x1="{_n(start)}" x2="{_n(end)}" y1="{mid}" y2="{mid}">'
             f"<title>{_range_level(hazard)} range {_range_words(hazard)}</title></line>"
