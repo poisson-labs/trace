@@ -115,7 +115,7 @@ def test_tf15_p14_compare_no_clear_change() -> None:
     s = summary(out)
     assert s["Answer"] == (
         "No clear change. 112 of 200 tries failed after and 110 of 200 before; after against before, the per-step "
-        "failure rate is 1.09 times as high, with a 95% range of 0.84 to 1.42 times (counting tries as independent). "
+        "failure rate is 1.09 times as high, with a 95% range of 0.84 to 1.418 times (counting tries as independent). "
         "A 1.418-fold change, either way, lies outside it."), s["Answer"]
     assert s["Next"].startswith(f"Compare how often each version fails overall: `poisson-trace fix-check {TAU2_NAMES}"), s["Next"]
     assert s["Next"].endswith("--inputs all --max-mde X`, choosing X before you look."), s["Next"]
