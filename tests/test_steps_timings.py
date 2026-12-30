@@ -111,7 +111,7 @@ TIMINGS_OF_HELP = ("also put in the JSON the step times of only the conversation
                    "and replicate index; repeatable, and implies --timings (no default: with --timings, "
                    "every conversation)")
 #: The artifact ids main gives the workspace's ``where`` and ``compare`` bundles.
-MAIN_IDS = {"where": "0ca2d23a694c2bb2", "compare": "524c15eeb2c6d652"}
+MAIN_IDS = {"where": "e9b42ad3c4fd39aa", "compare": "462c8ea3faddb9de"}
 MAIN_SETTINGS = {"where": ["events", "by", "at", "boot", "seed", "from", "stores"],
                  "compare": ["events", "by", "at", "max_mde_hr", "alpha", "verdicts", "from", "stores"]}
 
