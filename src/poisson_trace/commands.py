@@ -51,7 +51,8 @@ class DoctorResult:
     gives (0 ready; 4 not ready, with ``setup`` too), and, for a setup check that is
     not ready, the refusal the plain command prints in place of the report. ``next`` is None
     where no command would move anything: the only check that fails is a Prove that lacks what
-    Trace imports."""
+    Trace imports. ``notes`` says that the order of the two runs ``next`` compares is not known,
+    which the command prints over it."""
 
     report: dict[str, Any]
     verdict: str
@@ -60,6 +61,7 @@ class DoctorResult:
     exit_code: int
     refusal: api.Refusal | None
     _text: str = field(repr=False, compare=False)
+    notes: tuple[str, ...] = ()
 
     def to_json(self) -> str:
         from poisson_trace import report
@@ -215,6 +217,7 @@ def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
     from poisson_trace import config as configuration
     from poisson_trace import doctor as checks
 
+    notes: list[str] = []
     if setup:
         try:
             report = checks.setup_check(config)
@@ -227,7 +230,7 @@ def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
             refusal = api.Refusal(report["sentence"], next=nexts, exit_code=look.CHECK_FAILED)
         code = look.DONE if ready else look.CHECK_FAILED
     else:
-        report = checks.check(config)
+        report = checks.check(config, notes)
         refusal = None
         code = look.DONE if report["verdict"] == "ok" else look.CHECK_FAILED
     return DoctorResult(
@@ -237,7 +240,8 @@ def doctor(*, config: str | None = None, setup: bool = False) -> DoctorResult:
         next=report["next"],
         exit_code=code,
         refusal=refusal,
-        _text=checks.text(report),
+        _text=checks.text(report, notes),
+        notes=tuple(notes),
     )
 
 

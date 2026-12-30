@@ -1162,13 +1162,24 @@ class TraceApp(Shell):
         turn = ["before"]
         asked: dict[str, Any] = {"typing": None, "value": None}
 
-        unsure = (
-            core.not_ordered(path, held.names_from if held is not None else "target")
-            if len(runs) > 1
-            else []
-        )
+        form = held.names_from if held is not None else "target"
+        unsure = core.not_ordered(path, form) if len(runs) > 1 else []
+        hunts = core.of_a_hunt(path, form) if runs else frozenset()
+        # how many of the two newest runs are a hunt's
+        no_versions = sum(str(r["run_id"]) in hunts for r in runs[:2])
 
         def latest() -> None:
+            if no_versions:
+                # a hunt's run is a fault put on an agent, not a version, so neither is chosen
+                chosen["before"], chosen["after"], turn[0] = None, None, "before"
+                page.message = "note: choose before, then after, with space: " + (
+                    "the two newest runs are a Break hunt's, not two versions"
+                    if no_versions == 2
+                    else "one of the two newest runs is a Break hunt's, not a version"
+                    if len(runs) > 1
+                    else "the one run is a Break hunt's, not a version"
+                )
+                return
             if unsure:
                 # which run is older is not known, so neither is chosen for the user
                 chosen["before"], chosen["after"], turn[0] = None, None, "before"

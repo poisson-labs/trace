@@ -1218,6 +1218,8 @@ def _handover(ns: argparse.Namespace) -> int:
 def _doctor(ns: argparse.Namespace, parser: look.Parser, typed: Collection[str]) -> int:
     result = commands.doctor(**_given(ns, parser, typed))
     if ns.json:
+        for note in result.notes:
+            look.err(f"note: {note}\n")
         look.out(result.to_json())
         return int(result.exit_code)
     if result.refusal is not None:

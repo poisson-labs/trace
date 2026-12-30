@@ -297,7 +297,7 @@ def _following(
     """The command to run next, the sentence over it, whether it names two runs, and whether the
     sentence says that which of them is older is not known. With another
     run of the store that ran one of this run's cases, the fix check of the two, which runs as
-    printed; else its form, for the version still to import."""
+    printed where which is older is known; else its form, for the version still to import."""
     from poisson_trace import names
     from poisson_trace.ingest.writer import opened
 
@@ -322,10 +322,7 @@ def _following(
     older, newer = (look.word(index.word_for(r)) for r in pair)
     said = index.order_words(*pair)
     return (
-        look.command(
-            "poisson-trace", "fix-check", older, newer, *asked,
-            *look.size_words("fix-check", settings),
-        ),
+        index.comparison("fix-check", *pair, *asked, *look.size_words("fix-check", settings)),
         said or f"The command below compares {older} with {newer}, the version that ran later.",
         True,
         said is not None,

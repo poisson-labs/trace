@@ -107,18 +107,34 @@ def pending(held: Config, store: str) -> list[ImportEntry]:
     return [e for e in held.imports if e.name not in taken]
 
 
-def first_pair(held: Config) -> tuple[ImportEntry, ImportEntry] | None:
-    """After the hand-over, the first two entries of the first tool with two or more, when
-    every entry is imported: the pair the first fix-check compares."""
+def first_pair(held: Config) -> tuple[str, str, bool] | None:
+    """After the hand-over, the runs of the first two entries of the first tool with two or more,
+    when every entry is imported: the pair the first fix-check compares, the older first, and
+    whether their starts tell which is older. The order of the entries says nothing of it."""
     if not held.imports:
         return None
-    if pending(held, imports_store(held).path):
+    store = imports_store(held).path
+    if pending(held, store):
         return None
     for tool in dict.fromkeys(e.tool for e in held.imports):
-        mine = [e for e in held.imports if e.tool == tool]
+        mine = [e.name for e in held.imports if e.tool == tool]
         if len(mine) >= 2:
-            return mine[0], mine[1]
+            return _older_first(held, store, mine[0], mine[1])
     return None
+
+
+def _older_first(held: Config, store: str, a: str, b: str) -> tuple[str, str, bool]:
+    """Two runs of the imports' store by the entries' names, the older first, and whether that is
+    known; it is not where a name reaches no one run."""
+    from poisson_prove.store import Store
+
+    index = names.index(Store(store), runs_of(store), store, lenient=True, form=held.names_from)
+    runs = [index.by_id(next(iter(ids))) if len(ids) == 1 else None
+            for ids in (index.holder(a), index.holder(b))]
+    if runs[0] is None or runs[1] is None:
+        return a, b, False
+    before = runs[0].before(runs[1])
+    return (b, a, True) if before is False else (a, b, before is True)
 
 
 # ---------- reading an entry ----------

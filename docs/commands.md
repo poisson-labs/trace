@@ -336,10 +336,15 @@ examples:
 
 Where the runs carry no traces and two of them ran the same inputs, the last line is the
 `fix-check` of those two, the older first, and runs as printed. When the start times cannot tell
-which is older, a line above it says so: put the older one first. They cannot where one is only
-a file's own time, where both are one moment, or where one was read with no zone, or from a
-file's name, and the two are within about a day of each other. `import`, and the line `where`
-ends on, say the same.
+which is older, the line holds `OLDER` and `NEWER` in place of the two names and says which runs
+they are: put each name in its place, the older one first. Run as it stands, it stops with an
+error. They cannot tell where one is only a file's own time, where both are one moment, or where
+one was read with no zone, or from a file's name, and the two are within about a day of each
+other. The lines `import`, `where` and `doctor` end on do the same.
+
+A run that Poisson Break stored as part of a hunt is a fault put on an agent, not a version of
+it. `runs` and `where` offer no comparison with one. Name two such runs yourself and `fix-check`
+compares them.
 
 ## `poisson-trace name`
 

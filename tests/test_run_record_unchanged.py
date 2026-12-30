@@ -80,33 +80,33 @@ MAIN_FAST: dict[str, str] = {
     "import junit-a --json":
         "d9beff6b683e25ffb3afeb218c74b40d6d50e34851aa63d346976eba29ea089a",
     "import junit-b":
-        "9683fc75c6c113aac9571a10862a974646550be3e664b3e518e87eccdc3cb09e",
+        "53f27bc4ff2b5e0be9f294278e47f35609ba79333f0d6f5ecf7f17ad013158a3",
     "import junit-b --json":
-        "b5e9eac9ef310311860f728d3330c8c313aca10d5468a480fdf20c893285d546",
+        "fa97375b68ba75c09ab02738c55c7fa4b7e7224e8ecec7277a7332c5c03beaba",
     "import ragas-base":
         "98ea91370794f4ffcccdeafd7e1b684f0ea1422581a37d30cfd0074d5eb6345e",
     "import ragas-base --json":
         "00ee38d2f1e7632cc15764450238e444229383e3bb8bf7d74a390b8f95db26b1",
     "import ragas-raft":
-        "9a61d877553fc04f49bc0d9d3f6319f4c6544bf781658a98c6c7e49912932f30",
+        "d2e6f161cad9d50745aea5171a7603c82d2fc4a443947151f7885b4a5c51c7f1",
     "import ragas-raft --json":
-        "aafed1e196d7f18ff7e73f691049f4191c9174f3efd955d582ce52d878c4d2c6",
+        "84cc503667d77a158a81a1de1782c243604a6417fc23235ed173e0c393ba009f",
     "import promptfoo-old":
         "85192864a8f3a4ba520d832e48096a95521485adea0e3e827a9dea9bf3b84014",
     "import promptfoo-old --json":
         "87b886035b7824d77d8d183bda3d7719629e670890efbc9ceee9f6e7c0a38e20",
     "import promptfoo-new":
-        "a5070fb7d9e06e2e58c32c01c3f8be976a328c18f646e1d17ade6b76c571bac8",
+        "b16babd9c6fc8c1aa74bf5f42523f65542fc2cf0718340284a174fe8c360a8a8",
     "import promptfoo-new --json":
-        "9259f6a8e4d23d0a21b59a9c380c511e016855f08c4dc37dfee4cd7186747513",
+        "be92d1dbb75e4a7013c9116aca1020b36858427c20ebadb0dd5d6dde7f88265f",
     "import openai-evals-old":
         "086c0784cf053cba430d2d36941b37626b0837637cc8ce054c0bb75b814139c2",
     "import openai-evals-old --json":
         "a73b3ec219e84ea69eb576745780c93b48595b9b561c31346e5e795b2298ad2b",
     "import openai-evals-new":
-        "2a051599742952f443b478a2f9d035fb91d330c885d060ed55a2cd855d1219af",
+        "e291ef45be6b787c8b27aada9d950b205a9421db00fa891f98c8145341f6bd29",
     "import openai-evals-new --json":
-        "92ef2524bfff4e96f091057f439c685421000a94519e5c699563f75ae13cd926",
+        "4b41c73ca48e7ebb21be28619a2d1e2907555c0db8aec73478c5d37c521dd828",
     "import inspect-eval":
         "96c058e29961a48cb62af02a4d8e64c9ae85592844ec719c74cfd914f11f31e5",
     "import inspect-eval --json":
@@ -116,9 +116,9 @@ MAIN_FAST: dict[str, str] = {
     "import inspect-json --json":
         "0265d87ff80d044e43262b3de211f0df1f5d777aa93c1bb98cfb90872d51c392",
     "runs":
-        "a401fc37ff775c6e5daf965a50b2e6702edfacd7fe0e6106e82b809a6bb32099",
+        "ffb960a31088dbe46bebef993fd416fd40a851c2962d352d4035b0d855168eff",
     "runs --json":
-        "6bcff7f6afde2d1e0149154661ad26d076e9fae6958e2cc8557a53785c497a20",
+        "7c1e8a0083415af98d01f402bf334ece308e380f88eb98656afd0d4f0c4b29ad",
     "name --list":
         "0a863737c0d3a332eb329ecb83bef0509b2b7b269a9b2075383e44a02c5fc3f0",
     "name --list --json":
@@ -178,21 +178,21 @@ MAIN_SLOW: dict[str, str] = {
     "import deepeval-a --json":
         "70452f30955b9fd0e9bcd817776622a0baa458f14072da4e1ab772671be87564",
     "import deepeval-b":
-        "36d4078cf66ce614a975225968825bd87b078ca75308c07df61fe39568db89c7",
+        "156c86ce94a07e9949bc18aeff29efd252054c8f33cdba7b929bb80584c8acea",
     "import deepeval-b --json":
-        "5213aacdcc6dc9ca2da11354dba9d80add7fa4b235f48a075ac819737b60dbc9",
+        "923d21053129caa2623066e0c70a90a6520f64afdbb06d1d14254df0594a568b",
     "import table-a":
         "ff3127e2a1f6f89deba65a9614f9b4bb671726869d746004c5e0fc5c25c19d0e",
     "import table-a --json":
         "68809e9ec527ab3fdcf474cdfd54cc36c04af07d4f1ec209999f1d95541dffbe",
     "import table-b":
-        "023a1a567c13f3d0a6b2776a17d596381c023354bd508169ee304b5823b16eaf",
+        "8029806f3ead67dc04a59639d50485f276e41bd421c78dbc6532e68760aa68e9",
     "import table-b --json":
-        "3104e38df03525840c4d8af99eb7e9f92cc545aa1f28ce3024b5ad6574139c71",
+        "e9006d77ca1c3aad6bee4e4bef5aa8f5ba9a895747d41ffd9fcea19339b0daba",
     "runs":
-        "081dfc05181e389dd93a594869d5619d8dcfc9f6b9cbb85c3daf386e19d222a7",
+        "6f0abd4d4f623c353fb36b00c1904037545c5943955176a880b4dcd40905ec15",
     "runs --json":
-        "1de69a6381b3c2819470321d105739bbefa96acfa91cfd95428ee2a77e325d07",
+        "e4a265a13f79d979593fc4d6c16324649baa92cbe053e4c8615408fa3efe5e0e",
     "name --list":
         "0a863737c0d3a332eb329ecb83bef0509b2b7b269a9b2075383e44a02c5fc3f0",
     "name --list --json":
