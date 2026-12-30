@@ -511,8 +511,9 @@ TIE = 1e-12
 # A score this near the line may be counted on either side of it. In the score's own units, and
 # over a hundred times the most its arithmetic is off.
 TOUCH = 1e-9
-# An interval of ratios no wider than this share of its lower edge is not halved again.
-_NARROW = 2.0**-24
+# An interval of ratios no wider than this share of its lower edge is not halved again: one part
+# in 2 to the power 24.
+_NARROW = 1.0 / 16_777_216.0
 # The most intervals the search for one end of the range looks at.
 MOST = 1_000_000
 # What each arm's tries must count for before a range inside the size asked is believed.
@@ -592,7 +593,8 @@ class _Score:
         held = self._edges.get(theta)
         if held is None:
             v = theta * self.k
-            root = np.sqrt((self.u - v) ** 2 + 4.0 * theta * self.left)
+            gap = self.u - v
+            root = np.sqrt(gap * gap + 4.0 * theta * self.left)
             p = np.minimum(self.two_d / (self.u + v + root), 1.0)
             held = self._edges[theta] = (p, np.minimum(theta * p, 1.0))
         return held
