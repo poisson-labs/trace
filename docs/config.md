@@ -80,8 +80,9 @@ is the word a try ended with: Prove records one for each try, and an import writ
 - `max_mde` is the `--max-mde` that `fix-check` takes when you give none: the smallest drop in
   the share of tries that fail that you want the check to be able to see, as a fraction above
   `0` and below `1`. `0.2` is 20 points.
-- `max_mde_hr` is the `--max-mde-hr` that `compare` takes when you give none: a number above
-  `1`, such as `1.5`.
+- `max_mde_hr` is the `--max-mde-hr` that `compare` takes when you give none: the smallest
+  change in the per-step failure rate that would matter to you, as a ratio above `1`. `1.5`
+  is half as often again, or as often divided by `1.5`.
 - `max_change` is the `--max-change` that `fix-check` takes when you give none: for each
   measure, the change in its mean that you accept as none, written as a table such as
   `{ wall_time_s = "10%" }`.

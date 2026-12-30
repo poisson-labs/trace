@@ -257,9 +257,10 @@ options:
   --max-mde X           the largest detection limit fix-check and the check
                         accept, written to [check] (no default; written only
                         when given)
-  --max-mde-hr X        the largest detectable hazard ratio compare accepts,
-                        written to [check] (no default; written only when
-                        given)
+  --max-mde-hr X        the smallest change in the per-step failure rate that
+                        would matter to you, as a ratio above 1: 1.5 is half
+                        as often again, or as often divided by 1.5; written to
+                        [check] (no default; written only when given)
   --fail-on LIST        the check's results that fail its job, comma-
                         separated: failed-more, too-small or both (no default;
                         written only when given)
@@ -498,12 +499,11 @@ usage: poisson-trace compare [-h] [--store ROOT] [--event NAME]
 
 Two stored runs, a before (A) and an after (B), compared: whether, over all steps,
 tries still running fail more or less often after the change, by the log-rank test
-stratified by config cell over the cells both runs carry; the smallest hazard ratio
-the design could have detected; and one of three lines: different, no significant
-difference, or too small to tell. No significant difference means these tries would
-have caught a change of the size asked about at least 4 times in 5, not that none
-is there. --max-mde-hr is the largest detectable hazard ratio you accept, and it has
-no default.
+stratified by config cell over the cells both runs carry; the ratio of the two
+rates and its range; and one of three lines: different, no significant difference,
+or too small to tell. No significant difference means the whole range lies inside
+the size asked about, on enough tries, not that no change is there. --max-mde-hr is
+the smallest change that would matter to you, and it has no default.
 
 positional arguments:
   A                     the run before the change, by its name, latest,
@@ -536,10 +536,11 @@ options:
   --scenario NAME       read only the conversations of this scenario: the
                         run's scenario value as Prove stored it, matched
                         exactly (no default: every conversation)
-  --max-mde-hr X        the largest minimum detectable hazard ratio you
-                        accept, such as 1.5 (default: max_mde_hr in
-                        trace.toml's [check], else none)
-  --alpha A             the test's level (default: 0.05)
+  --max-mde-hr X        the smallest change in the per-step failure rate that
+                        would matter to you, as a ratio above 1: 1.5 is half
+                        as often again, or as often divided by 1.5 (default:
+                        max_mde_hr in trace.toml's [check], else none)
+  --alpha A             the test's level, from 0.000001 to 0.5 (default: 0.05)
   --verdicts FILE       a .csv or .jsonl of verdicts (case, outcome, score,
                         failure_kind) joined onto both runs where they
                         recorded none; nothing is written (no default)
@@ -583,17 +584,17 @@ poisson-trace compare "tau2-airline 2026-09-15 a" "tau2-airline 2026-09-15 b" \
 
 <!-- excerpt exit=0 -->
 ```
-too small to tell  too few failures to see a 1.3-fold change
+too small to tell  the range still reaches a 1.3-fold rise
 ```
 
 <!-- excerpt exit=0 -->
 ```
-hazard ratio, after against before: 1.11 (0.80 to 1.55, 95%); Peto's one-step estimate from the observed, expected and variance above
+hazard ratio, after against before: 1.09 (0.84 to 1.42, 95%); failures per try still going, pooled over steps and inputs, with a score range
 ```
 
 The two runs are the same agent, and the verdict does not say they are the same: it says
-these tries are too few to see a change of the size asked about, and the report's Guidance
-block says how many tries of each input would be enough.
+the range of ratios these tries leave still reaches a rise of the size asked about, and the
+report's Guidance block says how many tries of each input to run next.
 
 ## `poisson-trace fix-check`
 

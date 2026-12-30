@@ -15,14 +15,16 @@ whether each try failed, and work on any run.
 `compare` and `fix-check` end in one of three:
 
 - *different*: the test says the two runs differ, at the level `--alpha` sets (default 0.05).
-- *no significant difference*: the test does not say so, and the tries were enough by the
-  command's own rule. In `compare`: these tries would have caught a change of the size you
-  asked about at least 4 times in 5. It does not say a change that size is impossible, and the
-  printed range may still hold one. In `fix-check`: the whole range of differences the results
-  fit is smaller than the size you asked about; where the report calls that range rough, it
-  means what it means in `compare`, for a drop.
-- *too small to tell*: the test does not say so, and the tries were not enough by that rule.
-  Where more tries would be, the report says how many.
+- *no significant difference*: the test does not say so, and the whole range lies inside the
+  size you asked about, either way: a change that large does not fit these results, and a
+  smaller one still may. In `compare`, each version must also have at least 20 failures and at
+  least 10 tries that did not fail, because a range that rests on fewer comes out too narrow
+  too often. In `fix-check`, where the report calls that range rough, the range does not
+  decide: the verdict then means that the tries would have caught a drop of that size at
+  least 4 times in 5.
+- *too small to tell*: the test does not say so, and the range reaches the size you asked
+  about, or rests on too few tries. Where more tries would help, the report says how many to
+  run next.
 
 The size you ask about has no default, because only you know what change would matter. It is
 `--max-mde` on `fix-check` and `--max-mde-hr` on `compare`. Choose it before you look at a
@@ -58,13 +60,52 @@ draws, so the same command prints the same band. Tries of one input are drawn to
 
 `compare` asks whether, over all steps, tries still going fail at a different rate in one run
 than in the other. The test is the log-rank test, stratified by input, over the inputs both
-runs hold. It prints the hazard ratio of the after run against the before run with a 95%
-range, and the smallest ratio the test could have caught 4 times in 5 (80% power).
+runs hold, at the steps where both still had tries.
 
-The verdict is *different* when the log-rank test says so at `--alpha`. Otherwise it is *no
-significant difference* when that smallest ratio is at or under `--max-mde-hr`, and *too small
-to tell* when it is above. The same test is run for each kind of step on its own, and those
-are corrected together by the Benjamini–Hochberg rule.
+- **The ratio** is the hazard ratio of the after run against the before run: of the tries
+  still going at a step, the share that fails after over the share that fails before, pooled
+  over steps and inputs. `1.5` is half as often again. Where no try failed before at those
+  steps there is no ratio, and where none failed after it is `0`; the report says which.
+- **Its range** is the stratified Miettinen–Nurminen score range, at the test's own level:
+  95% at the default `--alpha`, 99% at `--alpha 0.01`, and the report names the level. `1`
+  lies outside the range exactly where the test says *different*. With no failure before, the
+  range has no upper end, and with none after it starts at `0`.
+- **Two stretches.** The ratios that fit the results are not always one stretch. The report
+  gives one pair of ends: those of the stretch that holds the ratio where the test says
+  *different*, and the outermost ends otherwise. What lies between two stretches is not
+  shown.
+- **The verdict** is *different* when the log-rank test says so at `--alpha`. Otherwise it is
+  *no significant difference* when the whole range lies inside the size asked, from `1/X` up
+  to `X` for `--max-mde-hr X`, and each version has at least 20 failures and at least 10 tries
+  that did not fail. Anything else is *too small to tell*. With `--json`,
+  `comparison.decided_by` says which rule decided: `test`, `range`, or `floor` where the range
+  lay inside the size asked and only the counts were short. `--max-mde-hr` is a number above
+  `1`, and `--alpha` runs from `0.000001` to `0.5` here.
+- **The counts.** On a handful of tries the range comes out too narrow about as often as
+  those few happen to look alike, so the range is believed only on enough of them. Only the
+  steps the test reads count. A try counts as one that did not fail at each such step where
+  it was still running and did not fail, so one try can count more than once. A step where
+  the versions had unequal tries counts as if both had had the smaller number. Small runs,
+  about 30 to 40 tries a side, read *too small to tell* nearly always, and the report says
+  what the counts are.
+- **How often it is wrong.** With those counts, a real change of exactly the size asked reads
+  *no significant difference* at most about 3.5 times in 100 at the default `--alpha`, on
+  tries that do not depend on each other, a change alike on every input, and up to 200 tries
+  of one version against one of the other. Three cases go over that: inputs that change in
+  opposite directions while their tries are uneven in opposite directions too (about 9 times
+  in 100 in the worst case tried), far more than 200 tries against one, and a looser level
+  (about 5 times in 100 at `--alpha 0.10`).
+- **One change for every input.** The range fits one ratio to all the inputs. If the change
+  helps some inputs and hurts others, the range and the verdict can be wrong, most of all
+  where the two versions had very different numbers of tries. Every Summary says so.
+- **The limit** is, by estimate, the size of change these tries would catch about 4 times in 5
+  (80% power), as a rise or as a fall as large. It is for planning the next run and has no
+  part in the verdict. The tries the Guidance offers are the fewest that bring that estimate
+  to the size asked, and more than any input had. Where the estimate gives no size, the
+  report says so, and where the counts decided it offers no number.
+
+The same test is run for each kind of step on its own, and those are corrected together by
+the Benjamini–Hochberg rule.
 
 This is a question about the tries still going, over all steps, not about how many fail in all.
 A try counts only up to its last step. So a version whose passing tries finish sooner can read
@@ -78,10 +119,6 @@ three cases the report says that alone can cause the result:
   version with more of them is the one that reads as failing less often.
 
 It points to `fix-check` for whether a version fails more often overall.
-
-The ratio is a rough figure on short tries. Where many of the tries still going fail at the
-same step, it can make a change look bigger than it is. The report says so when, counting each
-step by its failures, more than one in ten of the tries still going fail at a step.
 
 ## `fix-check`: fewer failures, with a control
 
@@ -107,7 +144,9 @@ neither the old nor the new run, because its failures on those inputs are there 
 - **The verdict** is *different* when the test says so. Otherwise, where the range is
   reliable, it is *no significant difference* when the whole range lies inside plus or minus
   `--max-mde`, and *too small to tell* when it does not. Where the range is rough, the
-  smallest drop the tries could have caught decides instead.
+  smallest drop the tries could have caught decides instead. With `--json`, `decided_by` says
+  which of the three decided, `test`, `range` or `limit`, and `difference.reliable` and
+  `difference.rough` say whether the range is reliable and why it is not.
 - **The reading by input** counts each input once, whichever way it moved, and asks whether
   the moves lean one way. It does not need repeat tries of an input to be independent, so it
   is the check on repeats that are near copies of one another. It prints beside the test and
