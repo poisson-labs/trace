@@ -65,9 +65,9 @@ The spec files differ only in the version. One `--salt` on both sweeps makes eve
 cd examples/three-tools && poisson-prove sweep prove-before.toml --name "agent before" --salt 7f3a2c --yes
 ```
 
-<!-- excerpt exit=0 -->
+<!-- excerpt exit=0 varies -->
 ```
-  Sweep: 1 axes · 20 cells · N=265 → 5,300 rollouts
+done  5,300 rollouts in run "agent before" (complete) in …
 ```
 
 <!-- command -->
