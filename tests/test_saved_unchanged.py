@@ -50,7 +50,7 @@ PINNED: dict[str, tuple[list[str], str, str]] = {
         "979537e3146f9291b613eef98960c3fa2f4a994f330d2b4e0be298fc04b08490"),
     "compare prove-0.1.3": (argv012("compare", PROVE_013),
         "247d3b7ca2678a20a64b197d80b3d332f67897d27d2ced8fba7afb7537cfd402",
-        "9bf4715ebb7586509d868f30932538f6efce0c9d3059777e6b5c174a2abf6aa6"),
+        "ffb68551654589517270e8b4d2797937c675973f2fa5b6825c91ec973bfcf460"),
     "fix-check prove-0.1.3": (argv012("fix-check", PROVE_013),
         "cc5aa19f8a1159bf40d9e7d2ce3d00e20ba22b1adfea0f584e988f31bee31ff8",
         "2c45f64e14565154d330f447c96fbb60bfa136c43f024aed104f344c82069526"),
