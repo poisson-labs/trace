@@ -118,7 +118,8 @@ three cases the report says that alone can cause the result:
 - the shares of tries cut off at the step limit differ by more than 5 tries in 100, and the
   version with more of them is the one that reads as failing less often.
 
-It points to `fix-check` for whether a version fails more often overall.
+It says so in the first line of "Before you act on this", ahead of the other cautions. It points
+to `fix-check` for whether a version fails more often overall.
 
 ## `fix-check`: fewer failures, with a control
 

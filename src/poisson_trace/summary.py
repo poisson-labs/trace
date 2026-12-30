@@ -987,7 +987,7 @@ def _without_failing(ends: Mapping[str, Any], held: tuple[int, int], often: str,
         return ""
     said = and_list(causes)
     alone = {1: "that", 2: "either"}.get(len(causes), "any one of them")
-    return f" {said[0].upper()}{said[1:]}; {alone} alone can cause this result."
+    return f"{said[0].upper()}{said[1:]}; {alone} alone can cause this result."
 
 
 # where compare's test reads: the steps of an input at which both versions still had tries
@@ -1081,7 +1081,6 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
             f"{sentence[0].upper()}{sentence[1:]}. {counts}; if each input failed "
             "equally often under both versions, a gap at least this big, either way, would turn up "
             f"{chance(c['p'])} (counting tries as independent){quoted}."
-            + _without_failing(d["_ends"], (na, nb), often, unit)
         )
     elif flat:
         sentence = "these tries give the test no way to tell the rates apart"
@@ -1126,7 +1125,14 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         )
     if targets[0] != targets[1] and matching and not no_replay:
         nxt = replay_check(*targets, "compare a real second version instead. ") + nxt
-    caveats = [when_they_ran([a, b], d.get("_gap_seconds"))]
+    caveats = []
+    if verdict == "different":
+        # the first caution and no part of the Answer: with three causes named, the Answer
+        # would pass the length a saved result's text may have
+        other = _without_failing(d["_ends"], (na, nb), often, unit)
+        if other:
+            caveats.append(other)
+    caveats.append(when_they_ran([a, b], d.get("_gap_seconds")))
     if targets[0] == targets[1]:
         caveats.append(same_target(targets[0]))
     caveats.append(
