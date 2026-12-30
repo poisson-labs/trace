@@ -39,7 +39,12 @@
   to tell* opens with "the range still reaches a 1.3-fold rise" (or fall, or change either way),
   "too few tries to rule out a 9-fold change", or "these tries give the test no way to tell the
   rates apart". The Answer gives the ratio with its range. Every Summary says that the comparison
-  takes the change to be about the same on every input.
+  takes the change to be about the same on every input. An end of the range is printed past the
+  size asked exactly where it is past it, in the Answer and in the bold line, with more decimals
+  where the usual ones would say otherwise: `0.6666` beside a 1.5-fold fall, which is 0.6667. A
+  ratio above 0 is never printed as 0, and none is printed long: under 0.01 it is given to two
+  significant digits, under 0.0001 it reads `under 0.0001`, and from 10,000 up `over 10,000`.
+  The JSON holds every number whole.
 - **What else can cause a *different* is the first caution, and no longer the end of the Answer.**
   Where shorter passing tries, more timeouts or more tries cut off at the step limit alone can
   cause the result, the sentence that says so now opens "Before you act on this", in the same
@@ -63,12 +68,13 @@
   `comparison.hazard_ratio_method` names the method, and `comparison.hazard_ratio_level` the
   range's level. The schema stays `poisson-trace.compare/1` and no key goes. A document without
   `hazard_ratio_method` holds the earlier ratio. `hazard_ratio` and `hazard_ratio_hi` can now be
-  null beside a `hazard_ratio_lo`, and `guidance.repeats` is null where `decided_by` is `floor`.
+  null beside a `hazard_ratio_lo`, `guidance.repeats` is null where `decided_by` is `floor`, and
+  `guidance.accepts_at` is null where the range has an open end or the tries were too few.
 - **`fix-check --json` says which rule decided, and whether its range is reliable.** `decided_by`
   is `test`, `range` or `limit`; `difference.reliable` is null where there is no range; and
-  `difference.rough` lists why the range is rough, in the report's words. `FixCheckResult` gains
-  `decided_by`. The schema stays `poisson-trace.fix-check/2`, and nothing `fix-check` prints
-  changes.
+  `difference.rough` lists why the range is rough, in the report's words, and is empty where
+  there is no range. `FixCheckResult` gains `decided_by`. The schema stays
+  `poisson-trace.fix-check/2`, and nothing `fix-check` prints changes.
 - **A saved `compare` keeps the range's level.** `charts/hazard-ratio.json` gains `level`, the
   table's `hr_lo` and `hr_hi` rows carry it, and a row with no value says why: no failure before,
   an estimate that gives no size, or no information.
