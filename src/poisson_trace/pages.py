@@ -701,7 +701,12 @@ def curve_rows(series: Sequence[Mapping[str, Any]], unit: str) -> list[list[str]
     return rows
 
 
-_HR_TICKS = (0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0)
+# an axis that runs past 0.05 or 20 is ticked at these and at its two ends: more would run together
+_HR_TENS = (0.0001, 0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0, 10000.0)
+_HR_TICKS = (*_HR_TENS[:3], 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, *_HR_TENS[-3:])
+# on such an axis a size and its fraction can stand closer than two labels are wide: under this
+# many units apart they share one label
+_LABEL_ROOM = 80.0
 
 
 def _range_level(hazard: Mapping[str, Any]) -> str:
@@ -767,14 +772,18 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
         return x0 + (float(portable.log(v)) - float(portable.log(low))) / span * (x1 - x0)
 
     body: list[str] = []
+    wide = low < 0.05 or high > 20.0
     for tick in _HR_TICKS:
-        if low <= tick <= high:
+        if low <= tick <= high and (not wide or tick in _HR_TENS or tick in (low, high)):
             body.append(
                 f'<line class="axis" x1="{_n(x(tick))}" x2="{_n(x(tick))}" y1="42" y2="82"/>'
             )
             body.append(_text(x(tick), 98, f"{tick:g}", cls="dimt", anchor="middle"))
     body.append(f'<line class="zero" x1="{_n(x(1.0))}" x2="{_n(x(1.0))}" y1="32" y2="92"/>')
     body.append(_text(x(1.0) + 5, 38, "no change", cls="dimt"))
+    def close(size: float) -> bool:
+        return wide and abs(x(size) - x(1.0 / size)) < _LABEL_ROOM
+
     if mde is not None and mde > 0:
         for v in (mde, 1.0 / mde):
             body.append(
@@ -782,7 +791,11 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
                 f"<title>would catch {_r(v)} about 4 times in 5, by Trace's estimate</title>"
                 "</line>"
             )
-            body.append(_text(x(v), 114, f"limit {_r(v)}", anchor="middle"))
+            if not close(mde):
+                body.append(_text(x(v), 114, f"limit {_r(v)}", anchor="middle"))
+        if close(mde):
+            both = f"limit {_r(min(mde, 1.0 / mde))} and {_r(max(mde, 1.0 / mde))}"
+            body.append(_text(x(1.0), 114, both, anchor="middle"))
     if asked is not None and asked > 0:
         for v in (asked, 1.0 / asked):
             body.append(
@@ -790,7 +803,11 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
                 f"<title>asked for {v:g}</title></line>"
             )
             shown = f"{v:g}" if v == asked else _r(v)
-            body.append(_text(x(v), 16, f"asked {shown}", cls="dimt", anchor="middle"))
+            if not close(asked):
+                body.append(_text(x(v), 16, f"asked {shown}", cls="dimt", anchor="middle"))
+        if close(asked):
+            both = f"asked {_r(1.0 / asked)} and {asked:g}"
+            body.append(_text(x(1.0), 16, both, cls="dimt", anchor="middle"))
     if lo is not None:
         # an end there is none of is the edge of the axis, with an arrow on it; an end past the
         # axis's last tick is drawn at the edge, so the line stays on the chart
@@ -806,13 +823,17 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
         elif not lo > 0:
             body.append(_text(x0 - 2, mid + 4, "◀", cls="label after", anchor="end"))
     if hr is not None and hr > 0:
+        # a ratio past the axis's last tick is marked at the edge, as its range is drawn, and
+        # its number is written inward from there
+        at = min(max(x(hr), float(x0)), float(x1))
+        side = "middle" if at == x(hr) else "start" if at == x0 else "end"
         body.append(
-            f'<circle class="mark after" cx="{_n(x(hr))}" cy="{mid}" r="5">'
+            f'<circle class="mark after" cx="{_n(at)}" cy="{mid}" r="5">'
             f"<title>hazard ratio {_r(hr)}, after against before</title></circle>"
         )
         arrow = "▼" if hr < 1 else "▲" if hr > 1 else ""
         body.append(
-            _text(x(hr), mid - 12, f"{arrow} {_r(hr)}".strip(), cls="label after", anchor="middle")
+            _text(at, mid - 12, f"{arrow} {_r(hr)}".strip(), cls="label after", anchor=side)
         )
     desc = (
         "The per-step failure rate after against before on a log axis; the range is a score "
