@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.8.0 — unreleased
+
+### Changed
+
+- **The same two runs print another ratio from `compare`, and some pairs read another verdict.**
+  The ratio was a one-step estimate, which reads far from 1 on short traces, where many of the
+  tries still going fail at the same step. It is now the pooled per-step rate ratio: of the tries
+  still going at a step, the share that fails after over the share that fails before, over steps
+  and inputs. Its range is a stratified Miettinen–Nurminen score range at the test's own level:
+  95% at the default `--alpha`, where it was 95% whatever `--alpha` was. On the airline runs under
+  `tests/fixtures/tau2` the line reads `1.09 (0.84 to 1.42, 95%)` where it read `1.11 (0.80 to
+  1.55, 95%)`. Where no try failed before at the steps the test reads, there is no ratio and the
+  range has no upper end; where none failed after, the ratio is 0. The report says which.
+- **`compare` says *no significant difference* by the ratio's range, not by the detection limit.**
+  It said it wherever the smallest ratio the tries could have caught was at or under
+  `--max-mde-hr`, whatever the range held. It now says it where the whole range lies inside the
+  size asked, either way, and each version has at least 20 failures and at least 10 tries that
+  did not fail, counted over the steps the test reads. Anything else the test does not call
+  *different* is *too small to tell*. The airline runs asked at 1.5 now read *no significant
+  difference*; the customer-service runs under `tests/fixtures/cs` asked at 10 now read *too
+  small to tell*, because seven failures a side are too few to believe a range on. *different*
+  is the log-rank test's, as it was.
+- **`--max-mde-hr` is the smallest change that would matter to you, as a ratio above 1.** The help
+  called it the largest detectable ratio you accept. The command and `api.compare` refuse a value
+  at or under 1, or one that is not a finite number, in one line with exit code 1, as `trace.toml`
+  refused one at or under 1.
+- **`compare` takes `--alpha` from 0.000001 to 0.5.** Outside that the command and `api.compare`
+  refuse in one line with exit code 1. `fix-check` and `changes` take any level strictly between
+  0 and 1, as they did.
+- **What the tries would catch is an estimate, and it is said beside the answer.** The line
+  "could not have detected a hazard ratio below 1.603" is now "by Trace's estimate these tries
+  would catch a hazard ratio of 1.532, or a fall as large, about 4 times in 5", worked out from
+  the same steps as the ratio. The Summary gives it as a caution and no longer in the Answer.
+  `mde_hazard_ratio` holds it, for the whole test and for each kind, and is null where the
+  estimate gives no size. It has no part in the verdict.
+- **The first line and the Answer of a `compare` report say what the range shows.** A *too small
+  to tell* opens with "the range still reaches a 1.3-fold rise" (or fall, or change either way),
+  "too few tries to rule out a 9-fold change", or "these tries give the test no way to tell the
+  rates apart". The Answer gives the ratio with its range. Every Summary says that the comparison
+  takes the change to be about the same on every input.
+- **The guidance under a *too small to tell* follows the new rule.** The tries offered are the
+  fewest that, by estimate, would catch the size asked about 4 times in 5, and more than any
+  input had. Where only the counts of tries were short, no number is offered and the report
+  gives the counts. The `--max-mde-hr` offered is the range's farther end, rounded up: it
+  "accepts these results as they stand".
+- **The caution "Read the ratio as a rough figure" is gone**, with the estimate it described.
+- **The hazard ratio chart names its range's level and draws an open end.** A range with no upper
+  end, or one that starts at 0, ends in an arrow, and the table under it says "or more" or "or
+  less".
+
+### Added
+
+- **`compare --json` says which rule decided and how the ratio was worked out.**
+  `comparison.decided_by` is `test`, `range`, or `floor` where the range lay inside the size asked
+  and only the counts were short; it is null where the test has no variance.
+  `comparison.hazard_ratio_method` names the method, and `comparison.hazard_ratio_level` the
+  range's level. The schema stays `poisson-trace.compare/1` and no key goes. A document without
+  `hazard_ratio_method` holds the earlier ratio. `hazard_ratio` and `hazard_ratio_hi` can now be
+  null beside a `hazard_ratio_lo`, and `guidance.repeats` is null where `decided_by` is `floor`.
+- **`fix-check --json` says which rule decided, and whether its range is reliable.** `decided_by`
+  is `test`, `range` or `limit`; `difference.reliable` is null where there is no range; and
+  `difference.rough` lists why the range is rough, in the report's words. `FixCheckResult` gains
+  `decided_by`. The schema stays `poisson-trace.fix-check/2`, and nothing `fix-check` prints
+  changes.
+- **A saved `compare` keeps the range's level.** `charts/hazard-ratio.json` gains `level`, the
+  table's `hr_lo` and `hr_hi` rows carry it, and a row with no value says why: no failure before,
+  an estimate that gives no size, or no information.
+- **`compare` stops with one line where a range cannot be worked out.** The search for an end of
+  the range is bounded. Where it does not settle, the command prints `error: the range of this
+  ratio could not be worked out` with what to try, exits 3, and prints and saves nothing else.
+
 ## 0.7.1 — unreleased
 
 ### Fixed
