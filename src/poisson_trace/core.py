@@ -3718,10 +3718,10 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             "hi": hi,
             "variance": variance,
             "interval": paired.INTERVAL,
-            # whether the range can carry the verdict, and why not where it cannot: none where
-            # there is no range to speak of
+            # whether the range can carry the verdict, and why not where it cannot: neither
+            # where there is no range to speak of
             "reliable": None if lo is None or hi is None else reliable,
-            "rough": list(rough),
+            "rough": [] if lo is None or hi is None else list(rough),
         },
         "by_input": {
             "moved": moved,
@@ -3758,6 +3758,9 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         "_tries_enough": enough,
         # no run failed in either version on the inputs compared
         "_none_failed": none_failed,
+        # what makes these counts a rough guide, with a range or without one: the document's
+        # ``rough`` gives it for a range, and the summary reads it for its estimates as well
+        "_rough": list(rough),
         # neither version failed and the range is rough: the tries per input that bring the
         # range inside the size asked on the fewest inputs a range is reliable on
         "_clean_tries": (

@@ -763,14 +763,14 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
                 f"Can't tell yet. {p.counts}; {fit}, so a change of {asked} points or more still "
                 "fits them"
             )
-    elif d.get("_none_failed") and diff["rough"]:
+    elif d.get("_none_failed") and d["_rough"]:
         # neither version failed, on a range too rough to read: no drop was there to see
         sentence = (
-            f"neither version failed, and with {diff['rough'][0]} Trace can't say what size of "
+            f"neither version failed, and with {d['_rough'][0]} Trace can't say what size of "
             "change that rules out"
         )
         answer = (
-            f"Can't tell. {p.counts}, but with {diff['rough'][0]} Trace can't say what size of "
+            f"Can't tell. {p.counts}, but with {d['_rough'][0]} Trace can't say what size of "
             "change these tries rule out"
         )
     elif limits["drop"] is None:
@@ -830,12 +830,12 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             plan = f"run each version {count(g['repeats'])} times on {on}{also} {then}"
         elif g is not None and g["inputs"] is not None:
             plan = f"run each version on {inputs(g['inputs'])} like these {then}"
-        elif d.get("_none_failed") and diff["rough"]:
+        elif d.get("_none_failed") and d["_rough"]:
             # what is short is inputs, or tries that match, and not tries as such
             plan = (
                 "run both versions with the same number of tries on every input, then run "
                 "`poisson-trace fix-check` on it."
-                if diff["rough"][0] == "unequal tries"
+                if d["_rough"][0] == "unequal tries"
                 else "run both versions on at least 3 inputs, with the same number of tries on "
                 "each, then run `poisson-trace fix-check` on it."
             )
@@ -874,7 +874,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     elif g is not None and (g["repeats"] is not None or g["inputs"] is not None):
         rough = (
             " (one try per input on one version, so rough)"
-            if any(w.startswith("one try per input") for w in diff["rough"])
+            if any(w.startswith("one try per input") for w in d["_rough"])
             else ""
         )
         if g["repeats"] is not None:

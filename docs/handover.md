@@ -147,7 +147,7 @@ decided. A reader treats that as unknown, never as one rule or another.
 | `compare/1` | `comparison.hazard_ratio_level` | the level of the range, 1 less `alpha`: `0.95` at the default |
 | `fix-check/2` | `decided_by` | `test`; `range` where the range is reliable and decided; `limit` where it is rough, or there is no range, and the smallest drop the tries could have caught decided |
 | `fix-check/2` | `difference.reliable` | whether the range can carry the verdict; null where there is no range |
-| `fix-check/2` | `difference.rough` | why it cannot, as a list of the report's own words; empty where it is reliable |
+| `fix-check/2` | `difference.rough` | why it cannot, as a list of the report's own words; empty where it is reliable, and where there is no range |
 
 In `compare/1` a number can be null, each for its own reason:
 
