@@ -6,7 +6,8 @@
   The document's ``direction`` keeps the words it has had: programs look for them.
 - A try counts only up to its last step. Where the passing tries ended sooner in the version that
   reads as failing more often (or later in the one that reads as failing less often), or one run
-  timed out more, the answer says that alone can cause the result; where neither is so it does not.
+  timed out more, the first line of "Before you act on this" says that alone can cause the result;
+  where neither is so no line does. The Answer does not carry the sentence.
 - The table by kind counts the failures its own test read: those on the inputs both runs hold.
 - One input and one try are spoken of in the singular.
 """
@@ -109,12 +110,14 @@ def test_the_document_keeps_its_direction_and_the_printed_lines_say_how_often(sh
     assert len(found) == 3 and set(found) == {STORED[often]}, found
 
 
-def test_the_answer_says_shorter_passing_tries_alone_can_cause_it(shorter: Path) -> None:
-    answer = summary(_said(shorter)[2])["Answer"]
-    assert answer.startswith(MORE[0].upper() + MORE[1:] + ". ")
-    assert answer.endswith("Passing tries ended sooner after the change (step 3.0 on average, 12.0 before); that " + ALONE)
-    back = summary(_said(shorter, "b", "a")[2])["Answer"]
-    assert back.endswith("Passing tries ended later after the change (step 12.0 on average, 3.0 before); that " + ALONE)
+def test_the_first_caution_says_shorter_passing_tries_alone_can_cause_it(shorter: Path) -> None:
+    out = _said(shorter)[2]
+    answer = summary(out)["Answer"]
+    assert answer.startswith(MORE[0].upper() + MORE[1:] + ". ") and ALONE not in answer
+    assert caveats(out)[0] == "Passing tries ended sooner after the change (step 3.0 on average, 12.0 before); that " + ALONE
+    back = _said(shorter, "b", "a")[2]
+    assert caveats(back)[0] == "Passing tries ended later after the change (step 12.0 on average, 3.0 before); that " + ALONE
+    assert ALONE not in summary(back)["Answer"]
 
 
 def test_passing_tries_that_ended_the_other_way_are_not_named(tmp_path: Path) -> None:
@@ -125,18 +128,20 @@ def test_passing_tries_that_ended_the_other_way_are_not_named(tmp_path: Path) ->
     assert ALONE not in out
 
 
-def test_the_answer_says_more_timeouts_alone_can_cause_it(tmp_path: Path) -> None:
+def test_the_first_caution_says_more_timeouts_alone_can_cause_it(tmp_path: Path) -> None:
     root = _pair(tmp_path / "st", _rows([(3, "fail")] * 8), _rows([(3, None)] * 8))
     word, sentence, out = _said(root)
     assert (word, sentence) == ("different", LESS)
-    assert summary(out)["Answer"].endswith("More tries timed out after the change (32 after, 0 before); that " + ALONE)
+    assert caveats(out)[0] == "More tries timed out after the change (32 after, 0 before); that " + ALONE
+    assert ALONE not in summary(out)["Answer"]
 
 
 def test_both_causes_are_one_sentence(tmp_path: Path) -> None:
     root = _pair(tmp_path / "st", _rows(LONG), _rows([*FAILED, *[(3, "ok")] * 8, *[(3, None)] * 2]))
-    answer = summary(_said(root)[2])["Answer"]
-    assert answer.endswith("Passing tries ended sooner after the change (step 3.0 on average, 12.0 before) and more tries "
-                           "timed out after the change (8 after, 0 before); either " + ALONE)
+    out = _said(root)[2]
+    assert caveats(out)[0] == ("Passing tries ended sooner after the change (step 3.0 on average, 12.0 before) and more tries "
+                               "timed out after the change (8 after, 0 before); either " + ALONE)
+    assert ALONE not in summary(out)["Answer"]
 
 
 def test_the_same_lengths_and_timeouts_name_no_other_cause(tmp_path: Path) -> None:
