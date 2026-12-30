@@ -3752,10 +3752,8 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         "_few_repeat": (repeating, len(counts)) if few_repeat else None,
         "_largest": {"drop": largest_drop, "rise": 1.0 - largest_drop},
         "_disagree": disagree,
-        # the range's level in percent, and why it is rough here (empty where it is reliable)
+        # the range's level in percent
         "_level": 100.0 * (1.0 - ns.alpha),
-        "_rough": list(rough),
-        "_reliable": reliable,
         # the drop limit is at or under the size asked
         "_tries_enough": enough,
         # no run failed in either version on the inputs compared

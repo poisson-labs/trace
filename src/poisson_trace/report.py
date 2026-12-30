@@ -1024,7 +1024,7 @@ class FixCheckReport:
             figures = (diff["points"], diff["lo"], diff["hi"])
             places = 2 if all(abs(100.0 * x) < 1.0 for x in figures) else 1
             point, lo, hi = (_points(x, signed=True, places=places) for x in figures)
-            rough = d.get("_rough") or []
+            rough = d["difference"]["rough"]
             why = f"; rough here: {' and '.join(rough)}" if rough else ""
             lines.append(
                 f"difference: {point} points, new minus old ({lo} to {hi}; {caption}{why})"
@@ -1104,7 +1104,7 @@ class FixCheckReport:
                 f"the {asked} asked for; the range, not the number of tries, reads this answer, "
                 "and a plan for more tries of this design would not be one Trace can stand behind"
             ]
-        if d.get("_none_failed") and d.get("_reliable"):
+        if d.get("_none_failed") and d["difference"]["reliable"]:
             # no run failed in either version: the tries that bring the range inside
             if g["repeats"] is not None:
                 lines.append(
@@ -1122,7 +1122,7 @@ class FixCheckReport:
                     f"- ceiling: --max-mde {g['accepts_at']:.4f} accepts this design as it stands"
                 )
             return lines + ["", CLEAN_GUIDANCE]
-        if d.get("_none_failed") and not d.get("_reliable"):
+        if d.get("_none_failed") and not d["difference"]["reliable"]:
             # no run failed in either version and the range is rough: what would make it one
             # to read, since no drop limit is there to bring anywhere
             tries = d.get("_clean_tries")

@@ -478,7 +478,7 @@ def _shared_caveats(p: _Pair) -> list[str]:
     lo, hi = diff["lo"], diff["hi"]
     if lo is None or hi is None:
         said.append("Trace can't put a range around the difference on these counts.")
-    elif d["_reliable"]:
+    elif diff["reliable"]:
         if hi < -p.ceiling:
             # the whole range is past the size asked about
             kept = f"is more than {a_or_an(p.asked)} {p.asked}-point drop from end to end"
@@ -495,12 +495,13 @@ def _shared_caveats(p: _Pair) -> list[str]:
         # differ, and that even that figure is rough here
         said.append(
             "Neither version failed here. Their true failure rates could still differ by about "
-            f"{num(100.0 * max(-lo, hi))} points either way, and with {d['_rough'][0]} even that "
+            f"{num(100.0 * max(-lo, hi))} points either way, and with {diff['rough'][0]} even that "
             "figure is rough: don't use it to rule any size in or out."
         )
     else:
         why = [
-            "the range and the test disagree" if w.endswith("disagree") else w for w in d["_rough"]
+            "the range and the test disagree" if w.endswith("disagree") else w
+            for w in diff["rough"]
         ]
         said.append(
             f"On these inputs, the results fit {range_words(lo, hi, p.ceiling)}, but that range "
@@ -561,7 +562,8 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
     lo, hi = diff["lo"], diff["hi"]
     more = diff["points"] > 0
     word = "more" if more else "fewer"
-    small = bool(d["_reliable"] and lo is not None and hi is not None and max(-lo, hi) < p.ceiling)
+    ranged = lo is not None and hi is not None
+    small = bool(diff["reliable"] and ranged and max(-lo, hi) < p.ceiling)
     unconfirmed = d.get("_unconfirmed")
     reversed_ = bool(d.get("_new_first"))
     head = f"Slightly {word} failures" if small else f"{word.capitalize()} failures"
@@ -743,7 +745,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     asked, article = p.asked, a_or_an(p.asked)
     lo, hi = diff["lo"], diff["hi"]
     ruled_out = d.get("_drop_ruled_out") is not None and lo is not None and hi is not None
-    clean = bool(d.get("_none_failed") and d["_reliable"]) and lo is not None and hi is not None
+    clean = bool(d.get("_none_failed") and diff["reliable"]) and lo is not None and hi is not None
     fit = ""
     if lo is not None and hi is not None:
         fit = f"on these inputs, they fit {range_words(lo, hi, p.ceiling)}"
@@ -761,14 +763,14 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
                 f"Can't tell yet. {p.counts}; {fit}, so a change of {asked} points or more still "
                 "fits them"
             )
-    elif d.get("_none_failed") and d["_rough"]:
+    elif d.get("_none_failed") and diff["rough"]:
         # neither version failed, on a range too rough to read: no drop was there to see
         sentence = (
-            f"neither version failed, and with {d['_rough'][0]} Trace can't say what size of "
+            f"neither version failed, and with {diff['rough'][0]} Trace can't say what size of "
             "change that rules out"
         )
         answer = (
-            f"Can't tell. {p.counts}, but with {d['_rough'][0]} Trace can't say what size of "
+            f"Can't tell. {p.counts}, but with {diff['rough'][0]} Trace can't say what size of "
             "change these tries rule out"
         )
     elif limits["drop"] is None:
@@ -795,12 +797,12 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     else:
         sentence = f"too few tries to see {article} {asked}-point drop"
         drop = points(limits["drop"], p.ceiling)
-        rough = "" if d["_reliable"] else "rough "
+        rough = "" if diff["reliable"] else "rough "
         answer = (
             f"Can't tell yet. {p.counts}; by Trace's {rough}estimate, these tries would catch "
             f"{a_or_an(drop)} {drop}-point drop 4 times in 5 and smaller ones less often, and you "
             f"asked for {asked}"
-            + (" (the range below says which sizes fit)" if d["_reliable"] else "")
+            + (" (the range below says which sizes fit)" if diff["reliable"] else "")
         )
     if p.no_outcome_gap:
         answer += "; the gap is no bigger than the gap in tries with no outcome"
@@ -828,12 +830,12 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             plan = f"run each version {count(g['repeats'])} times on {on}{also} {then}"
         elif g is not None and g["inputs"] is not None:
             plan = f"run each version on {inputs(g['inputs'])} like these {then}"
-        elif d.get("_none_failed") and d["_rough"]:
+        elif d.get("_none_failed") and diff["rough"]:
             # what is short is inputs, or tries that match, and not tries as such
             plan = (
                 "run both versions with the same number of tries on every input, then run "
                 "`poisson-trace fix-check` on it."
-                if d["_rough"][0] == "unequal tries"
+                if diff["rough"][0] == "unequal tries"
                 else "run both versions on at least 3 inputs, with the same number of tries on "
                 "each, then run `poisson-trace fix-check` on it."
             )
@@ -872,7 +874,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
     elif g is not None and (g["repeats"] is not None or g["inputs"] is not None):
         rough = (
             " (one try per input on one version, so rough)"
-            if any(w.startswith("one try per input") for w in d["_rough"])
+            if any(w.startswith("one try per input") for w in diff["rough"])
             else ""
         )
         if g["repeats"] is not None:
