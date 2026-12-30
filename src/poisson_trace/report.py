@@ -401,6 +401,13 @@ def _times(x: float, edge: float | None = None, *, low: bool = False) -> str:
     return f"{x:.{2 if edge is None else _beside(x, edge, 2, low=low)}f}"
 
 
+def _thousandths(x: float, places: int = 3) -> str:
+    """A ratio to ``places`` decimals, three where a line or a table gives one. A ratio above 0
+    that those decimals would print as 0 is said as ``_times`` says it."""
+    text = f"{x:.{places}f}"
+    return _times(x) if x > 0.0 and float(text) == 0.0 else text
+
+
 def _percent(x: float) -> str:
     return f"{100.0 * x:.1f}%"
 

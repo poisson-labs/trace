@@ -449,6 +449,11 @@ def _f(x: Any) -> str:
     return "–" if x is None else f"{float(x):.3f}"
 
 
+def _r(x: Any) -> str:
+    """A ratio to three decimals; one above 0 is never written as 0."""
+    return "–" if x is None else report._thousandths(float(x))
+
+
 def _ticks(last: int) -> list[int]:
     if last <= 0:
         return [0]
@@ -712,10 +717,10 @@ def _range_words(hazard: Mapping[str, Any]) -> str:
     if lo is None:
         return "–"
     if hi is None:
-        return f"{_f(lo)} or more"
+        return f"{_r(lo)} or more"
     if not lo > 0:
-        return f"{_f(hi)} or less"
-    return f"{_f(lo)} to {_f(hi)}"
+        return f"{_r(hi)} or less"
+    return f"{_r(lo)} to {_r(hi)}"
 
 
 def hazard_words(hazard: Mapping[str, Any]) -> str:
@@ -774,17 +779,17 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
         for v in (mde, 1.0 / mde):
             body.append(
                 f'<line class="thr" x1="{_n(x(v))}" x2="{_n(x(v))}" y1="38" y2="86">'
-                f"<title>would catch {_f(v)} about 4 times in 5, by Trace's estimate</title>"
+                f"<title>would catch {_r(v)} about 4 times in 5, by Trace's estimate</title>"
                 "</line>"
             )
-            body.append(_text(x(v), 114, f"limit {_f(v)}", anchor="middle"))
+            body.append(_text(x(v), 114, f"limit {_r(v)}", anchor="middle"))
     if asked is not None and asked > 0:
         for v in (asked, 1.0 / asked):
             body.append(
                 f'<line class="asked" x1="{_n(x(v))}" x2="{_n(x(v))}" y1="46" y2="78">'
                 f"<title>asked for {v:g}</title></line>"
             )
-            shown = f"{v:g}" if v == asked else _f(v)
+            shown = f"{v:g}" if v == asked else _r(v)
             body.append(_text(x(v), 16, f"asked {shown}", cls="dimt", anchor="middle"))
     if lo is not None:
         # an end there is none of is the edge of the axis, with an arrow on it; an end past the
@@ -803,11 +808,11 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
     if hr is not None and hr > 0:
         body.append(
             f'<circle class="mark after" cx="{_n(x(hr))}" cy="{mid}" r="5">'
-            f"<title>hazard ratio {_f(hr)}, after against before</title></circle>"
+            f"<title>hazard ratio {_r(hr)}, after against before</title></circle>"
         )
         arrow = "▼" if hr < 1 else "▲" if hr > 1 else ""
         body.append(
-            _text(x(hr), mid - 12, f"{arrow} {_f(hr)}".strip(), cls="label after", anchor="middle")
+            _text(x(hr), mid - 12, f"{arrow} {_r(hr)}".strip(), cls="label after", anchor="middle")
         )
     desc = (
         "The per-step failure rate after against before on a log axis; the range is a score "
@@ -827,9 +832,9 @@ def hazard_rows(hazard: Mapping[str, Any]) -> list[list[str]]:
             "asked for",
         ],
         [
-            _f(hazard.get("hazard_ratio")),
+            _r(hazard.get("hazard_ratio")),
             _range_words(hazard),
-            "–" if mde is None else f"{_f(mde)} and {_f(1.0 / mde)}",
+            "–" if mde is None else f"{_r(mde)} and {_r(1.0 / mde)}",
             "–" if asked is None else f"{asked:g}",
         ],
     ]
