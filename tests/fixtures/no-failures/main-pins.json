@@ -68,7 +68,7 @@
   ],
   "old none, new every try: --max-mde 0.2 --json": [
    0,
-   "97c38746afa99ea8a98ffbdb71fcc21b4842954ccb1477ca08dac02fd9b10a20",
+   "6aa8bbc97b65c3e2349327dbf4b178dbbe5fdc0cdd57ce5ae0d1d90bb01099c5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
@@ -78,7 +78,7 @@
   ],
   "old none, new every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "e102cb652f799fb418cabd2d41c122fa2c915c21cf25f5bb9701fccf03453b20",
+   "6ddd9caeb9854cd55e898c3785ecbea71c8b8f77738af4f7c031efe3bc4cb934",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.2": [
@@ -88,7 +88,7 @@
   ],
   "new none, old every try: --max-mde 0.2 --json": [
    0,
-   "17348ffaa835f8d4019e1255ff43c503e7d6c0c607899538e2fe78de0beab835",
+   "97732f70c8ca8ee79735a7247a352123e75056b249900c09faa2945383aa2632",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
@@ -98,7 +98,7 @@
   ],
   "new none, old every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "8654f0b4228417ada4285ece21e3a091bbd403f6b9764ff4fecc8b4b573061c5",
+   "5b961f1a4a91943f603071acf0515c7f1bee31bd9586d2cb8c2771087e3a8414",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new on several inputs: --max-mde 0.2": [
@@ -148,7 +148,7 @@
   ],
   "one input, one try, old failed: --max-mde 0.2 --json": [
    0,
-   "da2091654e034453a7aad4037606b159ddaf0e634c3645babf8fc3d85a160358",
+   "fd13cb7cbe37c3359362daac59b754845cc40c850abdcf660097c5f6796ff81a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, old failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
@@ -158,7 +158,7 @@
   ],
   "one input, one try, old failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "e96c25a6c5f5bc6ccb052431a7366fcd387b23a976ea04df2941898ccb5d7277",
+   "da3788b3620ad973354524482d3ffbc589cf274123ae0be154fc55220b7fc4cf",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.2": [
@@ -168,7 +168,7 @@
   ],
   "one input, one try, new failed: --max-mde 0.2 --json": [
    0,
-   "ed2d65faea0e382c9756d468a5d0771989d87676cc825017b8d896e7d1cec11e",
+   "c97f8fac3331231dce4c96c4fdac03f386ea0583dab1e7f6a3708a37599b3e16",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
@@ -178,7 +178,7 @@
   ],
   "one input, one try, new failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "ff59a9922e556d18cd20301f9d4dc6ac5a397d0fdbb936402bb28bc8ca3d9c6d",
+   "fae5f90e6df6085cb3330d28ab69065427ee49c5dbf6d1910d661acc56940976",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.2": [
@@ -188,7 +188,7 @@
   ],
   "every try failed in both: --max-mde 0.2 --json": [
    0,
-   "2d652eb47f8f8b49cc2a2fda874e6a33669da55b00d53f3b6282bfc15d3ebd08",
+   "d60276fbed8af98d33232cca0cc4d977f161481fce04d78606821dfb5ad3f9b7",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
@@ -198,7 +198,7 @@
   ],
   "every try failed in both: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "4bf0adaef5a1805c2840e1f86975985728d1338a873b1e9fae5beb1b17574cac",
+   "b8f05d3a559f9d3968fd2ed4ed15059abf01b5057e65892761863b453dc16b07",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs that vary: --max-mde 0.2": [
