@@ -356,6 +356,51 @@ def _apart(value: float, asked: float, places: int) -> int:
     return places
 
 
+def _past(value: float, edge: float, low: bool) -> bool:
+    """Whether a range's end is past the size asked: its high end above it, its low end below."""
+    return value < edge if low else value > edge
+
+
+def _beside(
+    value: float, edge: float, places: int, *, low: bool = False, both: bool = False
+) -> int:
+    """The decimals an end of a range prints with beside the size asked, ``edge``: ``places``,
+    or as many more, to nine, as leave the printed end past the size exactly where the end is
+    past it. A range's ``low`` end is past a size that it is under. With ``both`` the size is
+    printed with the same decimals, and it is the two printed numbers that are read. An end
+    within 1e-9 of the size keeps ``places``."""
+    if abs(value - edge) <= 1e-9:
+        return places
+    while places < 9:
+        against = float(f"{edge:.{places}f}") if both else edge
+        if _past(float(f"{value:.{places}f}"), against, low) == _past(value, edge, low):
+            break
+        places += 1
+    return places
+
+
+def _times(x: float, edge: float | None = None, *, low: bool = False) -> str:
+    """A ratio as a sentence gives it: two decimals; ``over 10,000`` from there up; above 0 and
+    under 0.01, two significant digits, and ``under 0.0001`` below that. So no ratio prints
+    long, and one above 0 never prints as 0. An end of a range, beside the size asked as
+    ``edge``, gets the digits that leave it past that size exactly where it is past it."""
+    if round(x, 2) >= 10_000.0:
+        return "over 10,000"
+    if 0.0 < x < 0.0001:
+        return "under 0.0001"
+    if 0.0 < x < 0.01 and float(f"{x:#.2g}") < 0.01:
+        digits = 2
+        while (
+            edge is not None
+            and digits < 9
+            and abs(x - edge) > 1e-9
+            and _past(float(f"{x:#.{digits}g}"), edge, low) != _past(x, edge, low)
+        ):
+            digits += 1
+        return f"{x:#.{digits}g}"
+    return f"{x:.{2 if edge is None else _beside(x, edge, 2, low=low)}f}"
+
+
 def _percent(x: float) -> str:
     return f"{100.0 * x:.1f}%"
 
@@ -750,12 +795,12 @@ class CompareReport:
             if c["hazard_ratio"] is None:
                 ratio = (
                     "none, no try failed before where both versions still had tries on the same "
-                    f"input (from {c['hazard_ratio_lo']:.2f} up, {level})"
+                    f"input (from {_times(c['hazard_ratio_lo'])} up, {level})"
                 )
             else:
                 ratio = (
-                    f"{c['hazard_ratio']:.2f} ({c['hazard_ratio_lo']:.2f} to "
-                    f"{c['hazard_ratio_hi']:.2f}, {level})"
+                    f"{_times(c['hazard_ratio'])} ({_times(c['hazard_ratio_lo'])} to "
+                    f"{_times(c['hazard_ratio_hi'])}, {level})"
                 )
             lines.append(
                 f"hazard ratio, after against before: {ratio}; failures per try still going, "

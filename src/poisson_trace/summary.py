@@ -22,6 +22,7 @@ from poisson_trace.report import (
     _apart,
     _gap,
     _p,
+    _times,
     file_timed,
     floor_counts,
     how_counted,
@@ -1050,21 +1051,26 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
 
     def estimate(ranged: bool) -> str:
         """The ratio and its range as a clause; where one version had no failure to count, what
-        the range still says."""
+        the range still says. Where the sentence after it reads the range against the size
+        asked, each end prints past that size exactly where it is past it."""
+        size = c["max_mde_hr"]
+        under, over = (1.0 / size, size) if ranged else (None, None)
+        low = "" if lo is None or not lo > 0.0 else _times(lo, under, low=True)
+        high = "" if hi is None else _times(hi, over)
         if ratio is None:
             return (
                 f"{SAME_STEPS}, no try failed before, so there is no ratio; the {level} range "
-                f"starts at {lo:.2f} times as high after and has no upper end"
+                f"starts at {low} times as high after and has no upper end"
             )
         if ratio == 0.0:
             return (
-                f"{SAME_STEPS}, no try failed after; the {level} range runs from 0 to {hi:.2f} "
+                f"{SAME_STEPS}, no try failed after; the {level} range runs from 0 to {high} "
                 f"times the per-{unit} failure rate before"
             )
-        said = f"after against before, the per-{unit} failure rate is {ratio:.2f} times as high"
+        said = f"after against before, the per-{unit} failure rate is {_times(ratio)} times as high"
         if ranged:
-            return f"{said}, with a {level} range of {lo:.2f} to {hi:.2f} times"
-        return f"{said} ({lo:.2f} to {hi:.2f})"
+            return f"{said}, with a {level} range of {low} to {high} times"
+        return f"{said} ({low} to {high})"
 
     reaches = ""
     if not flat:

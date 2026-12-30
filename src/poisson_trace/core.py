@@ -2827,7 +2827,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     from poisson_trace import steps, summary
     from poisson_trace.clock import conversations
     from poisson_trace.clock import placement as placement_of
-    from poisson_trace.report import CANNOT_SAY, CompareReport
+    from poisson_trace.report import CANNOT_SAY, CompareReport, _beside
     from poisson_trace.survival import (
         RangeNotSettled,
         bh,
@@ -3020,9 +3020,16 @@ def compare(ns: argparse.Namespace) -> Counted:
             f"have detected any hazard ratio, and {ns.max_mde_hr:g} was asked for"
         )
     else:
-        span = f"from {low:.3f} up" if high is None else f"{low:.3f} to {high:.3f}"
+        # an end prints past the size asked exactly where it is past it: with more decimals
+        # where three would say otherwise, and the size's own fraction with them
+        under = _beside(low, 1.0 / ns.max_mde_hr, 3, low=True, both=True)
+        low_text = f"{low:.{under}f}"
+        if high is None:
+            span = f"from {low_text} up"
+        else:
+            span = f"{low_text} to {high:.{_beside(high, ns.max_mde_hr, 3)}f}"
         ranged_words = f"the {level} range, {span},"
-        asked_span = f"{1.0 / ns.max_mde_hr:.3f} to {ns.max_mde_hr:g}"
+        asked_span = f"{1.0 / ns.max_mde_hr:.{under}f} to {ns.max_mde_hr:g}"
         if inside and met:
             verdict, decided_by = "no significant difference", "range"
             verdict_line = (
