@@ -615,25 +615,31 @@ class _Score:
 
     def floor(self, start: float, z: float) -> float:
         """A ratio at or under ``start`` below which every ratio is too low: ``start`` halved
-        until the score's numerator passes ``z`` times the most its variance can be there."""
+        until the score's numerator passes ``z`` times the most its variance can be there.
+        It does so before the halving reaches 0 wherever the sums are numbers; where it has
+        not, the search has not settled."""
         first = _fsum(self.c_b)
         second = _fsum(self.c_a) / 4.0
         theta = start
         while not self.up - theta * self.down > (z + TOUCH) * math.sqrt(
             theta * first + theta * theta * second
         ):
+            if not theta > 0.0:
+                raise RangeNotSettled
             theta /= 2.0
         return theta
 
     def ceiling(self, z: float) -> float:
-        """Where nothing died in A: the first of 1, 2, 4, ... from which every ratio up fits."""
+        """Where nothing died in A: the first of 1, 2, 4, ... from which every ratio up fits.
+        One that is found by no finite ratio leaves the search unsettled."""
         theta = 1.0
-        while True:
+        while math.isfinite(theta):
             p, _ = self.rates(theta)
             second = _fsum(self.c_a * (theta * theta * p * (1.0 - p)))
             if self.up < (z - TOUCH) * math.sqrt(second):
                 return theta
             theta *= 2.0
+        raise RangeNotSettled
 
 
 def _low_end(score: _Score, z: float, different: bool) -> float:
