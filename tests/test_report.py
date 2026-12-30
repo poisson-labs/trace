@@ -188,10 +188,10 @@ def test_tr28_every_caption_names_its_test_and_band() -> None:
     assert w.code == 0 and c.code == 0, w.text + c.text
     wt, ct = norm(w.out), norm(c.out)
     # Aalen-Johansen with competing ends, a band resampling inputs;
-    # compare's limit from the log-rank's own information, not Schoenfeld's
+    # compare's limit is an estimate and is called one; it is not Schoenfeld's
     for word in ("Aalen-Johansen", "bootstrap", "resampling inputs"):
         assert word in wt, word
-    for word in ("log-rank", "stratified", "Benjamini-Hochberg", "information"):
+    for word in ("log-rank", "stratified", "Benjamini-Hochberg", "by Trace's estimate"):
         assert word in ct, word
     assert "Schoenfeld" not in ct and "Kaplan-Meier" not in wt and "Greenwood" not in wt
     assert re.search(r"B = \d+", wt) and re.search(r"seed = \d+", wt)
