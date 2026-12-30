@@ -3718,6 +3718,10 @@ def fix_check(ns: argparse.Namespace) -> Counted:
             "hi": hi,
             "variance": variance,
             "interval": paired.INTERVAL,
+            # whether the range can carry the verdict, and why not where it cannot: none where
+            # there is no range to speak of
+            "reliable": None if lo is None or hi is None else reliable,
+            "rough": list(rough),
         },
         "by_input": {
             "moved": moved,
