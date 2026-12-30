@@ -9,7 +9,8 @@ stays as it is.
   (exit 4, ``error:`` naming the file, a ``next:``), fixes it, runs the check again (exit 0,
   the four pending files), and stops with nothing but ``trace.toml`` and the skill's own files
   written, no store, no byte code and no connection. The person's command then imports the four
-  runs, doctor reads ready, and doctor's ``next:`` is the first fix-check on the named pair.
+  runs, doctor reads ready, and doctor's ``next:`` is the first fix-check on the named pair,
+  with OLDER and NEWER in place of the names, since a table's only time is its file's own.
 - Nothing is written outside the repository the person named: held by TF17-1
   (``init --agent``), TF17-29 (``doctor --setup``) and TF17-41 (the hand-over).
 - TF17-46: no existing verb's output changes: ``init --yes`` on a store, ``runs`` and the
@@ -109,7 +110,8 @@ def test_tf17_44_the_scripted_run_plays_the_seven_steps_and_ends_in_the_check_pa
     assert d.code == 0, d.text
     assert (repo / "trace.toml").read_text(encoding="utf-8") == expected_toml() + '\n[store.imported]\npath = "trace-store"\n'
     words = shell_words(d.out.splitlines()[-1][len("next: "):])
-    assert words[:4] == [COMMAND, "fix-check", "rag-base", "rag-raft"] and words[4:6] == ["--store", "imported"], words
+    assert words[:4] == [COMMAND, "fix-check", "OLDER", "NEWER"] and words[4:6] == ["--store", "imported"], words
+    assert d.out.endswith('  # OLDER and NEWER are "rag-base" and "rag-raft", in the order you know\n'), d.out
     assert no_network == []
 
 
@@ -121,7 +123,8 @@ def test_tf17_44_doctors_next_after_the_hand_over_is_the_first_fix_check_on_the_
     d = doctor(folder)
     assert d.code == 0, d.text
     words = shell_words(d.out.splitlines()[-1][len("next: "):])
-    assert words == [COMMAND, "fix-check", "old", "new", "--inputs", "all", "--max-mde", "0.2"], words
+    assert words == [COMMAND, "fix-check", "OLDER", "NEWER", "--inputs", "all", "--max-mde", "0.2"], words
+    assert d.out.endswith('  # OLDER and NEWER are "new" and "old", in the order you know\n'), d.out
     assert detail(d.out, "config"), d.out
 
 

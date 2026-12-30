@@ -367,8 +367,9 @@ def _names(indexes: Sequence[tuple[str | None, str, Any]]) -> dict[str, Any]:
     return _check("names", True, "; ".join(lines))
 
 
-def check(given: str | None) -> dict[str, Any]:
-    """The report: the six checks in order, the verdict and the command to run next."""
+def check(given: str | None, notes: list[str] | None = None) -> dict[str, Any]:
+    """The report: the six checks in order, the verdict and the command to run next. What that
+    command's two runs need said of their order goes on ``notes``."""
     prove = _prove()
     checks = [_python(), _package(), prove, *_config_and_names(given, prove["ok"]), _readers()]
     failing = [c for c in checks if not c["ok"]]
@@ -376,7 +377,9 @@ def check(given: str | None) -> dict[str, Any]:
     if not failing:
         reach = [look.option("--config", given)] if given is not None else []
         verdict, sentence = "ok", "this environment is ready"
-        following = _after(_loaded(given), reach)
+        following, order = _after(_loaded(given), reach)
+        if order is not None and notes is not None:
+            notes.append(order)
     else:
         verdict = "not ready"
         which = " and ".join(c["name"] for c in failing)
@@ -418,9 +421,10 @@ def _loaded(given: str | None) -> config.Config | None:
         return None
 
 
-def _after(held: config.Config | None, reach: Sequence[str]) -> str:
+def _after(held: config.Config | None, reach: Sequence[str]) -> tuple[str, str | None]:
     """The command to run next when ready: ``runs``, or, once every ``[[import]]`` file is
-    imported and a tool has two or more, the first fix-check on its first two runs."""
+    imported and a tool has two or more, the first fix-check on its first two runs; and the
+    sentence that says so where which of the two is older is not known."""
     from poisson_trace import imports
 
     if held is not None:
@@ -428,18 +432,18 @@ def _after(held: config.Config | None, reach: Sequence[str]) -> str:
         if pair is not None:
             store = imports.imports_store(held)
             flags = [look.option("--store", store.name)] if store.name is not None else []
-            return look.command(
-                "poisson-trace",
+            line = names.comparison(
                 "fix-check",
-                look.word(pair[0].name),
-                look.word(pair[1].name),
+                *pair,
                 *flags,
                 *reach,
                 "--inputs",
                 "all",
                 *look.size_words("fix-check", held),
             )
-    return look.command("poisson-trace", "runs", *reach)
+            older, newer, known = pair
+            return line, None if known else names.cannot_tell(older, newer)
+    return look.command("poisson-trace", "runs", *reach), None
 
 
 # ---------- doctor --setup ----------
@@ -619,9 +623,9 @@ def _whose(stores: bool, pending: bool) -> str:
     return "no row of the files to import"
 
 
-def text(report: dict[str, Any]) -> str:
+def text(report: dict[str, Any], notes: Sequence[str] = ()) -> str:
     """The report as text: the verdict line, one line for each check, then the next command,
-    where there is one."""
+    where there is one, under what is to be said of it."""
     lines = [f"{report['verdict']}  {report['sentence']}"]
     width = max(len(name) for name in CHECKS) + 1
     for item in report["checks"]:
@@ -629,6 +633,7 @@ def text(report: dict[str, Any]) -> str:
         if item["next"] is not None:
             line += f"; run {item['next']}"
         lines.append(line)
+    lines += notes
     if report["next"] is not None:
         lines.append(f"next: {report['next']}")
     return "\n".join(lines) + "\n"

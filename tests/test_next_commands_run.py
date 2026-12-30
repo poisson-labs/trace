@@ -16,7 +16,7 @@ printed, in the same folder.
 - ``--json``'s ``next`` is the same command as the text's.
 - The report's Summary still leaves the size to the reader, as ``X``.
 - An import's line holds the places only its reader can fill (``OLD``, ``NEW`` and ``X``), and says
-  so above it: it runs once they are filled.
+  so above it: it runs once they are filled. So does ``doctor``'s where the files give no start.
 """
 
 from __future__ import annotations
@@ -153,10 +153,12 @@ def test_doctor_s_first_fix_check_runs_once_the_files_are_imported(tmp_path: Pat
     assert init_yes(folder).code == 0
     command = _next(doctor(folder))
     words = shell_words(command)
-    assert words[1:4] == ["fix-check", "old", "new"], command
+    assert words[1:4] == ["fix-check", "OLDER", "NEWER"], command  # the files give no start
     assert words[-4:] == ["--inputs", "all", "--max-mde", "0.2"] if size is None else words[-2:] == ["--inputs", "all"], command
+    filled = [{"OLDER": "old", "NEWER": "new"}.get(w, w) for w in words[1:]]
     with chdir(folder):
-        _runs(command)
+        followed = trace(filled)
+    assert followed.code == 0, followed.text
 
 
 @pytest.fixture

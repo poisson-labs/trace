@@ -151,7 +151,7 @@ def test_the_import_s_json_says_it_on_stderr_as_runs_does(tmp_path: Path) -> Non
     _table(tmp_path, "old", 15, 1_766_311_200)
     ran = _table(tmp_path, "new", 5, 1_766_224_800, "--json")
     said = f"note: {_cannot_tell('new', 'old')}\n"
-    assert ran.err == said and json.loads(ran.out)["next"].startswith("poisson-trace fix-check new old ")
+    assert ran.err == said and json.loads(ran.out)["next"].startswith("poisson-trace fix-check OLDER NEWER ")
     assert _run(tmp_path, "runs", "--store", "st", "--event", "missed", "--json").err == said
 
 
@@ -163,13 +163,13 @@ def test_an_import_whose_order_is_known_adds_no_note(tmp_path: Path) -> None:
 # ---------- where and fix-check ----------
 
 
-def test_where_says_that_the_run_it_names_first_may_not_be_the_older(tmp_path: Path) -> None:
+def test_where_says_that_it_does_not_know_which_run_is_the_older(tmp_path: Path) -> None:
     _table(tmp_path, "x", 15, 1_766_311_200)
     _table(tmp_path, "y", 5, 1_766_224_800)
     ran = _run(tmp_path, "where", "x", "--store", "st", "--event", "missed")
-    said = _cannot_tell("y", "x")
+    said = _cannot_tell("x", "y")
     assert ran.out.splitlines()[-3] == said and ran.text.count(said) == 1
-    assert ran.out.splitlines()[-1].startswith("next: poisson-trace fix-check y x ")
+    assert ran.out.splitlines()[-1].startswith("next: poisson-trace fix-check OLDER NEWER ")
     doc = _run(tmp_path, "where", "x", "--store", "st", "--event", "missed", "--json")
     assert doc.err == f"note: {said}\n" and said not in doc.out
 

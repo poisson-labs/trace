@@ -17,12 +17,14 @@ Trace needs Python 3.11 or later, and the one that macOS ships is older.
 
     pip install poisson-trace
     poisson-trace init
+
+`init` asks a question or two first: answer them, then compare the two newest runs.
+
     poisson-trace fix-check previous latest --inputs all --max-mde 0.2
 
-The third command needs two runs to compare. In a folder with no results, `init` writes a
-`trace.toml` with no store, and the next step is to get results: `poisson-trace import` reads in
-the ones another tool holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes
-new ones.
+The comparison needs two runs. In a folder with no results, `init` writes a `trace.toml` with no
+store, and the next step is to get results: `poisson-trace import` reads in the ones another tool
+holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes new ones.
 
 - `poisson-trace init` finds the results in your folder, asks which outcomes count as a
   failure, and writes `trace.toml`. It runs nothing.
