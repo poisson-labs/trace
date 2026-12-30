@@ -3736,6 +3736,8 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         "limits": {"drop": drop, "rise": rise, "power": 0.8, "max_mde": ns.max_mde},
         "direction": direction,
         "guidance": guidance,
+        # what the verdict rests on: the test, the range where it is reliable, or the drop limit
+        "decided_by": decided,
         "changes": block,
         "cannot_say": list(paired.CANNOT_SAY),
         "_verdict_line": verdict_line,
@@ -3746,8 +3748,6 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         "_few_repeat": (repeating, len(counts)) if few_repeat else None,
         "_largest": {"drop": largest_drop, "rise": 1.0 - largest_drop},
         "_disagree": disagree,
-        # what the verdict rests on, for the summary: "test", "range" or "limit"
-        "_decided_by": decided,
         # the range's level in percent, and why it is rough here (empty where it is reliable)
         "_level": 100.0 * (1.0 - ns.alpha),
         "_rough": list(rough),

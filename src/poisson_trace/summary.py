@@ -668,7 +668,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             f"always failing would need {tries(block['lone_flip_repeats'])} per input on each side."
         )
     bigger = "plan a bigger run with your own harness"
-    if d.get("_none_failed") and d["_decided_by"] == "range":
+    if d.get("_none_failed") and d["decided_by"] == "range":
         # no run failed in either version: there is no gap, and no input that moved to list
         answer = (
             f"Neither version failed. {p.counts}; on these inputs, the results fit "
@@ -680,7 +680,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             "`poisson-trace fix-check` on it."
         )
         return NEITHER_FAILED, answer, nxt, "poisson-trace fix-check --help", caveats
-    if d["_decided_by"] == "range":
+    if d["decided_by"] == "range":
         sentence = "the gap could be chance"
         answer = (
             f"No clear change. {p.counts}; on these inputs, the results fit "
@@ -786,7 +786,7 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             f"Can't tell yet. {p.counts}; {fit}: a drop of {asked} points or more does not "
             f"fit them, but a rise of {asked} or more still does"
         )
-    elif d["_decided_by"] == "range" and d["_tries_enough"]:
+    elif d["decided_by"] == "range" and d["_tries_enough"]:
         sentence = f"the results still fit {article} {asked}-point drop"
         answer = (
             f"Can't tell yet. {p.counts}; {fit}, so a drop of {asked} points or more still "

@@ -1084,7 +1084,7 @@ class FixCheckReport:
                     f"- a {name} in failure share: could not have detected one below "
                     f"{_points(limit)} points"
                 )
-        if self.data.get("_decided_by") == "range":
+        if self.data["decided_by"] == "range":
             lines += ["", RANGE_DECIDES]
         return lines
 
