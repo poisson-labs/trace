@@ -40,6 +40,11 @@
   "too few tries to rule out a 9-fold change", or "these tries give the test no way to tell the
   rates apart". The Answer gives the ratio with its range. Every Summary says that the comparison
   takes the change to be about the same on every input.
+- **What else can cause a *different* is the first caution, and no longer the end of the Answer.**
+  Where shorter passing tries, more timeouts or more tries cut off at the step limit alone can
+  cause the result, the sentence that says so now opens "Before you act on this", in the same
+  words. At the end of the Answer it made a text of up to 652 characters, and
+  `handover --check` refused the saved result, whose texts may have 400 at most.
 - **The guidance under a *too small to tell* follows the new rule.** The tries offered are the
   fewest that, by estimate, would catch the size asked about 4 times in 5, and more than any
   input had. Where only the counts of tries were short, no number is offered and the report
