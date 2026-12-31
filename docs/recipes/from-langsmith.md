@@ -15,8 +15,8 @@ what each one holds.
 Here the two experiments are a small stock-desk agent on ten examples, before and after a
 change. What this page prints comes from LangSmith's own answers, saved with the example files
 in a clone of the repository. To run the pulls yourself you need your own key, in
-`LANGSMITH_API_KEY`, and the names of two experiments of yours; without a key a pull stops and
-says so. The commands run from the clone's root.
+`LANGSMITH_API_KEY`, and the names of two experiments of yours; without one, see
+[section 5](#5-from-files-instead). The commands run from the clone's root.
 
 ## 2. Pull each experiment as a version
 
