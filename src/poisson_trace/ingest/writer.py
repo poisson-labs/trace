@@ -50,6 +50,10 @@ from poisson_trace.kinds import without_content as _without_content
 from poisson_trace.look import why
 from poisson_trace.names import taken
 
+#: The condition, as Prove names one, of the rows ``poisson-tasks export --to prove`` adds beside
+#: each setting's own: the same jobs once more, over the whole set.
+WHOLE_SET = config_hash({"setting": "whole set"})
+
 #: The signals record's schema, and its keys in the order written.
 RECORD_SCHEMA = "poisson.trace-signals/1"
 RECORD_KEYS: tuple[str, ...] = (

@@ -680,16 +680,11 @@ def _load(
     return manifest, frame, tally
 
 
-#: The condition of the rows ``poisson-tasks export --to prove`` adds beside each setting's own:
-#: the same jobs once more, over the whole set.
-_WHOLE_SET = {"setting": "whole set"}
-
-
 def _once(frame: Any) -> Any:
     """The rows of an exported run without the ones that count its jobs again."""
-    from poisson_prove.store import config_hash
+    from poisson_trace.ingest.writer import WHOLE_SET
 
-    return frame[frame["config_hash"] != config_hash(_WHOLE_SET)].reset_index(drop=True)
+    return frame[frame["config_hash"] != WHOLE_SET].reset_index(drop=True)
 
 
 def _once_line(ns: argparse.Namespace) -> str | None:
@@ -1157,9 +1152,8 @@ def _signals(
     own taxonomy (``_team``). On stored runs the join is made here, over both runs' rows at
     once, by case, and a failure the file filled in is given its kind after it; on
     tool folders it was made as they were read."""
-    from poisson_prove.store import config_hash
-
     from poisson_trace.ingest.prove import read_rows
+    from poisson_trace.ingest.writer import WHOLE_SET
 
     root = Path(ns.store_root)
     labels, rules, budgets = _team(ns)
@@ -1167,10 +1161,9 @@ def _signals(
         arm: read_rows(root, run.run_id, sorted(events), labels, rules, budgets)
         for arm, run in arms
     }
-    again = config_hash(_WHOLE_SET)
     for arm, run in arms:
         if run.whole_set:
-            before[arm] = tuple(row for row in before[arm] if row.case != again)
+            before[arm] = tuple(row for row in before[arm] if row.case != WHOLE_SET)
     after = dict(before)
     if ns.verdicts is not None and ns.joined is None:
         from poisson_trace.ingest import verdicts
@@ -2408,12 +2401,15 @@ def runs(ns: argparse.Namespace) -> Listed:
     if any(filed):
         lines.append(FILE_MARK)
     twice = [name for name, n in again.items() if n]
+    counted_again = 0
+    for n in again.values():
+        counted_again += n
     if twice:
-        whose = look.listed([look.shown(n) for n in twice]) if len(twice) <= 3 else (
+        whose = look.listed([look.shown(name) for name in twice]) if len(twice) <= 3 else (
             f"{count(len(twice))} runs"
         )
         lines.append(
-            f"  the rows of {whose} hold {count(sum(again.values()))} in which Poisson Tasks "
+            f"  the rows of {whose} hold {count(counted_again)} in which Poisson Tasks "
             "counts the same jobs again, as one whole set; the other commands leave them out"
         )
     if older:
