@@ -15,6 +15,7 @@ The names are looked up when called, so the tests reach each reader through its 
 from __future__ import annotations
 
 import json
+import os
 from importlib import import_module
 from pathlib import Path
 from typing import Any
@@ -175,6 +176,8 @@ def test_tf3_21_never_raises(tmp_path: Path, tool: str) -> None:
     cut.write_bytes(('{"case": "a", "outc' if tool == "table" else '<?xml version="1.0"?><testsu').encode("utf-8"))
     try:
         for path in (folder, missing, binary, empty, locked, cut, str(empty)):
+            if path == locked and os.geteuid() == 0:
+                continue  # the system refuses root nothing, so for root this file can be read
             assert looks_like(tool, path) is None, path
     finally:
         locked.chmod(0o600)
