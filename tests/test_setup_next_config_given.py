@@ -30,7 +30,12 @@ def folder(tmp_path: Path) -> Path:
 def _followed(folder: Path, argv: list[str]) -> list[str]:
     result = here(folder, argv)
     assert result.code == 0, result.text
-    words = shell_words(next_line(result))
+    said = next_line(result)
+    if argv[0] == "fix-check":
+        # what is left to do is to run the agent again; the command after it has nothing to carry
+        assert said.startswith("run ") and "poisson-trace fix-check on the two new runs" in said, said
+        return shell_words(said)
+    words = shell_words(said)
     assert words[0] == "poisson-trace", words
     again = here(folder, words[1:])
     assert again.code == 0, (words, again.text)

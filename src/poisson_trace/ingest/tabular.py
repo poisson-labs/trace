@@ -54,6 +54,9 @@ HEAD = 4096
 SAYS = {"csv": "CSV", "jsonl": "JSON Lines", "json": "JSON", "parquet": "Parquet"}
 
 _GZIPPED = FORMATS[:3]  # .gz is read on these
+#: What the summary calls the rows passed over at the end of a table.
+BLANK_ROWS = "blank rows at the end, passed over"
+_SHEETS = ("xlsx", "xls", "xlsm", "xlsb", "ods", "numbers")
 _TAKES = ".csv, .jsonl and .json, each also as .gz, and .parquet"
 # a number as a table writes one: a sign, digits with or without a point, an exponent
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
@@ -83,6 +86,11 @@ def format_of(path: Path) -> tuple[str, bool]:
     gzipped = name.endswith(".gz")
     stem = name[: -len(".gz")] if gzipped else name
     fmt = stem.rpartition(".")[2] if "." in stem else ""
+    if fmt in _SHEETS:
+        raise Refusal(
+            f"{path} is a spreadsheet, which this reader does not take: open it and save the sheet "
+            "as CSV, then import that file"
+        )
     if fmt not in FORMATS or (gzipped and fmt not in _GZIPPED):
         raise Refusal(
             f"{path} is not a file this reader takes: it reads {_TAKES}, and tells the format "
@@ -128,6 +136,39 @@ def _columns_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, ..
             raise Refusal(fault)
 
 
+def _commas_checked(path: Path, columns: tuple[str, ...], wanted: tuple[str, ...]) -> None:
+    """A header with no comma between its names, though another mark stands there, as a
+    spreadsheet writes a CSV where the comma is the decimal sign: said before a column is missed."""
+    if all(column in columns for column in wanted):
+        return
+    header = ",".join(columns)
+    for mark, said in ((";", "semicolons"), ("\t", "tabs")):
+        names = [name.strip().strip('"') for name in header.split(mark)]
+        if len(names) > 1 and (len(columns) == 1 or all(column in names for column in wanted)):
+            raise Refusal(
+                f"{path} has {said} between its cells, and this reader takes commas: save it as "
+                "CSV with commas, then import that file"
+            )
+
+
+def without_blank_end(path: Path, rows: list[Line]) -> tuple[list[Line], int]:
+    """The rows but for the blank ones at the end, which a spreadsheet saves where a sheet's rows
+    were cleared, and how many those are. A blank row between two others stays, and is refused;
+    so is a file with no other row."""
+    end = len(rows)
+    while end and all(_blank(cell) for cell in rows[end - 1].values()):
+        end -= 1
+    if not end:
+        raise Refusal(f"{path} holds only blank rows, so there is nothing to read from it")
+    return rows[:end], len(rows) - end
+
+
+def _blank(cell: Any) -> bool:
+    return cell is None or (isinstance(cell, str) and not cell.strip()) or (
+        isinstance(cell, float) and math.isnan(cell)
+    )
+
+
 def column_fault(path: Path | str, columns: Sequence[str], column: str) -> str | None:
     """Why a table cannot be read by ``column``: it has none of that name, or more than one."""
     if column not in columns:
@@ -157,6 +198,7 @@ def _csv(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     if not lines:
         raise _not_a_table(path, "csv", "it has no header line")
     columns = tuple(lines[0])
+    _commas_checked(path, columns, wanted)
     _columns_checked(path, columns, wanted)
     rows: list[Line] = []
     for n, cells in enumerate(lines[1:], start=1):

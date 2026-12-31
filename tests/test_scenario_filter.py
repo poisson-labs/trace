@@ -412,20 +412,30 @@ def _compare_twin(x: str, *extra: str) -> tuple[tuple[list[str], list[tuple[int,
             (compare_argv(twin, f"M2-{twin.split('-', 1)[1]}", *extra), [(1, twin), (2, f"M2-{twin.split('-', 1)[1]}")]))
 
 
+def _unoffered(read: Any) -> Any:
+    """A reading of ``where`` without the pair it offers to compare. The run and its twin stand in
+    one store, so each is offered with another run of it; SF.24 holds what the command carries."""
+    if isinstance(read, str):
+        return [line for line in read.splitlines()
+                if not line.startswith(("- Next: ", "next: ", "Trace can't tell which of "))]
+    return {k: [s for s in v if s[0] != "Next"] if k == "summary" else v for k, v in read.items() if k != "next"}
+
+
 def _held_equal(tmp: Path, x: str, pair: Any, forms: Sequence[str]) -> None:
     """The filtered reading and its twin's, equal once normalised, in each form asked."""
     (filtered, f_runs), (twin, t_runs) = pair
+    held = _unoffered if filtered[0] == "where" else lambda read: read
     if "json" in forms:
-        assert normalised_json(doc(filtered), f_runs, x) == normalised_json(doc(twin), t_runs)
+        assert held(normalised_json(doc(filtered), f_runs, x)) == held(normalised_json(doc(twin), t_runs))
     if "text" in forms:
         f, t = ran(filtered), ran(twin)
         assert (f.code, t.code) == (0, 0), (f.text, t.text)
-        assert normalised_text(f.out, f_runs, x) == normalised_text(t.out, t_runs)
+        assert held(normalised_text(f.out, f_runs, x)) == held(normalised_text(t.out, t_runs))
     if "out" in forms:
         work = fresh(tmp)
         a, b = bundled(work, filtered, "a"), bundled(work, twin, "b")
-        assert normalised_json(result_of(a), f_runs, x) == normalised_json(result_of(b), t_runs)
-        assert normalised_text(_report(a), f_runs, x) == normalised_text(_report(b), t_runs)
+        assert held(normalised_json(result_of(a), f_runs, x)) == held(normalised_json(result_of(b), t_runs))
+        assert held(normalised_text(_report(a), f_runs, x)) == held(normalised_text(_report(b), t_runs))
 
 
 @pytest.mark.parametrize("by", ["kind", "step"])

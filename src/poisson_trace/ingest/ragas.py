@@ -135,13 +135,15 @@ def read(ns: argparse.Namespace) -> Run:
     detail = {"metric": metric, "cut": cut.cut, "side": cut.side}
     files, rows = [], []
     inputs: dict[str, str] = {}
-    first_modified = 0.0
+    first_modified, blank = 0.0, 0
     for at, (path, (fmt, gzipped)) in enumerate(zip(paths, formats, strict=True)):
         raw, modified = tabular.read_bytes(path)
         if at == 0:
             first_modified = modified
         files.append({"name": path.name, "sha256": hashlib.sha256(raw).hexdigest()})
         columns, lines = tabular.table(path, fmt, gzipped, raw, (metric, case_column))
+        lines, left = tabular.without_blank_end(path, lines)
+        blank += left
         mapping = tabular.signal_columns(path, columns, cost_field, (case_column,))
         for n, line in enumerate(lines, start=1):
             case = tabular.case(path, n, case_column, line.get(case_column))
@@ -178,5 +180,6 @@ def read(ns: argparse.Namespace) -> Run:
         started_from="file time",
         declared={**detail, "case_column": case_column},
         files=tuple(files),
+        counts={tabular.BLANK_ROWS: blank} if blank else {},
         inputs=inputs,
     )

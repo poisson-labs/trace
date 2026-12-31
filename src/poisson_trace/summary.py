@@ -34,6 +34,12 @@ from poisson_trace.stats import portable
 
 # How a Next that ends on a placeholder ceiling says to choose it.
 CHOOSE_X = "choosing X before you look"
+# What stands after a command that holds OLD and NEW where only one run is there.
+THIS_ONE = ", with this run in the place of OLD or NEW and the older version first"
+
+# What to do next where no command on these two runs answers: new runs, then the fix check.
+AGAIN = "then poisson-trace fix-check on the two new runs"
+MORE_TRIES = f"run more tries per input on both versions, {AGAIN}"
 
 SIDE = (
     "Trace can't tell whether they were run side by side, so anything else that changed between "
@@ -208,6 +214,12 @@ def unit_of(run: Mapping[str, Any]) -> str:
 
 def _name(run: Mapping[str, Any]) -> str:
     return str(run.get("run_name", run["run_id"]))
+
+
+def _as(side: str, run: Mapping[str, Any]) -> str:
+    """A run after the word for its side, ``old v1``; the word once where it is the run's name."""
+    name = _name(run)
+    return side if name.casefold() == side.casefold() else f"{side} {name}"
 
 
 # ---------- the caveats every comparison shares ----------
@@ -396,7 +408,7 @@ def _compared(p: _Pair) -> str:
             f"A try counts as failed when {rule_old} in the old run, and when {rule_new} in the "
             "new."
         )
-    said = f"old {_name(old)} against new {_name(new)}, {where}: {each}. {rule}"
+    said = f"{_as('old', old)} against {_as('new', new)}, {where}: {each}. {rule}"
     if d.get("_new_first"):
         said += (
             f" Check the order: the one you gave as new started {_gap(d['gap_seconds'])} before "
@@ -641,13 +653,13 @@ def _different(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[
         nxt = (
             "Check which run is newer, then run `poisson-trace fix-check` with the older one first."
         )
-        follows = "poisson-trace fix-check --help"
+        follows = "check which run is newer, then poisson-trace fix-check with the older one first"
     elif unconfirmed is not None:
         nxt = (
             "Run both versions side by side on these inputs with your own harness, then run "
             "`poisson-trace fix-check` on the two new runs."
         )
-        follows = "poisson-trace fix-check --help"
+        follows = f"run both versions side by side on these inputs, {AGAIN}"
     else:
         nxt = f"See which inputs moved: `{changes}`."
         follows = changes
@@ -682,7 +694,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             f"If a change inside that range matters to you, {bigger}, then run "
             "`poisson-trace fix-check` on it."
         )
-        return NEITHER_FAILED, answer, nxt, "poisson-trace fix-check --help", caveats
+        return NEITHER_FAILED, answer, nxt, MORE_TRIES, caveats
     if d["decided_by"] == "range":
         sentence = "the gap could be chance"
         answer = (
@@ -697,7 +709,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
             f"If a change inside that range matters to you, {bigger}, then run "
             "`poisson-trace fix-check` on it."
         )
-        return sentence, answer, nxt, "poisson-trace fix-check --help", caveats
+        return sentence, answer, nxt, MORE_TRIES, caveats
     drop = points(limits["drop"], p.ceiling)
     seen = 100.0 * diff["points"]
     between = ""
@@ -736,7 +748,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
         "Plan a bigger run with your own harness (more tries per input on both versions), then run "
         "`poisson-trace fix-check` on it."
     )
-    return sentence, answer, nxt, "poisson-trace fix-check --help", caveats
+    return sentence, answer, nxt, MORE_TRIES, caveats
 
 
 def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
@@ -817,7 +829,10 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             *p.targets,
             "compare a real second version with `poisson-trace fix-check` instead of adding tries.",
         )
-        follows = "poisson-trace fix-check --help"
+        follows = (
+            "check whether one run replays the other, then poisson-trace fix-check on a real "
+            "second version"
+        )
     else:
         then = "with your own harness, then run `poisson-trace fix-check` on the two new runs."
         if g is not None and g["repeats"] is not None:
@@ -833,14 +848,15 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             plan = f"run each version on {inputs(g['inputs'])} like these {then}"
         elif d.get("_none_failed") and d["_rough"]:
             # what is short is inputs, or tries that match, and not tries as such
-            plan = (
-                "run both versions with the same number of tries on every input, then run "
-                "`poisson-trace fix-check` on it."
+            design = (
+                "run both versions with the same number of tries on every input"
                 if d["_rough"][0] == "unequal tries"
-                else "run both versions on at least 3 inputs, with the same number of tries on "
-                "each, then run `poisson-trace fix-check` on it."
+                else "run both versions on at least 3 inputs, with the same number of tries on each"
             )
+            plan = f"{design}, then run `poisson-trace fix-check` on it."
+            follows = f"{design}, {AGAIN}"
         else:
+            follows = MORE_TRIES
             plan = (
                 "plan a bigger run with your own harness (more tries per input on both "
                 "versions), then run `poisson-trace fix-check` on it."
@@ -1026,7 +1042,7 @@ def compare(d: Mapping[str, Any], verdict: str, fix_check: str) -> Plain:
         if rule_a == rule_b
         else f"A try counts as failed when {rule_a} before, and when {rule_b} after."
     )
-    compared = f"before {_name(a)} against after {_name(b)}, {where}: {each}. {rule}"
+    compared = f"{_as('before', a)} against {_as('after', b)}, {where}: {each}. {rule}"
     targets = str(a["target_id"]), str(b["target_id"])
     matching = bool(d.get("_matching"))
     no_replay = bool(d.get("_no_replay"))
@@ -1246,18 +1262,16 @@ def where(
     d: Mapping[str, Any],
     *,
     compare: str | None,
-    paired: bool,
-    ordered: bool,
+    other: str | None,
     hunt: bool,
     passing: str,
     fix_check: str,
 ) -> Plain:
-    """where's plain parts. ``compare`` compares the run before this one on its target with this
-    one, None where there is none or one of the two has no traces; ``paired``: whether there is
-    one; ``ordered``: whether that one is known to have run before; ``hunt``: whether this run is
-    part of a Break hunt, which is no version to compare; ``passing`` is this verb again on an
-    outcome to choose; ``fix_check`` compares the two runs' failure shares (a placeholder
-    names the other run where there is no run before)."""
+    """where's plain parts. ``compare`` compares this run with the one offered beside it, None
+    where there is none or one of the two has no traces; ``other`` is what to call that one, None
+    where there is none; ``hunt``: whether this run is part of a Break hunt, which is no version
+    to compare; ``passing`` is this verb again on an outcome to choose; ``fix_check`` compares
+    the two runs' failure shares (OLD and NEW stand for them where there is no other run)."""
     run = d["run"]
     unit = unit_of(run)
     placement = run["placement"]
@@ -1271,10 +1285,9 @@ def where(
             f"Nothing to place. This run has no traces{where} ({d['_how']}), so its tries carry "
             f"no {unit}s."
         )
-        other = "" if paired else ", OLD being the other version's run"
         nxt = OF_A_HUNT if hunt else (
-            f"Compare its failures with another version's: `{fix_check}`{other}, "
-            f"{CHOOSE_X}."
+            f"Compare its failures with another version's: `{fix_check}`"
+            f"{'' if other else THIS_ONE}, {CHOOSE_X}."
         )
         return Plain(
             sentence=f"this run has no traces{where}, so there is no step to place its failures on",
@@ -1287,9 +1300,9 @@ def where(
         "stopped."
     )
     failed_at = [row["step"] for row in d["curve"] if row["died"]]
-    kinds = [
-        f"{count(row['deaths'])} at {KIND_WORDS.get(row['cause'], row['cause'])}" for row in causes
-    ]
+    # by step, a label is a tool's or an agent's own name, which may be a kind's word
+    words = KIND_WORDS if d["clock"]["by"] == "kind" else {}
+    kinds = [f"{count(row['deaths'])} at {words.get(row['cause'], row['cause'])}" for row in causes]
     none = placement["excluded"].get("no outcome, not a timeout", 0)
     more = f"{count(none)} more had no outcome" if none else ""
     beside = f" ({more})" if more else ""
@@ -1304,7 +1317,7 @@ def where(
             else f"between {unit} {count(failed_at[0])} and {unit} {count(failed_at[-1])}"
         )
         if len(causes) == 1:
-            kind = KIND_WORDS.get(causes[0]["cause"], causes[0]["cause"])
+            kind = words.get(causes[0]["cause"], causes[0]["cause"])
             whose, one = ("Its", "its") if died == 1 else ("Each failure's", "each one's")
             sentence = (
                 f"{count(died)} of {count(placed)} tries failed{beside}; {one} last step was "
@@ -1325,8 +1338,7 @@ def where(
             )
     if compare is not None:
         nxt = f"See whether a change moved this: `{compare}`, {CHOOSE_X}."
-    elif paired:
-        other = "The run before this one" if ordered else "The other run"
+    elif other is not None:
         nxt = (
             f"{other} has no traces, so compare their failures alone: "
             f"`{fix_check}`, {CHOOSE_X}."
@@ -1341,7 +1353,7 @@ def where(
     else:
         nxt = (
             f"If {or_list(events)} {'is' if len(events) == 1 else 'are'} the failure you meant, "
-            "compare this run with another version's: `poisson-trace fix-check --help` says how."
+            f"compare this run with another version's: `{fix_check}`{THIS_ONE}, {CHOOSE_X}."
         )
     caveats = [
         f"The {unit} is where a try stopped, not where it went wrong; the kind of step is that of "
@@ -1408,7 +1420,7 @@ def changes(d: Mapping[str, Any], fix_check: str) -> Plain:
     flagged = [r for r in rows if r["flag"] is not None]
     every, typical = per_input([r["runs_a"] for r in rows] + [r["runs_b"] for r in rows])
     compared = (
-        f"A {_name(a)} against B {_name(b)}, input by input, on {inputs(tested)}: {every} per "
+        f"{_as('A', a)} against {_as('B', b)}, input by input, on {inputs(tested)}: {every} per "
         "input."
     )
     if a["target_id"] != b["target_id"]:

@@ -330,7 +330,10 @@ def test_tf15_p11_the_last_next_line_is_the_summarys_command(argv) -> None:  # t
     last = out.rstrip("\n").splitlines()[-1]
     assert last.startswith("next: "), last
     command = _next_command(summary(out)["Next"])
-    assert norm(last[len("next: "):]).startswith(norm(re.sub(r" --max-mde(-hr)? X\b", "", command))), (last, command)
+    # what is left to do is to run the agent again or to look at the two runs, so the line says
+    # that in words around the command the summary gives, and ends on no help page
+    assert command == "poisson-trace fix-check", command
+    assert f", then {command} on " in norm(last) and "--help" not in last, (last, command)
 
 
 def test_tf15_p12_the_too_small_next_line_names_the_tries_the_summary_names() -> None:

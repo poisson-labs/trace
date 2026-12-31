@@ -81,8 +81,8 @@ The line below follows the range, which is reliable here; these limits are for p
 
 ## Guidance
 
-- repeats: 6 per arm on these 3 inputs, with no failure in either version, would bring the range inside ±20 points
-- inputs: 5 inputs like these, at the present repeats, would do the same
+- tries: 6 per input per version on these 3 inputs, with no failure in either version, would bring the range inside ±20 points
+- inputs: 5 inputs like these, each tried as often as now, would do the same
 - ceiling: --max-mde 0.2679 accepts this design as it stands
 
 These numbers hold if neither version fails in the next runs either, and if new inputs resemble the present ones. A run in which either version fails is read as any other.
@@ -97,7 +97,7 @@ Fisher's exact test per input, Benjamini-Hochberg at q = 0.05 over 3 inputs; 0 f
 | {"input":"i2"} | 0/4 | 0/4 | 0.0 points | 1.000 | 1.000 | – |
 | {"input":"i0"} | 0/4 | 0/4 | 0.0 points | 1.000 | 1.000 | – |
 
-A lone changed input is flagged only if its p is below α / M = 0.0167, and the smallest p an input of this design can give is 0.0286: a lone changed input cannot be flagged; at least 2 inputs would have to flip completely together; a lone complete flip needs 5 repeats per arm. An input with no flag is not an input that did not change.
+A lone changed input is flagged only if its p is below α / M = 0.0167, and the smallest p an input of this design can give is 0.0286: a lone changed input cannot be flagged; at least 2 inputs would have to flip completely together; a lone complete flip needs 5 tries per input per version. An input with no flag is not an input that did not change.
 
 ## What this cannot say
 
@@ -109,4 +109,4 @@ A lone changed input is flagged only if its p is below α / M = 0.0167, and the 
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
 - The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 
-next: run 6 repeats per arm on these 3 inputs, then poisson-trace fix-check on the two new runs
+next: run 6 tries per input per version on these 3 inputs, then poisson-trace fix-check on the two new runs

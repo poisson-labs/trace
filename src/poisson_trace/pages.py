@@ -454,6 +454,11 @@ def _r(x: Any) -> str:
     return "–" if x is None else report._thousandths(float(x))
 
 
+def _far(x: float) -> str:
+    """A ratio written over its mark: ``over 10,000`` from there up, as the report says it."""
+    return report._times(x) if x >= 10_000.0 else _r(x)
+
+
 def _ticks(last: int) -> list[int]:
     if last <= 0:
         return [0]
@@ -781,8 +786,9 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
             body.append(_text(x(tick), 98, f"{tick:g}", cls="dimt", anchor="middle"))
     body.append(f'<line class="zero" x1="{_n(x(1.0))}" x2="{_n(x(1.0))}" y1="32" y2="92"/>')
     body.append(_text(x(1.0) + 5, 38, "no change", cls="dimt"))
+
     def close(size: float) -> bool:
-        return wide and abs(x(size) - x(1.0 / size)) < _LABEL_ROOM
+        return abs(x(size) - x(1.0 / size)) < _LABEL_ROOM
 
     if mde is not None and mde > 0:
         for v in (mde, 1.0 / mde):
@@ -833,7 +839,7 @@ def hazard_svg(ident: str, hazard: Mapping[str, Any], *, title: str, standalone:
         )
         arrow = "▼" if hr < 1 else "▲" if hr > 1 else ""
         body.append(
-            _text(at, mid - 12, f"{arrow} {_r(hr)}".strip(), cls="label after", anchor=side)
+            _text(at, mid - 12, f"{arrow} {_far(hr)}".strip(), cls="label after", anchor=side)
         )
     desc = (
         "The per-step failure rate after against before on a log axis; the range is a score "

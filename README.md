@@ -447,7 +447,7 @@ proportional change on every input, 80% power, α = 0.05, continuity-corrected n
 
 ## Guidance
 
-- repeats: 16 per arm on these 6 inputs would bring the limit to 20 points
+- tries: 16 per input per version on these 6 inputs would bring the limit to 20 points
 ```
 
 The first line of every fix check is its verdict, one of three:

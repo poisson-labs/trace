@@ -90,7 +90,7 @@ Fisher's exact test per input, Benjamini-Hochberg at q = 0.05 over 2 inputs; 0 f
 | {"input":"i1"} | 0/5 | 0/5 | 0.0 points | 1.000 | 1.000 | – |
 | {"input":"i0"} | 0/5 | 0/5 | 0.0 points | 1.000 | 1.000 | – |
 
-A lone changed input is flagged only if its p is below α / M = 0.025, and the smallest p an input of this design can give is 0.00794: a lone change can be flagged; a lone complete flip needs 5 repeats per arm. An input with no flag is not an input that did not change.
+A lone changed input is flagged only if its p is below α / M = 0.025, and the smallest p an input of this design can give is 0.00794: a lone change can be flagged; a lone complete flip needs 5 tries per input per version. An input with no flag is not an input that did not change.
 
 ## What this cannot say
 
@@ -102,4 +102,4 @@ A lone changed input is flagged only if its p is below α / M = 0.025, and the s
 - The detection limit and the run counts are computed from these runs' own failure rates, which are estimates. They are a guide to the next design, not a promise about it.
 - The fix check's verdict is about the total over all the inputs. Prove's comparison judges each input on its own, so the two can give different words on the same two runs.
 
-next: poisson-trace fix-check --help
+next: run both versions on at least 3 inputs, with the same number of tries on each, then poisson-trace fix-check on the two new runs

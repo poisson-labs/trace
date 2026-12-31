@@ -261,8 +261,8 @@ proportional change on every input, 80% power, α = 0.05, continuity-corrected n
 
 ## Guidance
 
-- repeats: 3 per arm on these 137 inputs would bring the limit to 10 points
-- inputs: 356 inputs like these, at the present repeats, would do the same
+- tries: 3 per input per version on these 137 inputs would bring the limit to 10 points
+- inputs: 356 inputs like these, each tried as often as now, would do the same
 - ceiling: --max-mde 0.1588 accepts this design as it stands
 ```
 

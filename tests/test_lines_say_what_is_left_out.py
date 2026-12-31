@@ -6,9 +6,11 @@ from __future__ import annotations
 import json
 import shlex
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from poisson_prove.store import EpisodeRecord, Store, config_hash
 
 from conftest import Row, build_store, roots
 from look_support import Ran, chdir, trace
@@ -145,8 +147,17 @@ def _next(ran: Ran) -> list[str]:
 
 
 def test_where_ends_on_a_command_that_runs_when_the_run_before_has_no_traces(tmp_path: Path) -> None:
-    _junit(tmp_path, "plain", {"c0": [True], "c1": [False]}, "2026-12-20T10:00:00Z")
     _traced(tmp_path, "c0")
+    # the same import, an earlier start and no trace stored: two tools' imports are no pair
+    store = Store(tmp_path / "st")
+    store.create_run(replace(store.manifest("traced"), run_id="plain", name="plain", status="partial",
+                             created_at="2026-12-20T10:00:00.000000Z"))
+    config = {"case": "c0"}
+    store.append("plain", [EpisodeRecord(
+        run_id="plain", config_hash=config_hash(config), config=config, seed=k, replicate_index=k, outcome=outcome, t=1.0,
+        horizon=10.0, confidence=None, meta={}, error=None, wall_time=1.0, backend_meta={})
+        for k, outcome in enumerate(("met", "missed"))])
+    store.mark_complete("plain")
     ran = _run(tmp_path, "where", "traced", *EVENT)
     assert _next(ran) == ["fix-check", "plain", "traced", *EVENT, *SIZE]
     assert ("- Next: The run before this one has no traces, so compare their failures alone: `poisson-trace fix-check "
@@ -159,7 +170,7 @@ def test_where_does_not_name_a_run_before_that_shares_no_input(tmp_path: Path) -
     _traced(tmp_path, "c0")
     ran = _run(tmp_path, "where", "traced", *EVENT)
     assert "plain" not in ran.out
-    _run(tmp_path, *_next(ran))
+    assert _next(ran)[:3] == ["fix-check", "OLD", "NEW"]
 
 
 # ---------- a start with no zone ----------

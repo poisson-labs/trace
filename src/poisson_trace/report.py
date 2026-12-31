@@ -153,18 +153,21 @@ def _expected(x: float) -> str:
     return f"{x:,.3f}"
 
 
-def _p(p: float) -> str:
-    return f"{p:.3f}" if p >= 0.001 else f"{p:.2e}"
-
-
-# The exact test's p can be smaller than a double can hold, where it reads 0. Below this
-# floor the fix check prints the floor as a bound and no figure.
+# A test's p can be smaller than a double can hold, where it reads 0. Below this floor a report
+# prints the floor as a bound and no figure.
 P_FLOOR = 1e-300
+
+
+def _p(p: float) -> str:
+    """A p as a table's cell gives it: ``0.036``, or ``< 1e-300`` for one below the floor."""
+    if p < P_FLOOR:
+        return f"< {P_FLOOR:g}"
+    return f"{p:.3f}" if p >= 0.001 else f"{p:.2e}"
 
 
 def _p_is(p: float) -> str:
     """``p = 0.036``, or ``p < 1e-300`` for a p below the floor."""
-    return f"p < {P_FLOOR:g}" if p < P_FLOOR else f"p = {_p(p)}"
+    return f"p {_p(p)}" if p < P_FLOOR else f"p = {_p(p)}"
 
 
 def _g(x: float) -> str:
@@ -401,6 +404,12 @@ def _times(x: float, edge: float | None = None, *, low: bool = False) -> str:
     return f"{x:.{2 if edge is None else _beside(x, edge, 2, low=low)}f}"
 
 
+def _and_up(low: str) -> str:
+    """A range with no upper end, by its low end as printed: ``from 0.26 up``, or ``under 0.0001
+    and up``."""
+    return f"{low} and up" if low.startswith("under") else f"from {low} up"
+
+
 def _thousandths(x: float, places: int = 3) -> str:
     """A ratio to ``places`` decimals, three where a line or a table gives one. A ratio above 0
     that those decimals would print as 0 is said as ``_times`` says it."""
@@ -611,7 +620,8 @@ def _flag_lines(
             f"{count(block['together'])} inputs would have to flip completely together"
         )
     lone += (
-        f"; a lone complete flip needs {count(block['lone_flip_repeats'])} repeats per arm. "
+        f"; a lone complete flip needs {count(block['lone_flip_repeats'])} tries per input per "
+        "version. "
         "An input with no flag is not an input that did not change."
     )
     return lines + ["", lone]
@@ -793,7 +803,7 @@ class CompareReport:
         lines += [
             "",
             f"statistic: χ² = {_f(c['statistic'])} on 1 d.f., variance {_f(c['variance'])}, "
-            f"p = {_p(c['p'])}",
+            f"{_p_is(c['p'])}",
             f"direction: {d['_direction']}",
         ]
         if c["hazard_ratio_lo"] is not None:
@@ -802,7 +812,7 @@ class CompareReport:
             if c["hazard_ratio"] is None:
                 ratio = (
                     "none, no try failed before where both versions still had tries on the same "
-                    f"input (from {_times(c['hazard_ratio_lo'])} up, {level})"
+                    f"input ({_and_up(_times(c['hazard_ratio_lo']))}, {level})"
                 )
             else:
                 ratio = (
@@ -1160,14 +1170,14 @@ class FixCheckReport:
             # no run failed in either version: the tries that bring the range inside
             if g["repeats"] is not None:
                 lines.append(
-                    f"- repeats: {count(g['repeats'])} per arm on {these}"
+                    f"- tries: {count(g['repeats'])} per input per version on {these}"
                     f", with no failure in either version, would "
                     f"bring the range inside ±{asked} points"
                 )
             if g["inputs"] is not None:
                 lines.append(
-                    f"- inputs: {count(g['inputs'])} inputs like these, at the present repeats, "
-                    "would do the same"
+                    f"- inputs: {count(g['inputs'])} inputs like these, each tried as often as "
+                    "now, would do the same"
                 )
             if g["accepts_at"] is not None:
                 lines.append(
@@ -1190,18 +1200,20 @@ class FixCheckReport:
                 CLEAN_GUIDANCE,
             ]
         if g["repeats"] is None:
-            lines.append(f"- no number of repeats on these inputs reaches {asked} points")
+            lines.append(f"- no number of tries on these inputs reaches {asked} points")
         else:
             lines.append(
-                f"- repeats: {count(g['repeats'])} per arm on {these} "
+                f"- tries: {count(g['repeats'])} per input per version on {these} "
                 f"would bring the limit to {asked} points"
             )
         if g["inputs"] is None:
-            lines.append(f"- no number of inputs at the present repeats reaches {asked} points")
+            lines.append(
+                f"- no number of inputs, each tried as often as now, reaches {asked} points"
+            )
         else:
             lines.append(
-                f"- inputs: {count(g['inputs'])} inputs like these, at the present repeats, would "
-                "do the same"
+                f"- inputs: {count(g['inputs'])} inputs like these, each tried as often as now, "
+                "would do the same"
             )
         if g["accepts_at"] is None:
             lines.append("- ceiling: no value of --max-mde accepts this design as it stands")

@@ -139,10 +139,10 @@ def test_where_names_no_order(tmp_path: Path, how: str, pair: tuple[str, str], a
 
 
 def test_where_offers_the_pair_from_one_of_the_two(tmp_path: Path) -> None:
-    """The case above is not empty: of two runs, the one listed second has a run before it."""
+    """The case above is not empty: each of the two runs is offered with the other."""
     _import(tmp_path, ("before", "after"), "one moment")
     ends = {name: _next(_run(tmp_path, "where", name, *EVENT).out) for name in ("before", "after")}
-    assert sorted(line.split()[2] for line in ends.values()) == ["--help", "OLDER"], ends
+    assert sorted(line.split()[2] for line in ends.values()) == ["OLDER", "OLDER"], ends
 
 
 @pytest.fixture(scope="module")

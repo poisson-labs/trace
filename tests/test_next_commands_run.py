@@ -44,7 +44,7 @@ VERBS = {
     "runs": (["runs"], "where"),
     "runs with the failures": (["runs", *EVENTS], "where"),
     "where": (["where", "latest", *EVENTS], "compare"),
-    "where with no run before": (["where", "previous", *EVENTS], "fix-check"),
+    "where with no run before": (["where", "previous", *EVENTS], "compare"),
     "compare": (["compare", "previous", "latest", *EVENTS, "--max-mde-hr", "2"], "fix-check"),
     "changes": (["changes", "previous", "latest", *EVENTS], "fix-check"),
     "name": (["name", "latest", "mine"], "runs"),
@@ -141,7 +141,10 @@ def test_the_next_command_after_a_fix_check_that_finds_a_difference(tmp_path: Pa
     with chdir(tmp_path):
         ran = trace(["fix-check", *pair, "--store", "store", "--event", "violated", "--inputs", "all", "--max-mde", "0.2"])
         assert ran.out.startswith("different  "), ran.out[:200]
-        _runs(_next(ran))
+        # what is left to do is to run the agent again, so the line says that and no help page
+        side_by_side = "run both versions side by side on these inputs, then poisson-trace fix-check on the two new runs"
+        newer = "check which run is newer, then poisson-trace fix-check with the older one first"
+        assert _next(ran) == (side_by_side if pair[0] == "agent before" else newer)
 
 
 @pytest.mark.parametrize("size", [None, 0.3])

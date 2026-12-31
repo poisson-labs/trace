@@ -342,7 +342,8 @@ def test_fix31_4_the_plain_report_of_breaks_case(tmp_path: Path) -> None:
     assert ("**no significant difference (p = 1.000); the 95% range, -12.5 to +12.5 points, lies "
             "inside ±20**") in lines
     assert "## Guidance" not in lines
-    assert lines[-1] == "next: poisson-trace fix-check --help"
+    assert lines[-1] == ("next: run more tries per input on both versions, then poisson-trace fix-check on the two new "
+                         "runs")
 
 
 def test_fix31_4_the_report_says_nothing_it_said_of_a_drop(tmp_path: Path) -> None:

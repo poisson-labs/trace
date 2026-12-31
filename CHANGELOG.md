@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.8.1 — unreleased
+
+### Fixed
+
+- **An export of Poisson Tasks is counted once.** `poisson-tasks export --to prove` stores each job
+  under its setting and the same jobs again as one whole set, so a comparison of twenty jobs said 40
+  tries of each. `where`, `compare`, `fix-check` and `changes` leave the second count out, say so in
+  one line, and under `--json` in a note. `runs` lists the rows a run holds, as it did, and says how
+  many of them count jobs again. A verdict saved by an earlier version keeps the numbers it had.
+- **`compare --save` and `--out` work where one of the two runs never failed.** They ended on
+  `unknown event`, unless that run's record declared the word. A word neither run has is still
+  refused.
+- **`where` ends on a command that runs.** It could name a run that shares no input with the one
+  asked about, whose comparison is refused, or the import of another tool. It now offers a run by
+  the rule `import` and `runs` have: one that ran one of the same inputs, the run before where there
+  is one, else the next after it, and with `--scenario` a run that holds the scenario first. With no
+  such run it gives the form of the command, `fix-check OLD NEW`, and says that this run is one of
+  the two; it said which one, though it could not know.
+- **`runs` says "newest first" only where the starts tell.** Where two runs started at one moment,
+  or a start is a file's time or has no zone, it says that the list is by start time and leaves some
+  of their order open.
+- **A tool named `tool` goes by its name under `where --by step`.** It read "at a tool call".
+- **A folder that `poisson-tasks test` wrote is known for what it is.** `where`, `import` and the
+  other commands said that it holds no result file, or that its `report.json` is an unknown tool.
+  They now say that Trace reads such a run from a store, and give the `poisson-tasks export` line.
+- **`runs` counts a name that Poisson Tasks wrote as the run's own**, and not as named by you.
+  `named_by` under `--json` is `manifest` for it.
+- **`import table` and `import ragas` say what is wrong with a file from a spreadsheet.** A file with
+  semicolons or tabs between its cells is told to be saved with commas, and an Excel or OpenDocument
+  file as CSV. Blank rows at the end of a table are passed over and counted in the summary; the whole
+  file was refused for the first of them.
+- **`fix-check` and `where` no longer end on a help page.** They say what to run: more tries, a check
+  of which run is newer, or the form of the command. A run of a Poisson Break hunt still ends on it.
+- **The app's home gives the command that compares the two newest runs**, where it sent you to
+  `runs`, whose list it shows; and a long command stays on one line at 120 columns.
+- **`compare` prints `p < 1e-300` for a p-value too small to write**, where it printed `p =
+  0.00e+00`, and `under 0.0001 and up` for a range that read `from under 0.0001 up`. On its chart,
+  two limits close to 1 share one label, and a ratio past 10,000 reads `over 10,000` over its mark.
+- **The tries to add are said as "tries per input per version"**, where the report and the line to
+  run next said "repeats per arm". A run named `old` is no longer "old old".
+- **Three refusals say why a file could not be read**: the verdicts file, a pull's record, and a file
+  the record lists.
+
 ## 0.8.0 — 2026-12-31
 
 ### Changed
@@ -93,7 +136,7 @@
   which runs they are; run as it stands, it stops with an error. `next` under `--json` holds the
   same line. `doctor` took its two runs in the order `trace.toml` lists their files, so it could put
   the new version first; it now goes by when they started, and does the same where that does not
-  tell.
+  tell. `doctor --json` then says which runs they are in a `note:` line on stderr.
 - **A run of a Poisson Break hunt is not offered as a version.** `where` and `runs` ended on a
   comparison of two faults that Break put on one agent, as an old and a new version of it. They now
   pass over a hunt's runs, and the app's two pickers choose neither run where one of the two newest

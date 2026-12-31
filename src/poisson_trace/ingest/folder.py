@@ -31,7 +31,9 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from poisson_trace import look
 from poisson_trace.ingest.rows import Refusal
+from poisson_trace.look import why
 
 #: What a folder can be: a Prove run folder, a store of one run, a saved pull, one tool's files.
 KINDS: tuple[str, ...] = ("run", "store", "pull", "files")
@@ -163,7 +165,9 @@ def _pull(folder: Path, name: str, tool: str | None) -> Resolved:
     said = folder / PULL
     try:
         doc = json.loads(said.read_bytes().decode("utf-8"))
-    except (OSError, ValueError):
+    except OSError as e:
+        raise Refusal(f"{said} could not be read ({why(e)})") from None
+    except ValueError:
         raise Refusal(f"{said} is not a pull record: it cannot be read as JSON") from None
     if not isinstance(doc, Mapping):
         raise Refusal(f"{said} is not a pull record: it is not a JSON object")
@@ -211,8 +215,10 @@ def _listed(folder: Path, inside: Path, said: Path, entry: Any) -> Path:
         raise Refusal(f"{said} lists {given}, which is outside the folder")
     try:
         raw = path.read_bytes()
-    except (OSError, ValueError):
+    except (FileNotFoundError, NotADirectoryError, ValueError):
         raise Refusal(f"{said} lists {given}, which is not in the folder") from None
+    except OSError as e:
+        raise Refusal(f"{said} lists {given}, which could not be read ({why(e)})") from None
     if hashlib.sha256(raw).hexdigest() != digest.lower():
         raise Refusal(
             f"{given} is not the file {said} lists: its sha256 differs, so it changed after the "
@@ -277,6 +283,57 @@ class SeveralTools(Refusal):
         )
 
 
+#: The report ``poisson-tasks test`` writes, by the start of the ``schema`` it names.
+TASKS_REPORT = "poisson-tasks.test-report/"
+
+
+def _of_tasks(folder: Path) -> bool:
+    try:
+        doc = json.loads((folder / "report.json").read_bytes().decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return False
+    return isinstance(doc, Mapping) and str(doc.get("schema")).startswith(TASKS_REPORT)
+
+
+def tasks_report(path: Path) -> Refusal | None:
+    """What to say of a folder ``poisson-tasks test`` wrote, or of its ``report.json``: Trace reads
+    such a run from the store the export writes, and the line that writes it takes two of them.
+    None for anything else."""
+    folder = path.parent if path.name == "report.json" else path
+    if not _of_tasks(folder):
+        return None
+    pair = _beside(folder)
+    words = ["BEFORE", "AFTER"] if pair is None else [look.file_word(str(p)) for p in pair]
+    line = look.command("poisson-tasks", "export", "--to", "prove", *words, "--store", "prove-runs")
+    return Refusal(
+        f"{folder} is a run of poisson-tasks test, which Trace reads from a store: export it with "
+        "the run of your agent's other version, the earlier one first, then compare the two there",
+        line if pair is not None else f"{line}  # {look.file_word(str(folder))} is BEFORE or AFTER",
+    )
+
+
+def _beside(folder: Path) -> tuple[Path, Path] | None:
+    """The run and the one numbered next before it, else next after it: ``test`` numbers the runs
+    of an agent in the order it makes them (``harbor-1``, ``harbor-2``)."""
+    stem, _, number = folder.name.rpartition("-")
+    if not stem or not number.isascii() or not number.isdigit():
+        return None
+    mine = int(number)
+    others = {}
+    try:
+        for path in folder.parent.iterdir():
+            head, _, n = path.name.rpartition("-")
+            if head == stem and n.isascii() and n.isdigit() and int(n) != mine and _of_tasks(path):
+                others[int(n)] = path
+    except OSError:
+        return None
+    if not others:
+        return None
+    before = [n for n in others if n < mine]
+    at = max(before) if before else min(others)
+    return (others[at], folder) if at < mine else (folder, others[at])
+
+
 def _files(folder: Path, name: str, tool: str | None) -> Resolved:
     found = claims(folder)
     if tool is not None:
@@ -286,6 +343,9 @@ def _files(folder: Path, name: str, tool: str | None) -> Resolved:
             raise Refusal(f"{folder} holds no file the {tool} reader reads{held}")
         return Resolved("files", folder, name, tool=tool, files=mine)
     if not found:
+        report = tasks_report(folder)
+        if report is not None:
+            raise report
         raise Refusal(
             f"{folder} holds no result file this install reads (hidden files, names starting "
             "with _ or README, and subfolders are left out)"
