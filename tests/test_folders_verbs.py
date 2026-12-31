@@ -165,8 +165,9 @@ def _check_commands(by_store: Ran, by_folder: Ran, store_words: list[str], typed
         assert "--store" not in words and not any(w.startswith("--store=") for w in words)
         expected = [typed[store_words.index(w)] if w in store_words else w
                     for w in strip_store(shlex.split(store_cmd))]
-        # a command that names a folder carries the reader's flags (strip_flags asserts each)
-        got = strip_flags(words, flags) if any(t in words for t in typed) else words
+        # a command that names a folder, or keeps its place with OLD and NEW, carries the reader's
+        # flags (strip_flags asserts each)
+        got = strip_flags(words, flags) if any(t in words for t in [*typed, "OLD"]) else words
         assert got == expected, (folder_cmd, store_cmd)
         if runnable(folder_cmd) and words[1] in VERBS:
             with chdir(here):

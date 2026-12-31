@@ -34,6 +34,12 @@ def test_tf1_17_the_next_command_is_never_a_wrong_command_line(tmp_path: Path, v
             "runs": ["runs", "--store", "proofload-runs", "--event", "unsolved"],
         }[verb]
         command = next_line(_ran(argv))
+        if verb == "fix-check":
+            # more tries come first, so the line is words and no command to copy
+            assert command == (
+                "run more tries per input on both versions, then poisson-trace fix-check on the two new runs"
+            )
+            return
         words = shell_words(command)
         assert words[0] == "poisson-trace", command
         followed = trace(words[1:])
