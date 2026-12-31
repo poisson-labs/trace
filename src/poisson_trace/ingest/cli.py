@@ -272,6 +272,7 @@ def _read(
         )
         args = [*args[:at], tool, *rest[:end], folder, *rest[end:]]
     if at is not None and args[at] not in subs:
+        api._not_a_report(args[at:])
         raise look.Refused(
             f"unknown tool {look.shown(args[at])}; this install reads: "
             f"{', '.join(subs) or 'nothing'}",

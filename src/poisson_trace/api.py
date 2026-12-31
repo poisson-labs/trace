@@ -1146,6 +1146,7 @@ def import_run(
         said = importing.usage_fault(ns)
         if said is not None:
             raise look.Usage(look.quoted(said), help_line)
+            _not_a_report([ns.tool, *held_files])
         imported = importing.import_run(ns, settings, folders)
     data = imported.data
     return ImportResult(
@@ -1455,6 +1456,17 @@ def _import_folder_tool(path: str, store: Any = None, settings: Any = None) -> s
             ) from None
     assert found.tool is not None
     return str(found.tool)
+
+def _not_a_report(words: Sequence[str]) -> None:
+    """Refuse, in its own words, a report of ``poisson-tasks test`` among the words of an import
+    whose tool is not one: Trace reads such a run from the store its export writes."""
+    from poisson_trace.ingest.folder import tasks_report
+
+    for word in words:
+        said = None if word.startswith("-") else tasks_report(Path(word))
+        if said is not None:
+            raise look.Refused(str(said), *said.nexts)
+
 
 
 def _import_usage(ns: argparse.Namespace) -> str | None:
