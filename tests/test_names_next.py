@@ -3,7 +3,7 @@ look's rule 13).
 
 The verb resolves what it was given and prints the name, never an id the user typed, quoted so
 that a shell reads back the name exactly, whatever it holds. ``where`` points ``compare`` at the
-run before it on its target and itself, or at ``fix-check --help`` when there is none; ``compare``
+run before it on its target and itself, or at itself and the next after it when there is none; ``compare``
 and ``changes`` point ``fix-check`` at their two runs; ``fix-check`` with *too small to tell*
 names the repeats and the inputs its guidance gives; ``runs`` points ``where`` at the newest
 run with traces. The JSON's ``next`` is the line's command."""
@@ -16,7 +16,7 @@ import pytest
 
 from look_support import chdir, deepeval_import, trace, trace_import
 from names_support import (
-    T_A, T_B, T_NAMES, T_PILOT, R, ids_in, make_runs, name, next_line, positionals, resolved, shell_words, stamp,
+    T_A, T_B, T_NAMES, T_PILOT, R, ids_in, make_runs, name, next_line, positionals, resolved, stamp,
     tau2_copy, write_names,
 )
 
@@ -67,10 +67,11 @@ def test_tf1_11_where_points_compare_at_the_run_before_it_then_itself(tmp_path: 
     assert [resolved(store, word, "unsolved") for word in pair] == [T_A, T_B], command
 
 
-def test_tf1_11_where_on_the_first_run_of_its_target_points_at_fix_check_help(tmp_path: Path) -> None:
+def test_tf1_11_where_on_the_first_run_of_its_target_points_at_it_then_the_next(tmp_path: Path) -> None:
     store = tau2_copy(tmp_path)
     command = next_line(_ran(["where", T_A, "--store", str(store), "--event", "unsolved"]))
-    assert shell_words(command)[:3] == ["poisson-trace", "fix-check", "--help"], command
+    pair = positionals(command, "compare")
+    assert [resolved(store, word, "unsolved") for word in pair] == [T_A, T_B], command
 
 
 def test_tf1_11_the_run_before_is_on_the_same_target(tmp_path: Path) -> None:

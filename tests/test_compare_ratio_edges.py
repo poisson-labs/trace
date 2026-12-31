@@ -397,7 +397,8 @@ def test_cr_21_an_end_under_0_0005_is_not_printed_as_0_000(stores: Stores, tmp_p
     assert c["hazard_ratio_lo"] == pytest.approx(0.0002333359988761, rel=1e-9) and c["hazard_ratio_hi"] is None
     assert bold_line(_report(stores([(0, 1, 1, 2000)]), 1.5)) == (
         "too small to tell: the 95% range, from 0.00023 up, does not lie inside 0.667 to 1.5, which was asked for")
-    assert "the 95% range, from under 0.0001 up, does not" in bold_line(_report(stores([(0, 1, 1, 30_000)]), 1.5))
+    tiny = _report(stores([(0, 1, 1, 30_000)]), 1.5)
+    assert "the 95% range, under 0.0001 and up, does not" in bold_line(tiny) and "input (under 0.0001 and up, 95%)" in tiny
     # the page's table and the chart's titles
     c = _comparison(stores([(1000, 1000, 1, 1000)]), 1.5)
     assert c["hazard_ratio_lo"] == pytest.approx(0.00017648457285, rel=1e-9) and c["hazard_ratio_hi"] == pytest.approx(0.0056445235888, rel=1e-9)

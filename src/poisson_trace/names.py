@@ -377,6 +377,18 @@ def swept_name(manifest: Any) -> str | None:
     return trimmed if unfit(trimmed) is None else None
 
 
+def _of_tasks(root: Path, manifest: Any) -> bool:
+    """Whether Poisson Tasks exported the run, by the ``produced_by`` it writes in the run's
+    record; only a record that carries the word ``whole_set``, as each of its does, is read
+    again for it."""
+    from poisson_trace.ingest.writer import read_produced_by
+
+    environment = getattr(manifest, "environment", None)
+    if not isinstance(environment, Mapping) or "whole_set" not in environment:
+        return False
+    return read_produced_by(root, str(manifest.run_id)).get("tool") == "poisson-tasks"
+
+
 @dataclass(frozen=True)
 class Named:
     """One run of a store and the name it goes by."""
@@ -400,6 +412,8 @@ class Named:
     swept: str | None = None
     # whether Poisson Break stored it as part of a hunt: a fault put on an agent, not a version
     hunt: bool = False
+    # whether Poisson Tasks exported it with rows that count its jobs again, over the whole set
+    whole_set: bool = False
 
     @property
     def target(self) -> str:
@@ -685,16 +699,25 @@ class Index:
         return f"#{run.number}" if run.number is not None else run.run_id
 
     def pair_with(
-        self, run: Named, inputs: Callable[[Named], frozenset[str]]
+        self,
+        run: Named,
+        inputs: Callable[[Named], frozenset[str]],
+        *,
+        nearest: bool = False,
     ) -> tuple[Named, Named] | None:
         """``run`` and the newest other complete run that ran one of its inputs, of its own target
         where one is, the older first by their start times; None where no run shares an input. An
         import pairs only with an import of the same tool: two tools' files are not two versions.
-        Nor is a hunt's run a version, so it pairs with none."""
-        if run.hunt:
+        Nor is a hunt's run a version, so it pairs with none. ``nearest`` takes, in place
+        of the newest, the last one before ``run``, and where none is before it the next after."""
+        if run.hunt or all(r.run_id != run.run_id for r in self.runs):
+            # a run whose start its record does not give has no place in the order
             return None
         mine = inputs(run)
-        ranked = self.complete
+        ranked = [r for r in self.runs if r.complete or r.run_id == run.run_id]
+        if nearest:
+            at = next(i for i, r in enumerate(ranked) if r.run_id == run.run_id)
+            ranked = [*ranked[at:], *reversed(ranked[:at])]
         others = [
             r
             for r in ranked
@@ -706,7 +729,7 @@ class Index:
         other = next((r for r in others if mine & inputs(r)), None)
         if other is None:
             return None
-        newer, older = (r for r in ranked if r.run_id in (run.run_id, other.run_id))
+        newer, older = (r for r in self.runs if r.run_id in (run.run_id, other.run_id))
         return older, newer
 
     def order_words(self, older: Named, newer: Named) -> str | None:
@@ -834,6 +857,7 @@ def index(
     entries, unfit_names = read_names_file(root, shown_file(shown))
     runs: list[Named] = []
     unreadable: list[str] = []
+    exported: set[str] = set()
     for run_id in held:
         try:
             manifest = store.manifest(run_id)
@@ -844,6 +868,8 @@ def index(
         if started_at is None:
             unreadable.append(run_id)
             continue
+        if _of_tasks(root, manifest):
+            exported.add(run_id)
         runs.append(
             Named(
                 run_id=run_id,
@@ -859,6 +885,7 @@ def index(
                 slack=_slack(manifest),
                 swept=swept_name(manifest),
                 hunt=_of_a_hunt(manifest),
+                whole_set=run_id in exported and manifest.environment["whole_set"] is True,
             )
         )
     runs.sort(key=lambda r: (r.started, r.run_id))
@@ -897,8 +924,9 @@ def index(
         elif run.imported:
             name, by = run.run_id, "you"
         elif run.swept is not None:
-            # a name typed when the run was made is the user's own, as a name given at import is
-            name, by = run.swept, "you"
+            # a name typed when the run was made is the user's own, as a name given at import is;
+            # the one an export of Poisson Tasks writes is made by Tasks
+            name, by = run.swept, "manifest" if run.run_id in exported else "you"
         else:
             name, by = own or run.run_id, "manifest"
         named.append(replace(run, name=name, named_by=by, computed=own))

@@ -139,7 +139,7 @@ def test_tr59_on_the_tau2_pair() -> None:
     text = norm(ok(changes(TAU2, TAU2_A, TAU2_B, TAU2_EVENTS)).out)
     assert "a lone changed input cannot be flagged" in text
     assert "at least 29 inputs would have to flip" in text
-    assert "a lone complete flip needs 7 repeats per arm" in text
+    assert "a lone complete flip needs 7 tries per input per version" in text
 
 
 def test_tr59_on_the_humaneval_pair() -> None:

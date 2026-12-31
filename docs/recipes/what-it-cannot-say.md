@@ -91,8 +91,8 @@ run built to it can still read *too small to tell*:
 ```
 ## Guidance
 
-- repeats: 9 per arm on these 50 inputs would bring the limit to 7.5 points
-- inputs: 101 inputs like these, at the present repeats, would do the same
+- tries: 9 per input per version on these 50 inputs would bring the limit to 7.5 points
+- inputs: 101 inputs like these, each tried as often as now, would do the same
 - ceiling: --max-mde 0.0812 accepts this design as it stands
 ```
 

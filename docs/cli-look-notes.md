@@ -73,7 +73,7 @@ does not yet do what a rule says, with the release that recorded it and what end
 
 - **Rule 13:** "A verb with an obvious next step ends with `next: <exact command>`."
 - **Trace:** when `fix-check` cannot tell yet, its report ends with a `next:` line of advice,
-  such as `next: run 16 repeats per arm on these 6 inputs, then poisson-trace fix-check on the
+  such as `next: run 16 tries per input per version on these 6 inputs, then poisson-trace fix-check on the
   two new runs`. The step is to run your agent again, which is not one Trace command.
 - **Recorded:** 0.5.1
 - **Ends:** in a later minor release of Trace, not before 0.6.0; that release's changelog entry

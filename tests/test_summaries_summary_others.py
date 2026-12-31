@@ -150,13 +150,12 @@ def test_tf15_p16_where_on_a_run_counted_in_turns() -> None:
         "7 of 24 failed. Their last steps: 4 at a model call and 3 at an agent step (not necessarily the cause), "
         "between turn 20 and turn 51."
     )
-    # no run of the same target started before this one
-    assert s["Next"].startswith(
-        'Before blaming that step, see where passing tries stop too: `poisson-trace where "cs_agents 2026-09-25 a"'), s["Next"]
-    assert "--event PASSING-OUTCOME`, naming an outcome other than " in s["Next"], s["Next"]
-    assert s["Next"].endswith("(init lists a store's outcomes)."), s["Next"]
-    # the summary's command names an outcome to choose; the next: line stays one that runs (TF1-11)
-    assert _last_next(out) == "poisson-trace fix-check --help"
+    # no run of the same target started before this one, so the next after it is the other version
+    pair = '`poisson-trace compare "cs_agents 2026-09-25 a" "cs_agents 2026-09-25 b" --store '
+    assert s["Next"].startswith("See whether a change moved this: " + pair), s["Next"]
+    assert s["Next"].endswith("--max-mde-hr X`, choosing X before you look."), s["Next"]
+    # the summary leaves the size to the reader; the next: line stays one that runs (TF1-11)
+    assert _last_next(out).startswith(pair[1:]) and _last_next(out).endswith("--max-mde-hr 1.5"), out
     c = caveats(out)
     assert c[0] == (
         "The turn is where a try stopped, not where it went wrong; the kind of step is that of its last turn, "

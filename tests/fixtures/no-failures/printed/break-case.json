@@ -247,5 +247,5 @@
     "kinds": [],
     "signals": []
   },
-  "next": "poisson-trace fix-check --help"
+  "next": "run more tries per input on both versions, then poisson-trace fix-check on the two new runs"
 }

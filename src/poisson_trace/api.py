@@ -476,13 +476,15 @@ def _counting(
     positionals: Mapping[str, Any],
     keywords: Mapping[str, Any],
     reader_flags: Mapping[str, Any],
+    known_events: Collection[str] = (),
 ) -> Any:
     """A counting verb: prepared and checked as the command line does it, its run words sorted
     into stored runs and folders, the reader's flags read for a tool's folders, then its
-    work; the result built from the outcome."""
+    work; the result built from the outcome. ``known_events`` are words another run gave."""
     ns = _namespace(verb, store, positionals, keywords, reader_flags)
     with _calling(ns):
         core.prepare(ns)
+        ns.known_events = frozenset(known_events)
         plan = core.plan_folders(ns)
         flags = None
         if plan.kind == "tool":
@@ -901,6 +903,24 @@ def where(
     return result
 
 
+def _where_of(store: str, run: str, events: list[str], scenario: str | None = None) -> WhereResult:
+    """``where`` with its own defaults on one run of a comparison, for the comparison's chart. Its
+    events are words of the two runs together: a run that never failed carries none of them."""
+    keywords = {
+        "event": events,
+        "config": None,
+        "by": "kind",
+        "at": (),
+        "timings": False,
+        "timings_of": _timings_of(()),
+        "scenario": scenario,
+        "boot": 1000,
+        "seed": 0,
+    }
+    result: WhereResult = _counting("where", store, {"run": run}, keywords, {}, events)
+    return result
+
+
 @_keywords_given
 def compare(
     store: Any,
@@ -1126,6 +1146,7 @@ def import_run(
                 raise ValueError("tool is None, and files is not one folder of a tool's results")
             ns.tool = _import_folder_tool(held_files[0], ns.store, settings)
         if ns.tool not in present:
+            _not_a_report([ns.tool, *held_files])
             raise look.Refused(
                 f"unknown tool {look.shown(ns.tool)}; this install reads: "
                 f"{', '.join(present) or 'nothing'}",
@@ -1146,7 +1167,6 @@ def import_run(
         said = importing.usage_fault(ns)
         if said is not None:
             raise look.Usage(look.quoted(said), help_line)
-            _not_a_report([ns.tool, *held_files])
         imported = importing.import_run(ns, settings, folders)
     data = imported.data
     return ImportResult(
@@ -1437,6 +1457,17 @@ def _typed(words: Sequence[str]) -> dict[str, Any]:
     return out
 
 
+def _not_a_report(words: Sequence[str]) -> None:
+    """Refuse, in its own words, a report of ``poisson-tasks test`` among the words of an import
+    whose tool is not one: Trace reads such a run from the store its export writes."""
+    from poisson_trace.ingest.folder import tasks_report
+
+    for word in words:
+        said = None if word.startswith("-") else tasks_report(Path(word))
+        if said is not None:
+            raise look.Refused(str(said), *said.nexts)
+
+
 def _import_folder_tool(path: str, store: Any = None, settings: Any = None) -> str:
     """The tool whose files a folder given in the tool's place holds; ``store`` as it was typed
     and the config are what the lines of a folder of several tools' files import into."""
@@ -1456,17 +1487,6 @@ def _import_folder_tool(path: str, store: Any = None, settings: Any = None) -> s
             ) from None
     assert found.tool is not None
     return str(found.tool)
-
-def _not_a_report(words: Sequence[str]) -> None:
-    """Refuse, in its own words, a report of ``poisson-tasks test`` among the words of an import
-    whose tool is not one: Trace reads such a run from the store its export writes."""
-    from poisson_trace.ingest.folder import tasks_report
-
-    for word in words:
-        said = None if word.startswith("-") else tasks_report(Path(word))
-        if said is not None:
-            raise look.Refused(str(said), *said.nexts)
-
 
 
 def _import_usage(ns: argparse.Namespace) -> str | None:

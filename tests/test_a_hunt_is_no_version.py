@@ -96,7 +96,8 @@ def test_a_hunt_s_run_with_traces_is_offered_no_other_version(tmp_path: Path, fa
 def test_where_does_not_offer_a_sweep_the_hunt_s_run_before_it(tmp_path: Path) -> None:
     _store(tmp_path, [*HUNT, ("sweep", 5, {})])
     ran = _run(tmp_path, "where", "sweep", *EVENT)
-    assert _next(ran.out) == HELP
+    assert _next(ran.out) == ("poisson-trace fix-check OLD NEW --store st --event failed --inputs all --max-mde X"
+                              "  # sweep is OLD or NEW")
     assert "h-1" not in ran.out
 
 

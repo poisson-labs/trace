@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import itertools
 import math
 import os
 import re
@@ -178,6 +179,8 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     ns.ceilings = _ceilings(held, getattr(ns, "max_change", None) or [])
     ns.joined = None  # the --verdicts join, once made
     ns.filled = False  # whether the join changed a row
+    ns.known_events = frozenset()  # words taken as events though this run does not carry them
+    ns.counted_again = {}  # by run name, the rows left out as counting the same jobs again
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
@@ -422,6 +425,20 @@ def run_verb(
 ) -> Any:
     """The verb on its stored runs, or on the folders the plan found: Prove's where they are,
     a tool's through its reader with ``flags``, the reader's flags as its parser gives them."""
+    counted = _planned(ns, verb, plan, flags)
+    left_out = _once_line(ns)
+    if left_out is not None:
+        # a note as well, for the JSON, which has no line of the text
+        ns.notes.append(left_out)
+    return counted
+
+
+def _planned(
+    ns: argparse.Namespace,
+    verb: Callable[[argparse.Namespace], Any],
+    plan: Plan,
+    flags: argparse.Namespace | None,
+) -> Any:
     from poisson_trace.ingest.rows import Refusal
 
     if plan.kind == "none":
@@ -643,16 +660,45 @@ def _named(ns: argparse.Namespace, *, lenient: bool = False) -> tuple[Any, Any]:
     return store, index
 
 
-def _load(store: Any, run: Any, *, trace: str = "envelope") -> tuple[Any, Any, Any]:
-    """``(manifest, frame, tally)`` for a run the words given reached."""
+def _load(
+    store: Any, run: Any, ns: argparse.Namespace, *, trace: str = "envelope"
+) -> tuple[Any, Any, Any]:
+    """``(manifest, frame, tally)`` for a run the words given reached. The rows in which Poisson
+    Tasks counts a run's jobs again are left out, as if the run held none, and their number is
+    kept for the line that says so."""
     try:
-        return (
-            store.manifest(run.run_id),
-            store.read(run.run_id, meta=False, trace=trace),
-            store.tally(run.run_id),
-        )
+        manifest = store.manifest(run.run_id)
+        frame = store.read(run.run_id, meta=False, trace=trace)
+        tally = store.tally(run.run_id)
     except Exception as e:
         raise _Refusal(f"Prove could not read the run {run.shown()} ({look.why(e)})") from e
+    if run.whole_set:
+        counted = len(frame)
+        frame = _once(frame)
+        tally = _tally_of(frame)
+        ns.counted_again[run.name] = counted - len(frame)
+    return manifest, frame, tally
+
+
+#: The condition of the rows ``poisson-tasks export --to prove`` adds beside each setting's own:
+#: the same jobs once more, over the whole set.
+_WHOLE_SET = {"setting": "whole set"}
+
+
+def _once(frame: Any) -> Any:
+    """The rows of an exported run without the ones that count its jobs again."""
+    from poisson_prove.store import config_hash
+
+    return frame[frame["config_hash"] != config_hash(_WHOLE_SET)].reset_index(drop=True)
+
+
+def _once_line(ns: argparse.Namespace) -> str | None:
+    """The line that says which rows were left out as counting the same jobs again."""
+    held = {name: n for name, n in ns.counted_again.items() if n}
+    if not held:
+        return None
+    each = look.listed([f"{count(n)} rows of {look.shown(name)}" for name, n in held.items()])
+    return f"leaves out {each}: Poisson Tasks counts the same jobs again there, as one whole set"
 
 
 def _store_shown(ns: argparse.Namespace) -> Any:
@@ -796,51 +842,46 @@ def _above_next(c: Counted) -> str:
     return c.markdown() if c.order_line is None else f"{c.markdown()}\n{c.order_line}\n"
 
 
-def _run_before(index: Any, run: Any) -> Any | None:
-    """The complete run of the same target that started just before ``run``, passing over the runs
-    of a hunt; none before a hunt's own run, which is a fault put on an agent and no version."""
-    if run.hunt:
-        return None
-    order = list(reversed(index.runs))
-    at = next((i for i, r in enumerate(order) if r.run_id == run.run_id), None)
-    if at is None:
-        # a run whose start Prove's record does not give has no place in the order
-        return None
-    return next(
-        (r for r in reversed(order[:at]) if r.complete and not r.hunt and r.target == run.target),
-        None,
+def _with_outcome(run: Any, frame: Any) -> frozenset[str]:
+    """The inputs a run has an outcome on, but for the rows that count its jobs again."""
+    if run.whole_set:
+        frame = _once(frame)
+    return frozenset(
+        str(h)
+        for h, o in zip(frame["config_hash"], frame["outcome"], strict=True)
+        if not _no_value(o)
     )
 
 
-def _holds_scenario(store: Any, run: Any, name: str) -> bool:
-    """Whether a run has a conversation of the scenario; a run whose rows cannot be read has
-    none."""
-    try:
-        frame = store.read(run.run_id, meta=False, trace="none")
-    except Exception:
-        return False
-    return name in _scenarios(frame)
+def _pair_of(
+    store: Any, index: Any, run: Any, frame: Any, scenario: str | None
+) -> tuple[tuple[Any, Any], Any] | None:
+    """The two runs ``where`` offers to compare, the older first, and the rows of the one that is
+    not ``run``: ``run``, whose rows are ``frame``, and the one the index pairs it with, the run
+    before it where there is one. Where a scenario was asked for, a run that shares an input of
+    it goes ahead of the others. The other run is read once, with its traces, since each read
+    opens every file of a run; one whose rows cannot be read shares no input."""
+    last: Any = None
 
+    def paired(of: str | None) -> tuple[Any, Any] | None:
+        def inputs(r: Any) -> frozenset[str]:
+            nonlocal last
+            held = frame
+            if r.run_id != run.run_id:
+                try:
+                    held = last = store.read(r.run_id, meta=False, trace="envelope")
+                except Exception:
+                    return frozenset()
+            return _with_outcome(r, held if of is None else _in_scenario(held, of))
 
-def _has_traces(store: Any, run: Any) -> bool:
-    """Whether any row of a run carries a trace; one whose rows cannot be read has none."""
-    try:
-        return _traced(store.read(run.run_id, meta=False, trace="envelope"))
-    except Exception:
-        return False
+        pair: tuple[Any, Any] | None = index.pair_with(run, inputs, nearest=True)
+        return pair
 
-
-def _share_an_input(store: Any, run: Any, frame: Any) -> bool:
-    """Whether a run has an outcome on one of the inputs that has one in ``frame``."""
-    try:
-        other = store.read(run.run_id, meta=False, trace="none")
-    except Exception:
-        return False
-    a, b = (
-        {h for h, o in zip(f["config_hash"], f["outcome"], strict=True) if not _no_value(o)}
-        for f in (frame, other)
-    )
-    return bool(a & b)
+    pair = None if scenario is None else paired(scenario)
+    if pair is None:
+        pair = paired(None)
+    # the index asks one run after another and stops at the one it takes, so that one is the last
+    return None if pair is None else (pair, last)
 
 
 def _outcomes(frame: Any) -> set[str]:
@@ -1116,6 +1157,8 @@ def _signals(
     own taxonomy (``_team``). On stored runs the join is made here, over both runs' rows at
     once, by case, and a failure the file filled in is given its kind after it; on
     tool folders it was made as they were read."""
+    from poisson_prove.store import config_hash
+
     from poisson_trace.ingest.prove import read_rows
 
     root = Path(ns.store_root)
@@ -1124,6 +1167,10 @@ def _signals(
         arm: read_rows(root, run.run_id, sorted(events), labels, rules, budgets)
         for arm, run in arms
     }
+    again = config_hash(_WHOLE_SET)
+    for arm, run in arms:
+        if run.whole_set:
+            before[arm] = tuple(row for row in before[arm] if row.case != again)
     after = dict(before)
     if ns.verdicts is not None and ns.joined is None:
         from poisson_trace.ingest import verdicts
@@ -1979,8 +2026,8 @@ def _arm_runs(c: Counted) -> list[tuple[str, Any]]:
 
 
 def _ahead(c: Counted) -> list[str]:
-    """The note a save puts first: the scenario read."""
-    return [] if c.scenario_line is None else [c.scenario_line]
+    """The notes a save puts first: the rows left out, and the scenario read."""
+    return [line for line in (_once_line(c.ns), c.scenario_line) if line is not None]
 
 
 def _added(c: Counted) -> tuple[dict[str, Any], list[str]]:
@@ -2022,11 +2069,9 @@ def document(c: Counted, d: Delivered) -> dict[str, Any]:
 
 
 def _read_lines(c: Counted) -> list[str]:
-    """The detail lines that say what was read, which a saved report keeps: the scenario, the
-    join, an event the scenario does not carry."""
-    out = []
-    if c.scenario_line is not None:
-        out.append(f"  {c.scenario_line}")
+    """The detail lines that say what was read, which a saved report keeps: the rows left out,
+    the scenario, the join, an event the scenario does not carry."""
+    out = [f"  {line}" for line in _ahead(c)]
     if c.ns.joined is not None:
         out.append(_verdicts_line(c.ns.joined))
     if c.event_line is not None:
@@ -2250,6 +2295,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     carried: set[str] = set()
     declared: set[str] = set()
     held_inputs: dict[str, frozenset[str]] = {}
+    again: dict[str, int] = {}
     held_outcomes: dict[str, frozenset[str]] = {}
     held_declared: dict[str, frozenset[str]] = {}
     read: list[Any] = []
@@ -2267,10 +2313,9 @@ def runs(ns: argparse.Namespace) -> Listed:
         outcomes = [o for o in frame["outcome"] if not _no_value(o)]
         carried.update(outcomes)
         held_outcomes[run.run_id] = frozenset(outcomes)
-        held_inputs[run.run_id] = frozenset(
-            str(h) for h, o in zip(frame["config_hash"], frame["outcome"], strict=True)
-            if not _no_value(o)
-        )
+        held_inputs[run.run_id] = _with_outcome(run, frame)
+        if run.whole_set:
+            again[run.name] = len(frame) - len(_once(frame))
         if events:
             try:
                 manifest = store.manifest(run.run_id)
@@ -2303,8 +2348,10 @@ def runs(ns: argparse.Namespace) -> Listed:
     yours = portable.isum(1 for r in index.runs if r.named_by == "you")
     total = len(index.runs)
     theirs = total - yours
+    told = all(older.before(newer) for newer, older in itertools.pairwise(index.runs))
+    listed_by = "newest first" if told else "by start time, which leaves some of their order open"
     sentence = (
-        f"{_plural(total, 'run', 'runs')} in {ns.store} (newest first); {count(yours)} named "
+        f"{_plural(total, 'run', 'runs')} in {ns.store} ({listed_by}); {count(yours)} named "
         f"by you, {count(theirs)} named from {'its manifest' if theirs == 1 else 'their manifests'}"
     )
     traced = next(
@@ -2360,6 +2407,15 @@ def runs(ns: argparse.Namespace) -> Listed:
     )
     if any(filed):
         lines.append(FILE_MARK)
+    twice = [name for name, n in again.items() if n]
+    if twice:
+        whose = look.listed([look.shown(n) for n in twice]) if len(twice) <= 3 else (
+            f"{count(len(twice))} runs"
+        )
+        lines.append(
+            f"  the rows of {whose} hold {count(sum(again.values()))} in which Poisson Tasks "
+            "counts the same jobs again, as one whole set; the other commands leave them out"
+        )
     if older:
         lines.append(
             f"  {_plural(older, 'older complete run is', 'older complete runs are')} not listed; "
@@ -2554,11 +2610,12 @@ def where(ns: argparse.Namespace) -> Counted:
 
     store, index = _named(ns)
     run = index.resolve(ns.run)
-    manifest, frame, tally = _load(store, run)
+    manifest, frame, tally = _load(store, run, ns)
     this = look.word(index.word_for(run))
     events = frozenset(ns.event)
     # the outcomes --event is checked against: the whole run's, a scenario or not
     present = _outcomes(frame)
+    run_frame = frame
     chosen: dict[str, Any] | None = None
     scenario_line = event_line = None
     if ns.scenario is not None:
@@ -2575,7 +2632,7 @@ def where(ns: argparse.Namespace) -> Counted:
             f"reads the scenario {said} only: {count(tally.rows)} of the run's "
             f"{count(run_rows)} rows"
         )
-    missing = sorted(events - present - _declared(manifest))
+    missing = sorted(events - present - _declared(manifest) - ns.known_events)
     if missing:
         raise _Refusal(
             f"unknown event {', '.join(missing)}; the run carries the outcomes: "
@@ -2697,49 +2754,55 @@ def where(ns: argparse.Namespace) -> Counted:
             "curve for --svg to draw; fix-check and changes read it"
         )
         data["note"] = _no_traces(run)
-    before = _run_before(index, run)
-    # compare takes a scenario both runs hold; where the run before has none of it, the whole runs
+    # the two runs share an input with an outcome, which each command that compares them needs
+    found = _pair_of(store, index, run, run_frame, ns.scenario)
+    pair, others = (None, None) if found is None else found
+    # compare takes a scenario both runs hold; where the other run has none of it, the whole runs
     whole = (
         ns.scenario is not None
-        and before is not None
-        and not _holds_scenario(store, before, ns.scenario)
+        and others is not None
+        and ns.scenario not in _scenarios(others)
     )
-    # compare reads the traces of both runs; the fix check, an input both have an outcome on
-    both_traced = traced and before is not None and _has_traces(store, before)
-    if (
-        traced
-        and before is not None
-        and not both_traced
-        and not _share_an_input(store, before, frame)
-    ):
-        before = None
-    order = None if before is None else index.order_words(before, run)
+    # compare reads the traces of both runs
+    both_traced = traced and others is not None and _traced(others)
+    order = None if pair is None else index.order_words(*pair)
     if order is not None:
         ns.notes.append(order)
-    if before is None:
+    asked = ("--inputs", "all", "--max-mde", "X")
+    unpaired = look.command("poisson-trace", "fix-check", "OLD", "NEW", *_flags(ns), *asked)
+    if run.hunt:
         following = look.command("poisson-trace", "fix-check", "--help")
+    elif pair is None:
+        # the form of the command, for the version still to run, as an import ends on
+        following = f"{unpaired}  # {this} is OLD or NEW"
     elif both_traced:
         size = look.size_words("compare", ns.settings)
-        following = _next_pair(index, "compare", (before, run), ns, *size, whole=whole)
+        following = _next_pair(index, "compare", pair, ns, *size, whole=whole)
     else:
         # compare reads traces, and one of the two has none: the fix check reads the outcomes
         size = look.size_words("fix-check", ns.settings)
-        following = _next_pair(index, "fix-check", (before, run), ns, "--inputs", "all", *size)
+        following = _next_pair(index, "fix-check", pair, ns, "--inputs", "all", *size)
     data["_how"] = (
         f"it was imported from {run.backend[len('import:') :]}"
         if run.imported
         else "it was stored without traces"
     )
-    asked = ("--inputs", "all", "--max-mde", "X")
     plain = summary.where(
         data,
         compare=(
-            _next_pair(index, "compare", (before, run), ns, "--max-mde-hr", "X", whole=whole)
-            if both_traced
+            _next_pair(index, "compare", pair, ns, "--max-mde-hr", "X", whole=whole)
+            if both_traced and pair is not None
             else None
         ),
-        paired=before is not None,
-        ordered=order is None,
+        other=(
+            None
+            if pair is None
+            else "The other run"
+            if order is not None
+            else "The run before this one"
+            if pair[1].run_id == run.run_id
+            else "The run after this one"
+        ),
         hunt=run.hunt,
         passing=look.command(
             "poisson-trace",
@@ -2751,9 +2814,9 @@ def where(ns: argparse.Namespace) -> Counted:
             *_scenario_words(ns, "where"),
         ),
         fix_check=(
-            look.command("poisson-trace", "fix-check", "OLD", this, *_flags(ns), *asked)
-            if before is None
-            else _next_pair(index, "fix-check", (before, run), ns, *asked)
+            unpaired
+            if pair is None
+            else _next_pair(index, "fix-check", pair, ns, *asked)
         ),
     )
     data["_summary"], data["_before_you_act"] = plain.lines, plain.caveats
@@ -2827,7 +2890,14 @@ def compare(ns: argparse.Namespace) -> Counted:
     from poisson_trace import steps, summary
     from poisson_trace.clock import conversations
     from poisson_trace.clock import placement as placement_of
-    from poisson_trace.report import CANNOT_SAY, CompareReport, _beside, _thousandths
+    from poisson_trace.report import (
+        CANNOT_SAY,
+        CompareReport,
+        _and_up,
+        _beside,
+        _p_is,
+        _thousandths,
+    )
     from poisson_trace.survival import (
         RangeNotSettled,
         bh,
@@ -2844,8 +2914,8 @@ def compare(ns: argparse.Namespace) -> Counted:
     store, index = _named(ns)
     # two words that reach one run are refused as changes and fix-check refuse them
     run_a, run_b = _two(index, ns.a, ns.b, ("A", "B"))
-    manifest_a, frame_a, tally_a = _load(store, run_a)
-    manifest_b, frame_b, tally_b = _load(store, run_b)
+    manifest_a, frame_a, tally_a = _load(store, run_a, ns)
+    manifest_b, frame_b, tally_b = _load(store, run_b, ns)
     signals = None
     if ns.verdicts is not None or ns.temp_store:
         # the join is made over the whole runs, as the file was matched against them
@@ -3001,7 +3071,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         if often
         else direction
     )
-    p_text = f"{lr.p:.3f}" if lr.p >= 0.001 else f"{lr.p:.2e}"
+    p_text = _p_is(lr.p)
     level = f"{100.0 * (1.0 - ns.alpha):g}%"
     # the test decides a difference; with none found, the range does: the whole of it inside the
     # size asked, either way, on tries enough to believe it
@@ -3012,7 +3082,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     decided_by: str | None
     if lr.p < ns.alpha:
         verdict, decided_by = "different", "test"
-        verdict_line = f"different: {found} (log-rank, stratified by cell, p = {p_text})"
+        verdict_line = f"different: {found} (log-rank, stratified by cell, {p_text})"
     elif low is None:
         verdict, decided_by = "too small to tell", None
         verdict_line = (
@@ -3026,7 +3096,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         under = _beside(low, 1.0 / ns.max_mde_hr, 3, low=True, both=True)
         low_text = _thousandths(low, under)
         if high is None:
-            span = f"from {low_text} up"
+            span = _and_up(low_text)
         else:
             span = f"{low_text} to {_thousandths(high, _beside(high, ns.max_mde_hr, 3))}"
         ranged_words = f"the {level} range, {span},"
@@ -3034,7 +3104,7 @@ def compare(ns: argparse.Namespace) -> Counted:
         if inside and met:
             verdict, decided_by = "no significant difference", "range"
             verdict_line = (
-                f"no significant difference (p = {p_text}); {ranged_words} lies inside "
+                f"no significant difference ({p_text}); {ranged_words} lies inside "
                 f"{asked_span}"
             )
         elif inside:
@@ -3538,8 +3608,8 @@ def fix_check(ns: argparse.Namespace) -> Counted:
                 "be fresh re-runs, because the selecting run's failures on these inputs are "
                 "there by selection"
             )
-    manifest_old, frame_old, tally_old = _load(store, run_old, trace="none")
-    manifest_new, frame_new, tally_new = _load(store, run_new, trace="none")
+    manifest_old, frame_old, tally_old = _load(store, run_old, ns, trace="none")
+    manifest_new, frame_new, tally_new = _load(store, run_new, ns, trace="none")
     events = frozenset(ns.event)
     signals = None
     if ns.verdicts is not None or ns.measures or ns.temp_store:
@@ -3552,7 +3622,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
     arm_old, arm_new = _by_input(frame_old, events), _by_input(frame_new, events)
     if selecting is not None:
         min_failures = 1 if ns.min_failures is None else ns.min_failures
-        _, frame_sel, _ = _load(store, selecting, trace="none")
+        _, frame_sel, _ = _load(store, selecting, ns, trace="none")
         selected = sorted(
             h for h, row in _by_input(frame_sel, events).items() if row.failed >= min_failures
         )
@@ -3936,12 +4006,15 @@ def _fix_check_next(
     again = "then poisson-trace fix-check on the two new runs"
     if guidance["repeats"] is not None:
         return (
-            f"run {count(guidance['repeats'])} repeats per arm on "
+            f"run {count(guidance['repeats'])} tries per input per version on "
             f"{'this input' if inputs == 1 else f'these {count(inputs)} inputs'}, {again}"
         )
     if guidance["inputs"] is not None:
-        return f"run {count(guidance['inputs'])} inputs like these at the present repeats, {again}"
-    return look.command("poisson-trace", "fix-check", "--help")
+        return (
+            f"run {count(guidance['inputs'])} inputs like these, each tried as often as now, "
+            f"{again}"
+        )
+    return _next(index, "changes", (old, new), ns)
 
 
 def _every_input(index: Any, runs: Sequence[Any], ns: argparse.Namespace, n: int) -> str:
@@ -3961,8 +4034,8 @@ def changes(ns: argparse.Namespace) -> Counted:
 
     store, index = _named(ns)
     run_a, run_b = _two(index, ns.a, ns.b, ("A", "B"))
-    manifest_a, frame_a, tally_a = _load(store, run_a, trace="none")
-    manifest_b, frame_b, tally_b = _load(store, run_b, trace="none")
+    manifest_a, frame_a, tally_a = _load(store, run_a, ns, trace="none")
+    manifest_b, frame_b, tally_b = _load(store, run_b, ns, trace="none")
     events = frozenset(ns.event)
     signals = None
     if ns.verdicts is not None or ns.temp_store:
@@ -4116,7 +4189,8 @@ def _compare_charts(c: Counted) -> list[tuple[str, str, dict[str, Any]]]:
     # a comparison of one scenario draws each run's curve of that scenario
     chosen = {} if c.ns.scenario is None else {"scenario": c.ns.scenario}
     for arm, run, _manifest in c.runs:
-        found = api.where(c.ns.store_root, run.run_id, event=sorted(c.ns.event), **chosen)
+        # compare took the events as words of the pair, so a run that never failed is drawn too
+        found = api._where_of(c.ns.store_root, run.run_id, sorted(c.ns.event), **chosen)
         bootstrap = dict(found.bootstrap)
         units.add(_unit_of(found.run))
         runs.append(

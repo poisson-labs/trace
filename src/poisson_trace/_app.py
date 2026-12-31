@@ -182,6 +182,21 @@ def _when(iso: str) -> str:
     return f"{iso[:10]} {iso[11:16]}" if len(iso) >= 16 and iso[10] == "T" else iso
 
 
+def _home_next(ready: str | None, listed: str | None) -> tuple[str | None, str]:
+    """The home's next command, and what stands beside it. The home lists the runs itself, so where
+    the setup check ends on ``runs`` and ``runs`` on a comparison of two of them, it gives the
+    comparison; the words after a command's ``#`` get a line of their own, so that the command
+    stays on one."""
+    chosen = ready
+    if ready is not None and ready.startswith("poisson-trace runs") and listed is not None:
+        compares = listed.startswith(("poisson-trace fix-check ", "poisson-trace compare "))
+        chosen = listed if compares and not listed.endswith("--help") else ready
+    if chosen is None:
+        return None, ""
+    command, _, said = chosen.partition("  # ")
+    return command, said
+
+
 def _runs_of(v: core.SavedVerdict) -> str:
     """The runs a saved verdict is about, by name, and the scenario when it read one."""
     names = " → ".join(v.runs)
@@ -723,10 +738,12 @@ class TraceApp(Shell):
         stores_words = config_line.partition(": ")[2].split(", failures")[0] or config_line
 
         def layout(width: int) -> None:
+            following, order = _home_next(doctor.next, listed.next)
             details = [
                 Detail("stores", stores_words),
                 Detail("failures", ", ".join(self.events()) or "none"),
-                Detail("next", doctor.next, code=True) if doctor.next is not None else None,
+                Detail("next", following, code=True) if following is not None else None,
+                Detail("order", order) if order else None,
             ]
             if built:
                 details.append(Detail("pages", "trace/index.html", link="trace/index.html"))

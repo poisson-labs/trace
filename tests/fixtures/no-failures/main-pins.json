@@ -3,107 +3,107 @@
  "pins": {
   "worked: --max-mde 0.2": [
    0,
-   "47fb1e4a8be51fa58ace5a99c034b8ac2ccf28a203c0eefdc7ee9016592295bc",
+   "181ae32b659d228962a532512967392be9215b1a2b1b334aee78e4ec2259657d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "worked: --max-mde 0.2 --json": [
    0,
-   "5c824a097edbbf2161e8e8727afc0b4d3ff4cfecd3255a9e8b89d924d1df38cf",
+   "5af9bf406fe9d9da60ccff62451d2dc15c984b20de747f20a4885f81df0b65f5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "worked: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "b9511bf508bb32f82a0fd81cc0edad0adb5e5968f9657bd74c8bbef4ad737de2",
+   "60bdf99318207d87228dbe7e5409ebe3a9147c4141f72a6c71d152867481719a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "worked: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "cdaac9fc6edf37ab786627ff44449219d954c930ed787d5ccf92810ffacb28aa",
+   "8b8fa5b965aae898bd7aae506c6bb9adabb1f49136d22d2d0fad3c95d0c1781b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new some: --max-mde 0.2": [
    0,
-   "ebaddbc7467f232fe93317bfa0b1495501dc34a094ea43b000e541b283432f61",
+   "d131d55d0670353f10d2e1c51cd0557836f3d6ade0afc32da3311e63d523cba3",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new some: --max-mde 0.2 --json": [
    0,
-   "5af2f970b76430df02af5cc5d8c4325176ff07783bc1ae6c900d659b0e9abd29",
+   "fb4a840659b899df69e904a10932e48421d698d64f29bedbd378bddeab534a99",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new some: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "496f1215992a81a4309064c6b4f9fe01551329b5b1a6d9376188c72e5a9d1649",
+   "f5ec022b17c5af0039e04066e874bcde12e5f06d5dc9bba24d524066e8023230",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new some: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "2e7cac920d8331fa169d4ba559c515a9856d7c8ee866679aca36df1c417589e1",
+   "579ed9bc5a47b5d64931fbd3fca2fbf4240bd0481cc7f262e4269279984b0827",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old some: --max-mde 0.2": [
    0,
-   "b51eec4e185fb52d56994fa591172edffc332a5e2c8fc737a85f6e285d8d5976",
+   "e148f249bb19392dcca6aa3ff592a9f71e4fbcfbaf746de9be9e5185f25a9b6c",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old some: --max-mde 0.2 --json": [
    0,
-   "28830dde924720f8a193f068faf2199ab9ba75f6dbc4ade50e81c793a331a744",
+   "e53db45c6fb8f448cda6ad23d25fafcac018e56af53ba5dabfc47d8ee963121f",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old some: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "7e6d876db1b4555bf572b4238fb00309e326490c8600f86cc8973301c4f8f160",
+   "407544b3b3b68ea1d3ec26c60b940f5c9d406b50b2d1e6812409bf7acc832eb3",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old some: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "bfa823dcf087ede4107ae7ff0ce830adfdb9796ee8709a92a4d3cd3fb52b1352",
+   "7dc8f4312e6842f85f2bb6bafcf289e02b7cd69a09c94bfada9e0d4cacba3326",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new every try: --max-mde 0.2": [
    0,
-   "1ce5a4b033e7b0257ce66075bf879b618941fd5fab793f6f7b9c08d508c08dd4",
+   "cc9a25c8997ee1850ea12769884da04d724bdda58650ef1fdcc328e88e465be8",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new every try: --max-mde 0.2 --json": [
    0,
-   "6aa8bbc97b65c3e2349327dbf4b178dbbe5fdc0cdd57ce5ae0d1d90bb01099c5",
+   "94ae5a9cb2f6601ca94fe23820fbed074ca5131d6ab591a478a5c3e663d84268",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "915f0dba4831740c161882df3aeb084dfe12d930ef08efa44dff9f8aa7e2fbd3",
+   "2a5d861b64b408f2c49da6c6df1902b2eac80037d2dcd1e496bf37f1f115d14c",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "6ddd9caeb9854cd55e898c3785ecbea71c8b8f77738af4f7c031efe3bc4cb934",
+   "10c0934594330feb3d30ad399c0ffcac823b78da69fff201f63a31a6683c2bdd",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.2": [
    0,
-   "8baeee577d05490f9bbb6e4d23332e7cbc1a6a253150715150d5f49ec763751f",
+   "69eb541d18bcfe786cd9b1c4dc0f25b1c6529c30a7a146cfa2f3cfcf9d881fa2",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.2 --json": [
    0,
-   "97732f70c8ca8ee79735a7247a352123e75056b249900c09faa2945383aa2632",
+   "d8e7f2faf42218b0d3262b11c411ae59190245809cf68d947359e4f98089f82b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "f88348730ee1a15f8b596bee4a6e7f042140330de0f3618595494006a3f03582",
+   "7e74977baa47fc0effbc838e3de5b40ae4d2cfee3892b22fad09e475941c308a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old every try: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "5b961f1a4a91943f603071acf0515c7f1bee31bd9586d2cb8c2771087e3a8414",
+   "63d011920ccfe4ba06e8b287f1722c157120499eac6ee9e8bac6817ec0949a81",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new on several inputs: --max-mde 0.2": [
    0,
-   "daaabd576fcb77bd33d1216b9f2c3f981a9a6d6d18f79315191b74c26b8f7515",
+   "a0390bfbf81ce2346ec86932265fd3c060f98aaceb47e451bb4d43b96d3fb941",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new on several inputs: --max-mde 0.2 --json": [
@@ -113,7 +113,7 @@
   ],
   "old none, new on several inputs: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "6024474502e63e62829842b5df132a23b96d0b265a8a560942c85fbd9669eda0",
+   "2395625d36a405efa13c5b05b6efdf4b55ade0f2a567ba8f8709d2f6a6b3de32",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none, new on several inputs: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -123,7 +123,7 @@
   ],
   "new none, old on several inputs: --max-mde 0.2": [
    0,
-   "03e56b898985f31de42674e3c4d0eb46e736e019a3791562d0841c33af64c86b",
+   "a4df5e8afbfd76afef66b0dd698e03b9b6fab41d7bc41ed4c11d8b8d7ad781d3",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old on several inputs: --max-mde 0.2 --json": [
@@ -133,7 +133,7 @@
   ],
   "new none, old on several inputs: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "b720b71f6f2eee5fc715983e541defc112e8989f172e6a7474bda07bc3d70971",
+   "e57220165ae55379132a37d795141663b8c208708c7c770dfdf71f04df1f2354",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "new none, old on several inputs: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -143,67 +143,67 @@
   ],
   "one input, one try, old failed: --max-mde 0.2": [
    0,
-   "98a63e9337596e4f38c8331eac130189a76b9b2286404befa17f47123f633321",
+   "61772e621c2d9d29132315842d5659634d5c5145277831ebca50b52e0d2cbf7e",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, old failed: --max-mde 0.2 --json": [
    0,
-   "fd13cb7cbe37c3359362daac59b754845cc40c850abdcf660097c5f6796ff81a",
+   "4447d6d09f4d3349070fc2f9b0a1c76b5d5a391618d30e7476898ee9b68d8360",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, old failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "0d924c99fbdcd042d32cd0b37789a52e53ef64109320e878f49958931708dd73",
+   "6dcf65dea1ccbbf3db27073715c3ee3614badcde4c14e45b319df2dbe013865d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, old failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "da3788b3620ad973354524482d3ffbc589cf274123ae0be154fc55220b7fc4cf",
+   "d03f3b5304f6814b4c9ff65d11d9e82214f68b77205057e58a74cf402ae5adb3",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.2": [
    0,
-   "41b11ce45b31afb09c7f72f9507f2af683cc5d99256fd7afdabbc8e96eb92e62",
+   "53f921a0b84f70a9036589b6a2869fbb8f3fb45668b55757674b7957cba554bd",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.2 --json": [
    0,
-   "c97f8fac3331231dce4c96c4fdac03f386ea0583dab1e7f6a3708a37599b3e16",
+   "5b9d539b23efe023203a187e8f1fecab3f7fa9aa0efd794754c23c4a2b0ea545",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "6d67bdaebe8e78fb0275b0972cd81bbe575a297656d7aa52982a6da73ae639a3",
+   "0630b6a0a2420b728a0e6b79b82132cda1bb74d490924ce58b2a85384f12f14d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one input, one try, new failed: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "fae5f90e6df6085cb3330d28ab69065427ee49c5dbf6d1910d661acc56940976",
+   "c80fbf30ec8c34aac3e55ae69e2d2b973d1461d85d73191425a3f036d8188aef",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.2": [
    0,
-   "829dda31d19130e3bc10907beb572fcbc860e6e379271224665566c08b5ee0e7",
+   "1dbc0f387b900e9073cc0a6882942e22dd27d64f05dd84b8d305f8cd46e70a12",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.2 --json": [
    0,
-   "d60276fbed8af98d33232cca0cc4d977f161481fce04d78606821dfb5ad3f9b7",
+   "82b6cd7948037a0c2874d76e8fa57f35d432538be9f054995dc4f74bab53701f",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "8bfb13f0956f05cb91e41f82fe03f24cb08c298a8f8b298793b137c68c82b2ba",
+   "baeae9a87df601dd8d4aecfaae3aa88338f3765f81eba8fa653d0ccb344c6f0a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every try failed in both: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "b8f05d3a559f9d3968fd2ed4ed15059abf01b5057e65892761863b453dc16b07",
+   "4041b1b74179999cd9e23f2933d60b413233f331ca3d70a8d6fbfa396b8f65eb",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs that vary: --max-mde 0.2": [
    0,
-   "bd67b4d28c55b029891be3885497d7dae045d2232f36ef8bbcd48940fb68dcef",
+   "761b9b5dc1ab8152ac3d5bc80a9db42e1831c8c48f2e7270a2f22c79f9d6d160",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs that vary: --max-mde 0.2 --json": [
@@ -213,7 +213,7 @@
   ],
   "twelve inputs that vary: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "df01f2c3ee6051477a01eb93c5fc75533a0eb40f966673f1a3da3960eb1b6cf3",
+   "91fbdb7dac168ee37aced7e7734d8ead5047c5c65e860d250f7b54507895af06",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs that vary: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -223,7 +223,7 @@
   ],
   "twelve inputs, twice the tries: --max-mde 0.2": [
    0,
-   "a832d28ea278b69da34d0235312dd822defd1e645566ae12f15ab54706ab9f0c",
+   "5d7495bbfd0e575a9b4204f01f8b25a863ef260647e21cdaaad041f78f60fe39",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs, twice the tries: --max-mde 0.2 --json": [
@@ -233,7 +233,7 @@
   ],
   "twelve inputs, twice the tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "861de55c2f9db099559badcdc92a9f4e09848ee24c0d8be7adc9ad6c0eb3d955",
+   "97313222a62e107042cc5eb8c19e33dc31ba3e3b41c73d1373d7d970068a0ffa",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "twelve inputs, twice the tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -243,7 +243,7 @@
   ],
   "a clear drop: --max-mde 0.2": [
    0,
-   "ad8bd972e748378ff78101026bc8ea8c7319895371833fdb693beea29e0561f4",
+   "b45597dfb190a09ce5f3b80f376560e27ce17db572bbeeeb2b3dcdcf62028af3",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear drop: --max-mde 0.2 --json": [
@@ -253,7 +253,7 @@
   ],
   "a clear drop: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "387d1dbbd5fd5e2cc6b4b866b2cd839099b98d0b2aff384d74404fedef2b340c",
+   "4eef5f4a8b413f34f5acf05232f28a3d76659f95877643d624b9797cd06fb4bf",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear drop: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -263,7 +263,7 @@
   ],
   "a clear rise: --max-mde 0.2": [
    0,
-   "48d891a12aed0de6bfb6aad92728c3034de9ee0662c701355d3d93e641fa1f20",
+   "9773df110aa5d1968db543b867206f2f30369633b27de5fe7ab9ea0450b17023",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear rise: --max-mde 0.2 --json": [
@@ -273,7 +273,7 @@
   ],
   "a clear rise: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "b0646a04f26335277aa353c9dc484e8088a17fadea2216949e413ea622f3a227",
+   "df68c83f1894adb41c303ae51633115f2f5cd019fe694fecc6432b1cdaf2da2d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "a clear rise: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
@@ -283,62 +283,62 @@
   ],
   "one try per input: --max-mde 0.2": [
    0,
-   "4f4340cb014261531a5201a8cc9784b8fd4e97e9045dd196d8eff957d8d79d9a",
+   "2f333f46dce5a013b0ca7800783f2fc39af25c4115c4e90830d15d163ecca1ae",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one try per input: --max-mde 0.2 --json": [
    0,
-   "1d4f87fab24fd5d41eea44621cbe97f0bff4bb55dfb705fca03553b354130989",
+   "c744b0fca5cd52f5588d30f9713b521d5ba6baa9f3c300e854153a8680e562c9",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one try per input: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "a7e3612977d4899e2debca87fd0fe44ba8cc9d0ad244dce8781535d68d0a9f3a",
+   "c9516f7c84665ea8c30604288d8e3f8b8fa34384c87e96b3433696c1e9c2d041",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "one try per input: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "a4e5081001b8751e44e3f63d2f6c577391dde12fde02199068771629e9790d46",
+   "42f8135cd0f37e217dc481329c442529f690e36ba247ae40b2953262260917de",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "unequal tries: --max-mde 0.2": [
    0,
-   "edd1b308b9c73c2c15f9aaf533d52d0e54e88c90612fafde8cac884f36b93b7f",
+   "f5f30bbdede5de36a1a9f56523fa8a8017586c77310b4f48d9dc7cf7852e87ee",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "unequal tries: --max-mde 0.2 --json": [
    0,
-   "cf4dd8664b7d59b4c68267f60ff7ebd6284a30a26661ffe8c59152e8e8f7c845",
+   "b7c0ff0b9db51ff987f9df89e94392085ef4162ff969c77b2ae939802ac8f451",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "unequal tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "95ec7c1a3849989287d9289fb6472c75a34ea3f6ca48daf2cf49815b407896c4",
+   "e74e010f45d4f77c8dca01665024e9abeaddcad0aedd68a2debc4bf5b3b3596d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "unequal tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "ed667afd7df8f49c15b23d03548399c56c5216cadafa5c2bc45e7861f6546f54",
+   "c29a895ff3b34e9a6d6844e0b548058389eefe6eed72419fbec38af244c9603a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none on unequal tries: --max-mde 0.2": [
    0,
-   "d274de1711d23c660fb931161599246d0b3ed2ecb67b7eeda4e01879433a306a",
+   "012ed866db52bb2e5a3e8bc5eacc0ee03606ad2393f7fde826552c83a3ba2f97",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none on unequal tries: --max-mde 0.2 --json": [
    0,
-   "9a2ba04a4d6f083c9a85542d911728dbdcaa8b80f45556afde717e9a5aa1800f",
+   "9fcd94dc40a5addaed5afded130f23e09d1d3ca1ba73f0e8e0470a97c637534b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none on unequal tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7": [
    0,
-   "1189602f1af7a7a57dfb2d70da84098b64442d62e6c40d66278b35d95c8f5017",
+   "e7948c65654cd7825b57ef3ca0fdf9fc7c4c82300bf3c01b8c5077bcf5f16738",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "old none on unequal tries: --max-mde 0.5 --alpha 0.1 --top 2 --seed 7 --json": [
    0,
-   "d2137abca655c445f5765fba5b17d9ce910e8208cef420c5a1e463e9ba29028e",
+   "a24ac3027f01fff155635e3aa4ae8946b267087db7b987ec611e64ce18ac68a2",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "two events, one carried by neither run": [
@@ -353,32 +353,32 @@
   ],
   "failing-from": [
    0,
-   "82e205871a7e55705e8f6216eb5c6cbe6bcd1fa1cc8cb81d9e28dfcfc4c6e9aa",
+   "3efee6a599ebb944c84f86ea51b65a4de3107789244ebe71865dc41964b0614b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "failing-from, at least twice": [
    0,
-   "5bfb9e1f5ca1021fda459762fe6a6a3fb4984ee53943451581d30f81432f7609",
+   "315a845307e3df64f0f23d0fa08cdb5e6ca38d9248e9bd0fc13e4fcb329a8b7b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every input of the tr70 store": [
    0,
-   "adc4fa99f5331836dcdaea80049d8e5b3519b92a7c620aaa87aaec6ffc8a66be",
+   "201647a041aa733b4c84c07b06e80bc0e6e0afe5c74b43f7edcc1caa308d48b5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "failing-from --json": [
    0,
-   "8eb67d85e83fc168f477e4389d5fb7d60036ac3656f6989fd5fdfdbcc8523407",
+   "6e547292eebd5b4f4d694c2397aeac99e0226b0899feb7bc2964613362158d61",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "failing-from, at least twice --json": [
    0,
-   "2bc41e5324e46cf5e2c06aa3c089047c9155c8ab8b561bf26b3b6e7eb68e4caa",
+   "33cbcb798d80bc7fd638373f9ecdd0d3c9b300322efb0c34df60543e17d31823",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "every input of the tr70 store --json": [
    0,
-   "6b3eb11142b55fc16f4c5c07135c7d51b5859f54853a2de880b61309ba0307b0",
+   "0a4853a169f85bd74c93415c2322946d3cd134540c26407c2dd20eff2bc3c9a5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "changes on a pair that never failed": [
@@ -403,92 +403,92 @@
   ],
   "workspace fix-check": [
    0,
-   "cc5aa19f8a1159bf40d9e7d2ce3d00e20ba22b1adfea0f584e988f31bee31ff8",
+   "bd02f53fcb05317abe88cd68f07ca206b226dc8cb181023715b718791e3659c5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check --json": [
    0,
-   "7a5e21c6b934c2dc880d4068eeb20299026a1faeff10ab1d7bb796c6cad4704e",
+   "34e938420cf12d139cee8982080810ac86b47a9bb41a9ac605f3ae43e601c817",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check measures": [
    0,
-   "ada973cf177dbc7a9b489d88c591cc6a4fac9061d109f534f3bb3e160a567c1b",
+   "a1f2277ea0766e3b92bfa99ad04791c73082746b385f4498330cb4299f7aa983",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check measures --json": [
    0,
-   "f0f299144f89a0c55b39730d2b0edb9625ec985be66126210794320cf192a2dd",
+   "33a81662f089b1c8b690bc3102e84bdb22395ec951283adeb4953fa53579041b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check max-change": [
    0,
-   "ada973cf177dbc7a9b489d88c591cc6a4fac9061d109f534f3bb3e160a567c1b",
+   "a1f2277ea0766e3b92bfa99ad04791c73082746b385f4498330cb4299f7aa983",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check max-change --json": [
    0,
-   "a910d4d237646d63da8c9f8625f479ee596ed24a13582d84fc7b79c9818e3139",
+   "c1254f0b425a6c6ea27ab275f478312c56fe7a8ce86956b43f3d0ed5df6ab282",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check top": [
    0,
-   "fb7a93d3e5955f3708e9a049a26f4c68626eaf38a4ed8745c3a85d2df66f1dd4",
+   "de0dfc73007e77f2db76082f28461267fa9be3ede8e6a2491e795780e1683a32",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check top --json": [
    0,
-   "3a71d047487e4dc976344ca202d6e4717daf6616730a70fb6e1f0e1cdff8faf5",
+   "b7c65b05639f2f37d39cda331370a209caa5180d6e6ff31d8142fa5390ca10ba",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check tables": [
    0,
-   "52fd517450bfa4f9bb46be39a66c3898f8a919d006d16830d46df591e27e4bfd",
+   "dd7c1129191b764d797a48a5477518ad25e912f792b1dbc6e3a9be49f2f0227b",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check tables --json": [
    0,
-   "71e6755fae8aeb0de917c435cc75ea7c3aef75c0e3e45cd579fe672f6911a3dd",
+   "94620571cc39bb2e5b33f7e9dfb84d8d7817a79247890ad8264bd9eb6b26a582",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check verdicts": [
    0,
-   "bcdeca55f738600915450827180615e4c97d7a75a8cffd41c0a6cd614325965b",
+   "4945f3306ab44c022b9a8a648ce94462b6eef02d4eb9bdf2eec81a3218bb5f29",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check verdicts --json": [
    0,
-   "7dff764e18547f1311a319aa1f37f0f6c197f3561e3b327cafd00542c07394b2",
+   "97727d7efa2d2ebb925a8368f7049df8a7c865d67f1e044b576fcb3e595a0c7d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check junit": [
    0,
-   "680325f0b6bfe001916d5f738f71d7183832dd9323d7005c38422722cea28049",
+   "51c05d97c84607cffeaa43728968a2881dcf03ca7e5dd12c12b826598dd22785",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check junit --json": [
    0,
-   "e3d0cf9a310130a849b7c33505ea131eac83d6f93f5f901d0e631123e3284dec",
+   "eb7add7338ec342b2b793d087ca8c9aad793530dd0772cb6abaec757360cae69",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check with a run Prove cannot read": [
    0,
-   "cc5aa19f8a1159bf40d9e7d2ce3d00e20ba22b1adfea0f584e988f31bee31ff8",
+   "bd02f53fcb05317abe88cd68f07ca206b226dc8cb181023715b718791e3659c5",
    "4eaa49e01280b090f1931f43344bc9604eb8ee2bbca8dfb99f70d15c753fadd6"
   ],
   "workspace fix-check with a run Prove cannot read --json": [
    0,
-   "50d7a55f15e71fcfdd40c78ac386e5189c61e796fccf564e2d4287792f21109a",
+   "f89e4a8495c6ffbf8daf0b8ae0503940473323e1cdd8b45533e8e3373fe9462e",
    "4eaa49e01280b090f1931f43344bc9604eb8ee2bbca8dfb99f70d15c753fadd6"
   ],
   "workspace fix-check config": [
    0,
-   "cc5aa19f8a1159bf40d9e7d2ce3d00e20ba22b1adfea0f584e988f31bee31ff8",
+   "bd02f53fcb05317abe88cd68f07ca206b226dc8cb181023715b718791e3659c5",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace fix-check config --json": [
    0,
-   "7a5e21c6b934c2dc880d4068eeb20299026a1faeff10ab1d7bb796c6cad4704e",
+   "34e938420cf12d139cee8982080810ac86b47a9bb41a9ac605f3ae43e601c817",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "workspace refusal: a ceiling out of range": [
@@ -524,7 +524,7 @@
   "workspace refusal: a verdicts file that is not there": [
    1,
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-   "fd641c9d44ea84a093672b76170738012149f55585148ad2ba82112234ea64f7"
+   "8119ff8a88849077f40a4d94e81dd5f247a901524749af08911961936799503d"
   ],
   "workspace refusal: previous and latest that cannot be ordered": [
    1,
@@ -533,52 +533,52 @@
   ],
   "fixture tau2 failing-from": [
    0,
-   "b7de4d5209a9466673e2b4fd79c9d68fd5343e0074dcf527221de635be30b01f",
+   "b996387ce91e20ef6128a9f15cc6219b969a2ecda93ffe64e41f69d0870deeea",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture tau2 failing-from --json": [
    0,
-   "40590e3b187f5211e07a034afa2259c58bcb34a1ca4c810d090d88d1f665d398",
+   "847952cf470289e36e79e3dfdcd15c5c4457c913854a36084b25a4cd22ab830a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture tau2 every input": [
    0,
-   "cc912d9aed7b9bd65085dc0102cb0a64809626b06d58ef655c41d921dd665ffc",
+   "611b415ce0360224a7dec4c35678fd16d88c6b18ddfd2df5a9f5742fc1b6d6af",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture tau2 every input --json": [
    0,
-   "8f2d251d43eb2512f4e30cbd2e8f1727ac72f90b27ca0bf0cb716c74746ab1f7",
+   "34c506d1804cbaf5aaf7bdbaa2652806f80193995c0abeb435fab4cd654ee02d",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture tau2 every input at 0.05": [
    0,
-   "5684b053e81b3a3c37707ac136618439244a84fb232a1e399689a05aafb8e6b2",
+   "94acf61ebd814215836e5c3a1e769c95b8c14de8c953ca8f58eb0460bdc5a5b1",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture tau2 every input at 0.05 --json": [
    0,
-   "aa15e98e7c25276d017f38143c0a284299ec4ece01577501ae70724c45fb3cc3",
+   "531948452f06a08a5658a6d3727b7c2373723b35c2cfee1af9ccf61f176edc5e",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture humaneval": [
    0,
-   "593d4214f3f1574b2ec0a3afe4ce71779289cf8ffdd8f7c70edd12f5f3657b31",
+   "e2d0967fa0d23b9b1bd8b7cb4fea0eb399de4b40a6ed695e3cd9aec426447123",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "fixture humaneval --json": [
    0,
-   "f067166a85ffd253ef7deed87bd350785effb3c4057f055cad239d1ba3a6d8ce",
+   "495fd814094a95f8f4fe1e5b31ffcbb37f55db16dd5e5b81342b4eeba474fbf1",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "folders": [
    0,
-   "34b866279ffd4541c0283865662ec6ebadd672e430a4b8ea3a35952f71fdfe3b",
+   "3eaa83cc4e019fb189f954eff8411578b080448cf3a2a8bfa3c787d0fee5df4a",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ],
   "folders --json": [
    0,
-   "46b93e7f49498de3df98b9e95d1bae9f9717eade64f41e6ec506712efd3e3ac6",
+   "91c86516be1b965ce81f6170eb55b5df08f3ce88e6e53e17c18398dcffd91ead",
    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   ]
  }

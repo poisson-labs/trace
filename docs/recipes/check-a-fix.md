@@ -132,7 +132,7 @@ proportional change on every input, 80% power, α = 0.05, continuity-corrected n
 
 ## Guidance
 
-- repeats: 16 per arm on these 6 inputs would bring the limit to 20 points
+- tries: 16 per input per version on these 6 inputs would bring the limit to 20 points
 ```
 
 So the patch is not shown to work and not shown to fail. The Guidance block says what to run

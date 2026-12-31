@@ -36,6 +36,7 @@ from typing import Any
 from poisson_trace.ingest.cut import MET, MISSED
 from poisson_trace.ingest.otel_files import loads
 from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite, withheld
+from poisson_trace.look import why
 
 #: The columns of a ``.csv`` verdicts file, and the keys of a ``.jsonl`` one.
 COLUMNS: tuple[str, ...] = ("case", "input", "outcome", "score", "failure_kind")
@@ -205,8 +206,10 @@ def _verdict(path: Path, line: int, cells: Mapping[str, Any], text: bool) -> Ver
 def _text(path: Path) -> str:
     try:
         raw = path.read_bytes()
-    except (OSError, ValueError):
-        raise Refusal(f"the verdicts file {path} could not be read; nothing was written") from None
+    except (OSError, ValueError) as e:
+        raise Refusal(
+            f"the verdicts file {path} could not be read ({why(e)}); nothing was written"
+        ) from None
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:

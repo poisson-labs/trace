@@ -209,5 +209,5 @@
     "kinds": [],
     "signals": []
   },
-  "next": "run 6 repeats per arm on these 3 inputs, then poisson-trace fix-check on the two new runs"
+  "next": "run 6 tries per input per version on these 3 inputs, then poisson-trace fix-check on the two new runs"
 }
