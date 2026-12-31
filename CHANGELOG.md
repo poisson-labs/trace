@@ -43,7 +43,7 @@
 - **Three refusals say why a file could not be read**: the verdicts file, a pull's record, and a file
   the record lists.
 
-## 0.8.0 — 2026-12-30
+## 0.8.0 — 2026-12-31
 
 ### Changed
 
