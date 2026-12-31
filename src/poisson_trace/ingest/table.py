@@ -207,13 +207,15 @@ def read(ns: argparse.Namespace) -> Run:
     files, rows = [], []
     matched: Counter[str] = Counter()
     cells: Counter[str] = Counter()
-    first_modified = 0.0
+    first_modified, blank = 0.0, 0
     for at, (path, (fmt, gzipped)) in enumerate(zip(paths, formats, strict=True)):
         raw, modified = tabular.read_bytes(path)
         if at == 0:
             first_modified = modified
         files.append({"name": path.name, "sha256": hashlib.sha256(raw).hexdigest()})
         columns, lines = tabular.table(path, fmt, gzipped, raw, (column, case_column))
+        lines, left = tabular.without_blank_end(path, lines)
+        blank += left
         mapping = tabular.signal_columns(path, columns, cost_field, (column, case_column))
         for n, line in enumerate(lines, start=1):
             cell, case_cell = line.get(column), line.get(case_column)
@@ -250,6 +252,8 @@ def read(ns: argparse.Namespace) -> Run:
         f"rows whose {column} is {json.dumps(value, ensure_ascii=False)}": matched[value]
         for value in failed
     }
+    if blank:
+        counts[tabular.BLANK_ROWS] = blank
     return Run(
         name=ns.run,
         tool=TOOL,

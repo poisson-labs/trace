@@ -700,6 +700,8 @@ def _caveats(d: Mapping[str, Any], noted: Mapping[str, Any] | None = None) -> li
 def _written_lines(d: Mapping[str, Any], cells: Mapping[str, int]) -> list[str]:
     """What was written, as the record of it: the run, the files, what was declared, the start,
     the counts; for a table read by its outcome column, every value the column holds."""
+    from poisson_trace.ingest.tabular import BLANK_ROWS
+
     started = d["started"]
     source = started["from"]
     if "zone" in started:
@@ -722,6 +724,8 @@ def _written_lines(d: Mapping[str, Any], cells: Mapping[str, int]) -> list[str]:
             for value, n in held
         )
         counted = [f"- the {declared['outcome_column']} column's values: {listed}"]
+        if d["counts"].get(BLANK_ROWS):
+            counted.append(f"- {BLANK_ROWS}: {count(d['counts'][BLANK_ROWS])}")
     else:
         counted = [f"- {label}: {count(n)}" for label, n in d["counts"].items()]
     return [
