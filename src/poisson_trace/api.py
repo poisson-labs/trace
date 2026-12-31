@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import contextvars
+import copy
 import dataclasses
 import functools
 import os
@@ -588,7 +589,12 @@ class WhereResult(_Counting):
         """``--svg FILE``: the curve written to ``path``; a file that is there is refused
         without ``force``. The result as the command prints it with ``--svg``."""
         _text("path", path)
-        with _calling(self._counted.ns):
+        ns = self._counted.ns
+        if self._counted.svg_refusal is not None:
+            # a refusal offers no pair, so it says nothing of which of two runs is older
+            ns = copy.copy(ns)
+            ns.notes = [note for note in ns.notes if note != self._counted.order_line]
+        with _calling(ns):
             delivered = core.write_svg(self._counted, self._delivered, path, _bool("force", force))
         result: WhereResult = _result(self._counted, delivered)
         return result

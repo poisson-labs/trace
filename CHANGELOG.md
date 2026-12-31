@@ -16,8 +16,8 @@
   asked about, whose comparison is refused, or the import of another tool. It now offers a run by
   the rule `import` and `runs` have: one that ran one of the same inputs, the run before where there
   is one, else the next after it, and with `--scenario` a run that holds the scenario first. With no
-  such run it gives the form of the command, `fix-check OLD NEW`,
-  and says that this run is one of the two; it said which one, though it could not know.
+  such run it gives the form of the command, `fix-check OLD NEW`, and says that this run is one of
+  the two; it said which one, though it could not know.
 - **`runs` says "newest first" only where the starts tell.** Where two runs started at one moment,
   or a start is a file's time or has no zone, it says that the list is by start time and leaves some
   of their order open.
