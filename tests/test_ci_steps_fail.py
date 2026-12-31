@@ -33,13 +33,15 @@ PIPED = {
     "newest Prove version line": ("newest-prove", "--upgrade poisson-prove", "poisson-trace --version"),
     "newest Tasks version line": ("newest-tasks", "--upgrade \"poisson-tasks\"", "poisson-tasks --version"),
     "newest Tasks strace": ("newest-tasks", "strace -V | head", "strace -V"),
+    "build source tree": ("build", "git archive", "git archive --format=tar HEAD"),
+    "build file check": ("build", "release_check.py dist", "python .github/release/release_check.py dist dist"),
     "clean-install source tree": ("clean-install", "git archive", "git archive --format=tar HEAD"),
     "clean-install version line": ("clean-install", "\"$RUNNER_TEMP/clean/bin/poisson-trace\" --version", "poisson-trace --version"),
     "clean-install Collector files agree": ("clean-install", "python - <<'EOF'", "python -"),
 }
 #: The programs a step calls that are stood in for; the rest (the shell, mkdir, tee, head,
 #: grep, ls) are the system's own.
-STOOD_IN = ("sudo", "strace", "git", "tar", "python")
+STOOD_IN = ("sudo", "strace", "git", "tar", "python", "twine")
 VENV = (".venv/bin/python", ".venv/bin/poisson-trace", ".venv/bin/poisson-tasks")
 CLEAN = ("clean/bin/python", "clean/bin/poisson-trace", "clean/bin/poisson-tasks")
 

@@ -67,6 +67,12 @@
 #   the docs check as the others do, then reads the Collector's protobuf and Zstandard files
 #   and holds what each import found to the same Collector's JSON Lines file.
 #
+# - build: on every event, a pull request included. Builds the source archive and the wheel from
+#   the commit as release.yml does on a tag, and runs the two checks it runs on them there:
+#   twine check --strict, and release_check.py dist, which refuses a requirement an index cannot
+#   serve and a file that should not be in either. A package a release would refuse shows on
+#   the pull request that made it so, before any tag.
+#
 # - history: on every event. Every commit is authored and committed under the work identity
 #   and none names an assistant: the check a release runs, .github/release/history.py, over
 #   the whole history. On a pull request it reads the pull request's own commits, and not the
@@ -115,6 +121,7 @@ concurrency:
 
 env:
   BUILD_VERSION: "1.6.1"
+  TWINE_VERSION: "7.0.0"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
   OPENBLAS_NUM_THREADS: "1"
 
@@ -178,6 +185,30 @@ jobs:
           .venv/bin/poisson-trace --version
       - name: The tests that hold the numbers to the same bits on every platform
         run: env -u CI .venv/bin/python -m pytest -n auto -q -p no:cacheprovider tests/test_portable_arithmetic.py tests/test_portable_functions.py tests/test_portable_golden.py tests/test_portable_interval.py tests/test_portable_ties.py tests/test_fixture_sums.py
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Build the sdist and the wheel from the commit
+        run: |
+          set -o pipefail
+          python -m pip install --quiet "build==$BUILD_VERSION" "twine==$TWINE_VERSION"
+          mkdir "$RUNNER_TEMP/tree"
+          git archive --format=tar HEAD | tar -x -C "$RUNNER_TEMP/tree"
+          python -m build --outdir dist "$RUNNER_TEMP/tree"
+          twine check --strict dist/*
+      - name: Requirements an index can serve; nothing in the files that should not be
+        # without pipefail the step's status is tee's, and a failed check would pass
+        run: |
+          set -o pipefail
+          python .github/release/release_check.py dist dist | tee -a "$GITHUB_STEP_SUMMARY"
 
   history:
     runs-on: ubuntu-latest
