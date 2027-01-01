@@ -698,7 +698,9 @@ def _store_shown(ns: argparse.Namespace) -> Any:
 
 
 def _two(index: Any, first: str, second: str, labels: tuple[str, str]) -> tuple[Any, Any]:
-    """The two runs two words reach, refused when they are one run."""
+    """The two runs two words reach, refused when they are one run, and where latest or previous
+    reaches a Break hunt's run, which is no version."""
+    index.versions((first, second))
     a, b = index.resolve(first), index.resolve(second)
     if a.run_id == b.run_id:
         raise _Refusal(
@@ -3606,6 +3608,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
 
     ns.measures = ns.measures or bool(ns.max_change)
     store, index = _named(ns)
+    index.versions(w for w in (ns.old, ns.new, ns.failing_from) if w is not None)
     run_old, run_new = _two(index, ns.old, ns.new, ("OLD", "NEW"))
     selecting = None if ns.failing_from is None else index.resolve(ns.failing_from)
     for arm, run in (("old", run_old), ("new", run_new)):

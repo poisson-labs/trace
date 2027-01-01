@@ -344,8 +344,10 @@ one was read with no zone, or from a file's name, and the two are within about a
 other. The lines `import`, `where` and `doctor` end on do the same.
 
 A run that Poisson Break stored as part of a hunt is a fault put on an agent, not a version of
-it. `runs` and `where` offer no comparison with one. Name two such runs yourself and `fix-check`
-compares them.
+it. `runs` and `where` offer no comparison with one. `fix-check`, `compare` and `changes` refuse
+`previous` and `latest` where the word reaches one, and say so: give the two versions by name. Name
+two such runs yourself and `fix-check` compares them. `where latest` is about one run, so it
+answers on a hunt's run as on any other.
 
 ## `poisson-trace name`
 

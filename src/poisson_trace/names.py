@@ -101,6 +101,11 @@ class Unordered(look.Refused):
         return f"{self.word} goes by when each run started, and {self.cause}, {means}"
 
 
+class OfAHunt(look.Refused):
+    """latest or previous refused by a verb of two runs: the run the word reaches is part of a
+    Poisson Break hunt, a fault put on an agent, and two of those are not two versions."""
+
+
 class Damaged(look.Refused):
     """The names file is not one: every verb that reads names refuses it."""
 
@@ -610,6 +615,52 @@ class Index:
             f"the store holds {held}",
             self.listing("--all"),
         )
+
+    def versions(self, words: Iterable[str]) -> None:
+        """Refused when latest or previous, among the words a verb of two runs was given, reaches a
+        run of a Break hunt. It is never passed over for an older run, which would answer on a pair
+        nobody named; a run given by name or number is the user's own choice and is answered. Where
+        the starts leave open which run a word means, one that may be a hunt's counts as one."""
+        given = [w.strip() for w in words]
+        reached = {w: self._of_a_hunt(w) for w in given}
+        hunts = [w for w in given if reached[w] is not None]
+        if not hunts:
+            return
+        both = len(hunts) > 1 and all(reached[w] for w in hunts)
+        if set(given) >= {"latest", "previous"} and set(hunts) <= {"latest", "previous"}:
+            said = (
+                "the two newest runs are a Break hunt's, not two versions"
+                if both
+                else "one of the two newest runs is a Break hunt's, not a version"
+            )
+        elif both:
+            said = f"{' and '.join(hunts)} are a Break hunt's runs, not two versions"
+        elif len(hunts) > 1:
+            said = f"one of {' and '.join(hunts)} is a Break hunt's run, not a version"
+        else:
+            known = "is" if reached[hunts[0]] else "may be"
+            said = f"{hunts[0]} {known} a Break hunt's run, not a version"
+        raise OfAHunt(
+            f"{said}: give the two versions by name, the older one first", self.listing()
+        )
+
+    def _of_a_hunt(self, word: str) -> bool | None:
+        """Whether latest or previous, of every run or of one target's, reaches a hunt's run: True
+        where it does, False where it may, since the starts leave the order open, None otherwise."""
+        form, _, target = word.partition(":")
+        if form not in ("latest", "previous"):
+            return None
+        pool = [r for r in self.complete if not target or r.target == target.strip()]
+        rank = 0 if form == "latest" else 1
+        if len(pool) <= rank:
+            return None
+        if pool[rank].hunt:
+            return True
+        try:
+            self._ordered(word, pool, rank)
+        except Unordered as e:
+            return False if any(r.hunt and self.word_for(r) in e.runs for r in pool) else None
+        return None
 
     def _ordered(self, word: str, pool: Sequence[Named], rank: int) -> None:
         """Refused when the start times cannot say that the run at ``rank`` of ``pool``, newest
