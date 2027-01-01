@@ -259,13 +259,6 @@ def prove_present(does: str = DOES) -> None:
 _COMPARE_ALPHA = (0.000001, 0.5)
 
 
-def _number_typed(x: float) -> str:
-    """A number as a refusal names it: the shortest text that reads back as it, a whole number
-    without its ``.0``."""
-    said = repr(float(x))
-    return said[:-2] if said.endswith(".0") else said
-
-
 def _validate(ns: argparse.Namespace) -> None:
     """The settings a verb refuses after the command line is read (the command line's own
     checks of ``--svg``, ``--out`` and ``--force`` stay with it)."""
@@ -284,12 +277,12 @@ def _validate(ns: argparse.Namespace) -> None:
             )
         if not _COMPARE_ALPHA[0] <= ns.alpha <= _COMPARE_ALPHA[1]:
             raise _Refusal(
-                f"--alpha takes a number from 0.000001 to 0.5, not {_number_typed(ns.alpha)}"
+                f"--alpha takes a number from 0.000001 to 0.5, not {look.number_typed(ns.alpha)}"
             )
         if not (math.isfinite(ns.max_mde_hr) and ns.max_mde_hr > 1.0):
             raise _Refusal(
                 "--max-mde-hr takes a number above 1, such as 1.5, not "
-                f"{_number_typed(ns.max_mde_hr)}"
+                f"{look.number_typed(ns.max_mde_hr)}"
             )
     if ns.verb in ("fix-check", "changes"):
         if not 0.0 < ns.alpha < 1.0:
@@ -885,6 +878,13 @@ def _rest_of_next(
         # the reader's flags may leave the outcomes to this file, and are refused without it
         chosen.append(look.option("--verdicts", str(ns.verdicts)))
     return [*_flags(ns, events), *chosen, *extra]
+
+
+def _size_typed(ns: argparse.Namespace) -> list[str]:
+    """``--max-mde-hr`` as a next compare carries it, where the command line gave it."""
+    if "--max-mde-hr" not in ns.typed_flags:
+        return []
+    return ["--max-mde-hr", look.number_typed(ns.max_mde_hr)]
 
 
 def _scenario_words(ns: argparse.Namespace, verb: str) -> list[str]:
@@ -3059,7 +3059,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     if ns.scenario is not None:
         from poisson_trace.names import escaped_word
 
-        carried = ["--max-mde-hr", f"{ns.max_mde_hr:g}"] if "--max-mde-hr" in ns.typed_flags else []
+        carried = _size_typed(ns)
         _refuse_scenario(
             ns,
             index,
@@ -3137,7 +3137,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     if asked is not None:
         # a setting the command typed goes on the next command; one trace.toml gave is read
         # there again
-        carried = ["--max-mde-hr", f"{ns.max_mde_hr:g}"] if "--max-mde-hr" in ns.typed_flags else []
+        carried = _size_typed(ns)
         _refuse_unheld(
             asked,
             steps.held(read_a) | steps.held(read_b),

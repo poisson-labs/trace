@@ -364,7 +364,7 @@ def _words_of(keyword: str, value: Any) -> list[str]:
             if keyword == "timings_of":
                 out.append(look.option(flag, f"{item[0]}:{item[1]}"))
             elif isinstance(item, tuple) and len(item) == 2:
-                out.append(look.option(flag, f"{item[0]}={100.0 * float(item[1]):g}%"))
+                out.append(look.option(flag, f"{item[0]}={look.points_typed(item[1])}%"))
             else:
                 out.append(look.option(flag, str(item)))
         return out

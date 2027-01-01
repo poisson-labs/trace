@@ -1826,10 +1826,13 @@ def _ceilings(ns: argparse.Namespace) -> None:
     if ns.max_mde is not None and not (math.isfinite(ns.max_mde) and 0.0 < ns.max_mde < 1.0):
         raise Refused(
             "--max-mde takes a number strictly between 0 and 1 (0.2 is twenty points), not "
-            f"{ns.max_mde:g}"
+            f"{look.number_typed(ns.max_mde)}"
         )
     if ns.max_mde_hr is not None and not (math.isfinite(ns.max_mde_hr) and ns.max_mde_hr > 1.0):
-        raise Refused(f"--max-mde-hr takes a number above 1, such as 1.5, not {ns.max_mde_hr:g}")
+        raise Refused(
+            "--max-mde-hr takes a number above 1, such as 1.5, not "
+            f"{look.number_typed(ns.max_mde_hr)}"
+        )
 
 
 # the flags that set what a config holds, beside the failures
