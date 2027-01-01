@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.2 — unreleased
+
+### Fixed
+
+- **`fix-check` refuses a misspelt failure where a run declares `fast`, or another word for success,
+  a failure.** Tries that ended in it were taken for successes, so with the failure misspelt in
+  `trace.toml` it said that neither version failed. It now refuses the name as `changes` does, and
+  names the outcomes the runs carry. Where no try failed under any name it answers as before.
+- **The page of `ui` and the app mark a start that is a file's date**, with the `(file)` that `runs`
+  prints and its sentence on what that means. The page says "Newest first" only where `runs` does;
+  where the starts leave some of the order open it says that.
+- **`fix-check` plans no bigger run where its report says that more tries would not help.** The
+  summary and the line to run next now give the command that lists which inputs moved. Where a rise
+  of the size asked is what still fits, the first line says so; it said too few tries.
+- **The app's header cuts a long store path in the middle.** The path ran over the screen's title
+  and lost its own end.
+- **`compare` without `--max-mde-hr` says what the size is**: the smallest change that would matter
+  to you, as its help page has it.
+- The Python page says where the folder its examples run in comes from.
+
 ## 0.8.1 — 2027-01-01
 
 ### Fixed
