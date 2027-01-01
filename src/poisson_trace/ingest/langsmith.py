@@ -1370,9 +1370,6 @@ def _user_text(message: Any) -> str | None:
     return None
 
 
-_TOOL_PARTS = frozenset({"tool_call", "tool_call_response", "tool_use", "tool_result"})
-
-
 def _names_tools(message: Any) -> bool:
     """Whether a message names a tool call: a tool's own message, one that holds tool calls, or
     one with a part that is a tool call or a tool's answer."""
@@ -1385,9 +1382,7 @@ def _names_tools(message: Any) -> bool:
     if isinstance(calls, list) and calls:
         return True
     content = body.get("content")
-    return isinstance(content, list) and any(
-        isinstance(part, Mapping) and part.get("type") in _TOOL_PARTS for part in content
-    )
+    return isinstance(content, list) and any(conversations.is_tool_part(part) for part in content)
 
 
 def _turns_of(messages: Sequence[Any]) -> conversations.Messages:

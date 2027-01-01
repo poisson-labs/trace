@@ -157,6 +157,13 @@ def part_texts(parts: Any) -> list[str] | None:
     return out if found else None
 
 
+def is_tool_part(part: Any) -> bool:
+    """Whether a part of a message is a tool call or a tool's answer, by its ``type``. A part whose
+    type is no text, which a file can hold, is neither."""
+    kind = part.get("type") if isinstance(part, Mapping) else None
+    return isinstance(kind, str) and kind in _TOOL_PARTS
+
+
 def _names_tools(message: Mapping[str, Any]) -> bool:
     """Whether a message names a tool call: its role is ``tool``, it holds a ``tool_calls`` that
     is not empty, or one of its parts is a tool call or a tool's answer."""
@@ -167,9 +174,7 @@ def _names_tools(message: Mapping[str, Any]) -> bool:
         return True
     for key in ("parts", "content"):
         held = message.get(key)
-        if isinstance(held, list) and any(
-            isinstance(part, Mapping) and part.get("type") in _TOOL_PARTS for part in held
-        ):
+        if isinstance(held, list) and any(is_tool_part(part) for part in held):
             return True
     return False
 
