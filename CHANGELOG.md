@@ -4,70 +4,8 @@
 
 ### Fixed
 
-- **An export of Poisson Tasks is counted once.** `poisson-tasks export --to prove` stores each job
-  under its setting and the same jobs again as one whole set, so a comparison of twenty jobs said 40
-  tries of each. `where`, `compare`, `fix-check` and `changes` leave the second count out, say so in
-  one line, and under `--json` in a note. `runs` lists the rows a run holds, as it did, and says how
-  many of them count jobs again. A verdict saved by an earlier version keeps the numbers it had.
-- **`compare --save` and `--out` work where one of the two runs never failed.** They ended on
-  `unknown event`, unless that run's record declared the word. A word neither run has is still
-  refused.
-- **`where` ends on a command that runs.** It could name a run that shares no input with the one
-  asked about, whose comparison is refused, or the import of another tool. It now offers a run by
-  the rule `import` and `runs` have: one that ran one of the same inputs, the run before where there
-  is one, else the next after it, and with `--scenario` a run that holds the scenario first. With no
-  such run it gives the form of the command, `fix-check OLD NEW`, and says that this run is one of
-  the two; it said which one, though it could not know.
-- **`runs` says "newest first" only where the starts tell.** Where two runs started at one moment,
-  or a start is a file's time or has no zone, it says that the list is by start time and leaves some
-  of their order open.
-- **A tool named `tool` goes by its name under `where --by step`.** It read "at a tool call".
-- **A folder that `poisson-tasks test` wrote is known for what it is.** `where`, `import` and the
-  other commands said that it holds no result file, or that its `report.json` is an unknown tool.
-  They now say that Trace reads such a run from a store, and give the `poisson-tasks export` line.
-- **`runs` counts a name that Poisson Tasks wrote as the run's own**, and not as named by you.
-  `named_by` under `--json` is `manifest` for it.
-- **`import table` and `import ragas` say what is wrong with a file from a spreadsheet.** A file with
-  semicolons or tabs between its cells is told to be saved with commas, and an Excel or OpenDocument
-  file as CSV. Blank rows at the end of a table are passed over and counted in the summary; the whole
-  file was refused for the first of them.
-- **`fix-check` and `where` no longer end on a help page.** They say what to run: more tries, a check
-  of which run is newer, or the form of the command. A run of a Poisson Break hunt still ends on it.
-- **The app's home gives the command that compares the two newest runs**, where it sent you to
-  `runs`, whose list it shows; and a long command stays on one line at 120 columns.
-- **`compare` prints `p < 1e-300` for a p-value too small to write**, where it printed `p =
-  0.00e+00`, and `under 0.0001 and up` for a range that read `from under 0.0001 up`. On its chart,
-  two limits close to 1 share one label, and a ratio past 10,000 reads `over 10,000` over its mark.
-- **The tries to add are said as "tries per input per version"**, where the report and the line to
-  run next said "repeats per arm". A run named `old` is no longer "old old".
-- **Three refusals say why a file could not be read**: the verdicts file, a pull's record, and a file
-  the record lists.
-- **`previous` and `latest` are refused where they reach a run of a Poisson Break hunt.** A hunt's
-  runs are faults put on one agent, and `fix-check`, `compare` and `changes` compared two of them as
-  two versions, without a word. They now say that the two newest runs are a hunt's and ask for the
-  two versions by name. `latest:TARGET` is refused the same way. Two runs given by name are
-  compared as before, and `where latest` answers.
-- **`init` takes which outcomes are failures from the runs' own record.** It guessed from a list of
-  words for success and asked, though a Prove run may declare its failures. Where every run
-  declares them it asks nothing, and says where a record and the tries differ. A run that declares
-  none is asked about as before.
-- **One `trace.toml` serves runs that call a failure by two words.** Every command refused two runs
-  that have only one of the words the file lists. It now counts the words the runs carry or
-  declare and names each it passes over, where every other outcome of the runs is a success. Where
-  one may be a failure the list misspells, where the runs have none of the words, or where `--event`
-  names one they do not have, the command is refused, and the refusal ends on the same command with
-  the failures the runs' record gives.
-- **With no results in the folder, a command and `doctor` say how to get some.** They ended on
-  `init --force`, which wrote the same empty `trace.toml` again.
-- **`init` finds a table whose outcome column is `Result` or `STATUS`**, and names a CSV it does not
-  take, with the column names it looks for, and a spreadsheet, to be saved as CSV.
-- **`init` says that it makes one run of each result file**, where there are more than two, and gives
-  the `import` line that reads the files of one version as one run.
-- **`init` asks once what a failure is when it imports files.** It asked again about `missed` and
-  `met`, its own two words, and now says what they mean.
-- **No printed command ends in a `#` comment.** zsh reads no comment at its prompt, so the line
-  ended in an error about the words after the `#`. What `OLDER`, `NEWER`, `OLD` and `NEW` stand for
-  is said in the sentence above the command.
+Answers that could be wrong:
+
 - **Two exports of Poisson Tasks are compared on the jobs both runs judged.** Where a check broke, a
   job has no outcome in one run and keeps one in the other, and `fix-check` and `changes` counted it
   for the run that had it. A new version could read as `different` when nothing had changed. Where
@@ -75,24 +13,103 @@
   line says how many and in which run they were lost; under `--json` it is a note. Any other two runs
   are compared as before. A verdict saved by an earlier version keeps the numbers it had.
 - **Two conversations of a file are told apart where they could be stored under one id**, and so are
-  two cases. An id that an earlier import holds still finds its conversation, and `conversation`
+  two cases. `conversation` could answer with the other of the two, and two cases could be counted as
+  one input. An id that an earlier import holds still finds its conversation, and `conversation`
   refuses an id that could mean more than one.
+- **An export of Poisson Tasks is counted once.** `poisson-tasks export --to prove` stores each job
+  under its setting and the same jobs again as one whole set, so a comparison of twenty jobs said 40
+  tries of each. `where`, `compare`, `fix-check` and `changes` leave the second count out, say so in
+  one line, and under `--json` in a note. `runs` lists the rows a run holds, as it did, and says how
+  many of them count jobs again. A verdict saved by an earlier version keeps the numbers it had.
+- **`previous` and `latest` are refused where they reach a run of a Poisson Break hunt.** A hunt's
+  runs are faults put on one agent, and `fix-check`, `compare` and `changes` compared two of them as
+  two versions, without a word. They now say that the two newest runs are a hunt's and ask for the
+  two versions by name. `latest:TARGET` is refused the same way. Two runs given by name are
+  compared as before, and `where latest` answers.
+
+Setting up:
+
+- **`init` takes which outcomes are failures from the runs' own record.** It guessed from a list of
+  words for success and asked, though a Prove run may declare its failures. Where every run
+  declares them it asks nothing, and says where a record and the tries differ. A run that declares
+  none is asked about as before. The setup agent's skill says the same.
+- **`init` asks once what a failure is when it imports files.** It asked again about `missed` and
+  `met`, its own two words, and now says what they mean.
+- **`init` says that it makes one run of each result file**, where there are more than two, and gives
+  the `import` line that reads the files of one version as one run.
+- **`init` finds a table whose outcome column is `Result` or `STATUS`**, and names a CSV it does not
+  take, with the column names it looks for, and a spreadsheet, to be saved as CSV.
+- **With no results in the folder, a command and `doctor` say how to get some.** They ended on
+  `init --force`, which wrote the same empty `trace.toml` again.
+- **One `trace.toml` serves runs that call a failure by two words.** Every command refused two runs
+  that have only one of the words the file lists. It now counts the words the runs carry or
+  declare and names each it passes over, where every other outcome of the runs is a success. Where
+  one may be a failure the list misspells, where the runs have none of the words, or where `--event`
+  names one they do not have, the command is refused, and the refusal ends on the same command with
+  the failures the runs' record gives.
+
+Importing:
+
 - **A JSON Lines file may hold any character JSON allows in a string.** A line separator (U+2028) in
   a message made the LangSmith, Braintrust, Weave, promptfoo and OpenAI Evals readers refuse the
   file as broken JSON, and `init` pass over a promptfoo one.
-- **Ctrl-C while `ui` or a save rebuilds a store's pages leaves the earlier pages in place.** Pressed
-  at one moment of the rebuild, it left the store with none.
-- **`where --scenario` offers a comparison that runs** where the two runs share no input of the
-  scenario: of the whole runs.
-- **`compare` repeats `--max-mde-hr` as it was typed** in the command it says to run next. It was
-  rounded to six digits, so 1.000001 went on as 1, which is refused. `init` names a size it refuses
-  with every digit too.
-- **Ctrl-C at the end of an import no longer writes the log's last line twice.**
-- **`conversation` and the LangSmith import pass over a message part whose type is no text**, which
-  ended them in an unexpected failure.
+- **`import table` and `import ragas` say what is wrong with a file from a spreadsheet.** A file with
+  semicolons or tabs between its cells is told to be saved with commas, and an Excel or OpenDocument
+  file as CSV. Blank rows at the end of a table are passed over and counted in the summary; the whole
+  file was refused for the first of them.
+- **A folder that `poisson-tasks test` wrote is known for what it is.** `where`, `import` and the
+  other commands said that it holds no result file, or that its `report.json` is an unknown tool.
+  They now say that Trace reads such a run from a store, and give the `poisson-tasks export` line.
 - **A time past the end of the calendar no longer ends an import in an unexpected failure.** A time
   in the year 1 or 9999 can fall outside it in UTC. promptfoo, Inspect and OpenAI Evals say that it
   is not a time, and the other readers pass over it.
+- **`conversation` and the LangSmith import pass over a message part whose type is no text**, which
+  ended them in an unexpected failure.
+- **Three refusals say why a file could not be read**: the verdicts file, a pull's record, and a file
+  the record lists.
+- **Ctrl-C at the end of an import no longer writes the log's last line twice.**
+
+What a command says to run next:
+
+- **No printed command ends in a `#` comment.** zsh reads no comment at its prompt, so the line
+  ended in an error about the words after the `#`. What `OLDER`, `NEWER`, `OLD` and `NEW` stand for
+  is said in the sentence above the command. Where the order is known, `import` adds that the two
+  names can be swapped if it is wrong.
+- **`where` ends on a command that runs.** It could name a run that shares no input with the one
+  asked about, whose comparison is refused, or the import of another tool. It now offers a run by
+  the rule `import` and `runs` have: one that ran one of the same inputs, the run before where there
+  is one, else the next after it. With `--scenario`, a run that shares an input of the scenario goes
+  first, and where none does the whole runs are offered. With no such run it gives the form of the
+  command, `fix-check OLD NEW`, and says that this run is one of the two; it said which one, though
+  it could not know.
+- **`fix-check` and `where` no longer end on a help page.** They say what to run: more tries, a check
+  of which run is newer, or the form of the command. `where` on a run of a Poisson Break hunt still
+  ends on it.
+- **`compare` repeats `--max-mde-hr` as it was typed** in the command it says to run next. It was
+  rounded to six digits, so 1.000001 went on as 1, which is refused. `init` names a size it refuses
+  with every digit too.
+
+What is printed, saved and drawn:
+
+- **`compare --save` and `--out` work where one of the two runs never failed.** They ended on
+  `unknown event`, unless that run's record declared the word. A word neither run has is still
+  refused.
+- **The tries to add are said as "tries per input per version"**, where the report and the line to
+  run next said "repeats per arm", and inputs to add as "each tried as often as now", where they
+  said "at the present repeats". A run named `old` is no longer "old old".
+- **`compare` prints `p < 1e-300` for a p-value too small to write**, where it printed `p =
+  0.00e+00`, and `under 0.0001 and up` for a range that read `from under 0.0001 up`. On its chart,
+  two limits close to 1 share one label, and a ratio past 10,000 reads `over 10,000` over its mark.
+- **`runs` says "newest first" only where the starts tell.** Where two runs started at one moment,
+  or a start is a file's time or has no zone, it says that the list is by start time and leaves some
+  of their order open.
+- **`runs` counts a name that Poisson Tasks wrote as the run's own**, and not as named by you.
+  `named_by` under `--json` is `manifest` for it.
+- **A tool named `tool` goes by its name under `where --by step`.** It read "at a tool call".
+- **Ctrl-C while `ui` or a save rebuilds a store's pages leaves the earlier pages in place.** Pressed
+  at one moment of the rebuild, it left the store with none.
+- **The app's home gives the command that compares the two newest runs**, where it sent you to
+  `runs`, whose list it shows; and a long command stays on one line at 120 columns.
 
 ## 0.8.0 — 2026-12-31
 
