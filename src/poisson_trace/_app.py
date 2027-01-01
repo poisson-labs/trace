@@ -612,6 +612,20 @@ class TraceApp(Shell):
             return
         self.redraw()
 
+    # ---------- the header ----------
+
+    def _draw(self, page: Page, w: int, h: int) -> Text:
+        """The screen as the shell draws it, with a store's name too long for the room the title
+        leaves cut in the middle, so that the title and both of its ends stand."""
+        whole, room = self.shown, w - len(f"{TOOL} · {page.title}") - 2
+        if len(whole) > room:
+            head = (room - 1) // 2
+            self.shown = f"{whole[:head]}…{whole[len(whole) - (room - 1 - head):]}"
+        try:
+            return super()._draw(page, w, h)
+        finally:
+            self.shown = whole
+
     # ---------- the lines behind m, k and t: scrolled a page at a time ----------
 
     def _unscroll(self, page: Screen) -> None:
