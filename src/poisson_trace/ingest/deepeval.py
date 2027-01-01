@@ -249,10 +249,10 @@ def _started(first: Path) -> tuple[str, str]:
     if named is not None:
         try:
             local = datetime.strptime(named.group(1), "%Y%m%d_%H%M%S")
-        except ValueError:
-            pass
-        else:
             return _utc(local.astimezone()), "file name"
+        except (ValueError, OverflowError):
+            # not a time, or one at an end of the calendar, which this machine's zone puts past it
+            pass
     return _utc(datetime.fromtimestamp(first.stat().st_mtime, UTC)), "file time"
 
 

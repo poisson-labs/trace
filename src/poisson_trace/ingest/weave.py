@@ -63,13 +63,14 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import (
     Refusal,
     Row,
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     summed_tokens,
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
@@ -481,7 +482,7 @@ def nanoseconds(stamp: Any) -> int | None:
         at = at.replace(tzinfo=UTC)
     gone = at - _EPOCH
     micro = (gone.days * 86_400 + gone.seconds) * 1_000_000 + gone.microseconds
-    return micro * 1000 if micro >= 0 else None
+    return micro * 1000 if micro >= 0 and in_calendar(micro // 1_000_000) else None
 
 
 def _count(value: Any) -> int | None:
@@ -612,9 +613,7 @@ def _load(path: Path) -> _File:
     held = _File(path, hashlib.sha256(raw).hexdigest())
     if name.endswith(".jsonl"):
         # an empty answer is the last page of a paged pull: it holds no call and is no fault
-        for number, line in enumerate(text.splitlines(), start=1):
-            if not line.strip():
-                continue
+        for number, line in json_lines(text):
             try:
                 doc = loads(line)
             except RecursionError:

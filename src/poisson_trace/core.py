@@ -218,6 +218,8 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     ns.filled = False  # whether the join changed a row
     ns.known_events = frozenset()  # words taken as events though this run does not carry them
     ns.counted_again = {}  # by run name, the rows left out as counting the same jobs again
+    ns.not_judged = None  # the line that says which jobs only one of two runs could judge
+    ns.judged = None  # by run, whether each row stays once those jobs are left out
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
@@ -257,13 +259,6 @@ def prove_present(does: str = DOES) -> None:
 _COMPARE_ALPHA = (0.000001, 0.5)
 
 
-def _number_typed(x: float) -> str:
-    """A number as a refusal names it: the shortest text that reads back as it, a whole number
-    without its ``.0``."""
-    said = repr(float(x))
-    return said[:-2] if said.endswith(".0") else said
-
-
 def _validate(ns: argparse.Namespace) -> None:
     """The settings a verb refuses after the command line is read (the command line's own
     checks of ``--svg``, ``--out`` and ``--force`` stay with it)."""
@@ -282,12 +277,12 @@ def _validate(ns: argparse.Namespace) -> None:
             )
         if not _COMPARE_ALPHA[0] <= ns.alpha <= _COMPARE_ALPHA[1]:
             raise _Refusal(
-                f"--alpha takes a number from 0.000001 to 0.5, not {_number_typed(ns.alpha)}"
+                f"--alpha takes a number from 0.000001 to 0.5, not {look.number_typed(ns.alpha)}"
             )
         if not (math.isfinite(ns.max_mde_hr) and ns.max_mde_hr > 1.0):
             raise _Refusal(
                 "--max-mde-hr takes a number above 1, such as 1.5, not "
-                f"{_number_typed(ns.max_mde_hr)}"
+                f"{look.number_typed(ns.max_mde_hr)}"
             )
     if ns.verb in ("fix-check", "changes"):
         if not 0.0 < ns.alpha < 1.0:
@@ -463,10 +458,10 @@ def run_verb(
     """The verb on its stored runs, or on the folders the plan found: Prove's where they are,
     a tool's through its reader with ``flags``, the reader's flags as its parser gives them."""
     counted = _planned(ns, verb, plan, flags)
-    left_out = _once_line(ns)
-    if left_out is not None:
-        # a note as well, for the JSON, which has no line of the text
-        ns.notes.append(left_out)
+    for left_out in (_once_line(ns), ns.not_judged):
+        if left_out is not None:
+            # a note as well, for the JSON, which has no line of the text
+            ns.notes.append(left_out)
     return counted
 
 
@@ -733,6 +728,76 @@ def _once_line(ns: argparse.Namespace) -> str | None:
     return f"leaves out {each}: Poisson Tasks counts the same jobs again there, as one whole set"
 
 
+def _judged_by_both(
+    ns: argparse.Namespace,
+    runs: Sequence[tuple[Any, Any]],
+    frames: Sequence[Any],
+    tallies: Sequence[Any],
+    signals: Any,
+) -> tuple[Sequence[Any], Sequence[Any], Any]:
+    """Two runs' frames, tallies and signals without the jobs only one of the two judged, where
+    both are exports of Poisson Tasks; ``runs`` is each run and its manifest. A job that could not
+    be judged has no outcome in its run and keeps one in the other, and to count it there alone is
+    to compare it with nothing. Setting and seed name one job in both runs where they hold one
+    ``run_salt``, the digest of the jobs exported; any other two runs are as they were. So is a
+    setting one run judged no job of, which is left out of the comparison for that."""
+    from poisson_trace.ingest.prove import exported_jobs
+
+    salts = {manifest.run_salt for _, manifest in runs}
+    if len(salts) > 1 or not all(run.exported for run, _ in runs):
+        return frames, tallies, signals
+    jobs = [exported_jobs(f) for f in frames]
+    lost = [
+        {job for job, o in zip(held, f["outcome"], strict=True) if _no_value(o)}
+        for held, f in zip(jobs, frames, strict=True)
+    ]
+    settings = [{h for h, _ in set(held) - gone} for held, gone in zip(jobs, lost, strict=True)]
+    both = settings[0] & settings[1]
+    lost = [{job for job in gone if job[0] in both} for gone in lost]
+    out = lost[0] | lost[1]
+    # a run's own jobs with no outcome stay, and are counted as those
+    keep = [
+        [job not in out or job in gone for job in held]
+        for held, gone in zip(jobs, lost, strict=True)
+    ]
+    if all(all(rows) for rows in keep):
+        return frames, tallies, signals
+    where = [
+        (len(gone), look.shown(run.name)) for (run, _), gone in zip(runs, lost, strict=True) if gone
+    ]
+    which = (
+        f"{'it' if len(out) == 1 else 'them'} in {where[0][1]}"
+        if len(where) == 1
+        else " and ".join(
+            f"{count(n)}{'' if i else ' of them'} in {name}" for i, (n, name) in enumerate(where)
+        )
+    )
+    ns.not_judged = (
+        f"leaves out {count(len(out))} {'job' if len(out) == 1 else 'jobs'} of both runs: "
+        f"Poisson Tasks could not judge {which}"
+    )
+    ns.judged = keep
+    frames = [f[held].reset_index(drop=True) for f, held in zip(frames, keep, strict=True)]
+    return frames, [_tally_of(f) for f in frames], _judged(ns, signals)
+
+
+def _judged(ns: argparse.Namespace, signals: Any) -> Any:
+    """Two runs' rows, before and after the ``--verdicts`` join, without the jobs
+    ``_judged_by_both`` left out."""
+    if ns.judged is None or signals is None:
+        return signals
+    held = [len(rows) for rows in ns.judged]
+    if any([len(rows) for rows in side.values()] != held for side in signals):
+        raise look.Failed(_MISALIGNED)
+    return tuple(
+        {
+            arm: tuple(row for row, kept in zip(rows, held, strict=True) if kept)
+            for (arm, rows), held in zip(side.items(), ns.judged, strict=True)
+        }
+        for side in signals
+    )
+
+
 def _store_shown(ns: argparse.Namespace) -> Any:
     """The store a verb's JSON names: none when the runs were read from folders, since no
     store the user has holds them."""
@@ -813,6 +878,13 @@ def _rest_of_next(
         # the reader's flags may leave the outcomes to this file, and are refused without it
         chosen.append(look.option("--verdicts", str(ns.verdicts)))
     return [*_flags(ns, events), *chosen, *extra]
+
+
+def _size_typed(ns: argparse.Namespace) -> list[str]:
+    """``--max-mde-hr`` as a next compare carries it, where the command line gave it."""
+    if "--max-mde-hr" not in ns.typed_flags:
+        return []
+    return ["--max-mde-hr", look.number_typed(ns.max_mde_hr)]
 
 
 def _scenario_words(ns: argparse.Namespace, verb: str) -> list[str]:
@@ -896,11 +968,12 @@ def _with_outcome(run: Any, frame: Any) -> frozenset[str]:
 
 def _pair_of(
     store: Any, index: Any, run: Any, frame: Any, scenario: str | None
-) -> tuple[tuple[Any, Any], Any] | None:
-    """The two runs ``where`` offers to compare, the older first, and the rows of the one that is
-    not ``run``: ``run``, whose rows are ``frame``, and the one the index pairs it with, the run
-    before it where there is one. Where a scenario was asked for, a run that shares an input of
-    it goes ahead of the others. The other run is read once, with its traces, since each read
+) -> tuple[tuple[Any, Any], Any, bool] | None:
+    """The two runs ``where`` offers to compare, the older first, the rows of the one that is not
+    ``run``, and whether they are compared whole: ``run``, whose rows are ``frame``, and the one
+    the index pairs it with, the run before it where there is one. Where a scenario was asked for,
+    a run that shares an input of it goes ahead of the others, and the scenario is compared; where
+    none does, the whole runs are. The other run is read once, with its traces, since each read
     opens every file of a run; one whose rows cannot be read shares no input."""
     last: Any = None
 
@@ -919,10 +992,11 @@ def _pair_of(
         return pair
 
     pair = None if scenario is None else paired(scenario)
+    whole = scenario is not None and pair is None
     if pair is None:
         pair = paired(None)
     # the index asks one run after another and stops at the one it takes, so that one is the last
-    return None if pair is None else (pair, last)
+    return None if pair is None else (pair, last, whole)
 
 
 def _outcomes(frame: Any) -> set[str]:
@@ -1989,7 +2063,7 @@ class Counted:
             return
         if self.signals is None:
             read = _signals(self.ns, _arm_runs(self), frozenset(self.ns.event))
-            self.signals = _kept(read, self.cells)
+            self.signals = _kept(_judged(self.ns, read), self.cells)
         manifests = {arm: manifest for arm, _run, manifest in self.runs}
         self.diff = _taxonomy_diff(
             self.arms, self.signals[1], manifests, _verdict_tries(self), *_team(self.ns)
@@ -2065,8 +2139,8 @@ def _arm_runs(c: Counted) -> list[tuple[str, Any]]:
 
 
 def _ahead(c: Counted) -> list[str]:
-    """The notes a save puts first: the rows left out, and the scenario read."""
-    said = (_once_line(c.ns), c.ns.passed_over, c.scenario_line)
+    """The notes a save puts first: the rows and the jobs left out, and the scenario read."""
+    said = (_once_line(c.ns), c.ns.not_judged, c.ns.passed_over, c.scenario_line)
     return [line for line in said if line is not None]
 
 
@@ -2799,14 +2873,10 @@ def where(ns: argparse.Namespace) -> Counted:
         data["note"] = _no_traces(run)
     # the two runs share an input with an outcome, which each command that compares them needs
     found = _pair_of(store, index, run, run_frame, ns.scenario)
-    pair, others = (None, None) if found is None else found
-    # compare takes a scenario both runs hold; where the other run has none of it, the whole runs
-    whole = (
-        ns.scenario is not None
-        and others is not None
-        and ns.scenario not in _scenarios(others)
-    )
-    # compare reads the traces of both runs
+    pair, others, whole = (None, None, False) if found is None else found
+    if others is not None and ns.scenario is not None and not whole:
+        others = _in_scenario(others, ns.scenario)
+    # compare reads the traces of both runs, of the scenario alone where it is given that
     both_traced = traced and others is not None and _traced(others)
     unsure = None if pair is None else index.order_words(*pair)
     # what the words that stand for runs in the command under it are, where it holds any
@@ -2974,6 +3044,13 @@ def compare(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], frozenset(ns.event))
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], frozenset(ns.event))
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], frozenset(ns.event))
+    (frame_a, frame_b), (tally_a, tally_b), signals = _judged_by_both(
+        ns,
+        ((run_a, manifest_a), (run_b, manifest_b)),
+        (frame_a, frame_b),
+        (tally_a, tally_b),
+        signals,
+    )
     # the outcomes --event is checked against: the whole runs', a scenario or not
     out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
     chosen: dict[str, Any] | None = None
@@ -2982,7 +3059,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     if ns.scenario is not None:
         from poisson_trace.names import escaped_word
 
-        carried = ["--max-mde-hr", f"{ns.max_mde_hr:g}"] if "--max-mde-hr" in ns.typed_flags else []
+        carried = _size_typed(ns)
         _refuse_scenario(
             ns,
             index,
@@ -3060,7 +3137,7 @@ def compare(ns: argparse.Namespace) -> Counted:
     if asked is not None:
         # a setting the command typed goes on the next command; one trace.toml gave is read
         # there again
-        carried = ["--max-mde-hr", f"{ns.max_mde_hr:g}"] if "--max-mde-hr" in ns.typed_flags else []
+        carried = _size_typed(ns)
         _refuse_unheld(
             asked,
             steps.held(read_a) | steps.held(read_b),
@@ -3725,6 +3802,13 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("old", run_old), ("new", run_new)], events)
         frame_old = _filled(frame_old, signals[0]["old"], signals[1]["old"], events)
         frame_new = _filled(frame_new, signals[0]["new"], signals[1]["new"], events)
+    (frame_old, frame_new), (tally_old, tally_new), signals = _judged_by_both(
+        ns,
+        ((run_old, manifest_old), (run_new, manifest_new)),
+        (frame_old, frame_new),
+        (tally_old, tally_new),
+        signals,
+    )
     from poisson_trace.setup import SUCCESS_WORDS
 
     carried = {o for o in _outcomes(frame_old) | _outcomes(frame_new) if not _no_value(o)}
@@ -4161,6 +4245,13 @@ def changes(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], events)
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], events)
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], events)
+    (frame_a, frame_b), (tally_a, tally_b), signals = _judged_by_both(
+        ns,
+        ((run_a, manifest_a), (run_b, manifest_b)),
+        (frame_a, frame_b),
+        (tally_a, tally_b),
+        signals,
+    )
     events = _take_events(ns, [(frame_a, manifest_a), (frame_b, manifest_b)])
     notes = _check_events(
         events,
@@ -4645,16 +4736,29 @@ def _dead(pid: int) -> bool:
 _STAGING_PAGES = re.compile(r"^\.trace-(?:new|old)-(\d+)")
 
 
-def _clean_dead_page_builds(*folders: Path) -> None:
+def _clean_dead_page_builds(base: Path, ui: Path) -> None:
     """Staging and set-aside trees a build that died left behind in these folders; a live build's
-    are its own (Prove sweeps its own, ``.ui-*``, the same way)."""
+    are its own (Prove sweeps its own, ``.ui-*``, the same way). Where the store has no pages, the
+    last ones a dead build set aside are the store's own, and go back before the rest goes."""
     import shutil
 
-    for folder in folders:
+    left = []
+    for folder in (base, ui):
         for stale in folder.glob(".trace-*"):
             found = _STAGING_PAGES.match(stale.name)
             if stale.is_dir() and found and _dead(int(found.group(1))):
-                shutil.rmtree(stale, ignore_errors=True)
+                left.append(stale)
+    kept = [stale for stale in left if stale.name.startswith(".trace-old-")]
+    if kept:
+        _put_back(max(kept, key=lambda stale: (stale.stat().st_mtime_ns, stale.name)), ui / PAGES)
+    for stale in left:
+        shutil.rmtree(stale, ignore_errors=True)
+
+
+def _put_back(aside: Path, target: Path) -> None:
+    """The earlier pages, set ``aside``, back in their place where none stand there."""
+    if aside.exists() and not target.exists() and target.parent.is_dir():
+        os.replace(aside, target)
 
 
 # how often, and how far apart in seconds, the pages' last rename is tried
@@ -4665,8 +4769,8 @@ def _put_in_place(staging: Path, target: Path, aside: Path) -> None:
     """Rename the pages built in ``staging`` to ``target``, the pages there first set ``aside``.
     A rebuild of Prove's renames the whole of ``ui/`` at any moment: for an instant there is no
     ``ui/``, and it then moves ``trace/`` from its old tree into its new one. So a rename that
-    finds no folder, or finds the earlier pages back, is tried again for two seconds. The
-    earlier pages go back where the new ones could not be put in place."""
+    finds no folder, or finds the earlier pages back, is tried again for two seconds. Where the
+    new ones could not be put in place, ``build_store_pages`` puts the earlier ones back."""
     import shutil
 
     for tried in range(1, _SWAP_TRIES + 1):
@@ -4680,8 +4784,6 @@ def _put_in_place(staging: Path, target: Path, aside: Path) -> None:
         except OSError as e:
             moved = e.errno in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST)
             if not moved or not staging.exists() or tried == _SWAP_TRIES:
-                if aside.exists() and not target.exists() and target.parent.is_dir():
-                    os.replace(aside, target)
                 raise
             time.sleep(_SWAP_PAUSE)
 
@@ -4727,6 +4829,8 @@ def build_store_pages(
             (staging / file_name).write_bytes(data)
         _put_in_place(staging, target, aside)
     finally:
+        # first, and whatever stopped the build, Ctrl-C between its two renames among them
+        _put_back(aside, target)
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
         if aside.exists() and target.exists():

@@ -15,9 +15,10 @@ A reader is a conversation reader when its module has a ``conversation(ns, asked
 It reads the files as its import reads them, up to its list of conversations, and keeps no text
 in that pass; it finds the one conversation whose id in the files is ``asked``; then it reads
 the files again and takes text only from that conversation's records. It hands back a ``Read``,
-raises ``NoSuch`` with the count of conversations read, or raises its own ``Refusal``, whose
-words are never printed here: they can hold an id, a score or a version from the files, so the
-command says one fixed line of its own and sends the person to ``import`` for the reason.
+raises ``NoSuch`` or ``Several`` with the count of conversations read, or raises its own
+``Refusal``, whose words are never printed here: they can hold an id, a score or a version from
+the files, so the command says one fixed line of its own and sends the person to ``import`` for
+the reason.
 
 What is shared between the readers is here: the document and its fixed words, how a list of
 messages gives customer turns, and the rule that joins the lists of a conversation into its
@@ -35,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace import look
-from poisson_trace.ingest.rows import Refusal
+from poisson_trace.ingest.rows import Refusal, could_mean
 
 SCHEMA = "poisson-trace.conversation/1"
 PROG = "poisson-trace conversation"
@@ -113,6 +114,27 @@ class NoSuch(Exception):
         self.read = read
 
 
+class Several(Exception):
+    """The id asked for could mean ``found`` of the ``read`` conversations of the reading."""
+
+    def __init__(self, found: int, read: int) -> None:
+        super().__init__(found, read)
+        self.found = found
+        self.read = read
+
+
+def the_one(ids: Sequence[str], asked: str) -> int:
+    """Which of the conversations, whose ids in the files are ``ids``, the id ``asked`` means.
+    ``NoSuch`` when it is none, and ``Several`` when it could be more than one: its text is never
+    a guess."""
+    found = [n for n, text in enumerate(ids) if could_mean(text, asked)]
+    if not found:
+        raise NoSuch(len(ids))
+    if len(found) > 1:
+        raise Several(len(found), len(ids))
+    return found[0]
+
+
 class NoRuns(Exception):
     """A file given holds an experiment page's rows and no runs, so no conversation's turns."""
 
@@ -157,6 +179,13 @@ def part_texts(parts: Any) -> list[str] | None:
     return out if found else None
 
 
+def is_tool_part(part: Any) -> bool:
+    """Whether a part of a message is a tool call or a tool's answer, by its ``type``. A part whose
+    type is no text, which a file can hold, is neither."""
+    kind = part.get("type") if isinstance(part, Mapping) else None
+    return isinstance(kind, str) and kind in _TOOL_PARTS
+
+
 def _names_tools(message: Mapping[str, Any]) -> bool:
     """Whether a message names a tool call: its role is ``tool``, it holds a ``tool_calls`` that
     is not empty, or one of its parts is a tool call or a tool's answer."""
@@ -167,9 +196,7 @@ def _names_tools(message: Mapping[str, Any]) -> bool:
         return True
     for key in ("parts", "content"):
         held = message.get(key)
-        if isinstance(held, list) and any(
-            isinstance(part, Mapping) and part.get("type") in _TOOL_PARTS for part in held
-        ):
+        if isinstance(held, list) and any(is_tool_part(part) for part in held):
             return True
     return False
 
@@ -373,6 +400,11 @@ def document(ns: argparse.Namespace) -> dict[str, Any]:
     except NoSuch as e:
         raise look.Refused(
             f"the files hold no conversation with that id; conversations read: {e.read}"
+        ) from None
+    except Several as e:
+        raise look.Refused(
+            f"the files hold {e.found} conversations that id could mean, so none was printed; "
+            f"conversations read: {e.read}"
         ) from None
     return _document(tool, read)
 

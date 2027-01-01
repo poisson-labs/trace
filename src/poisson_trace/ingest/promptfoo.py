@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import why
@@ -228,9 +228,7 @@ def _json_file(path: Path, digest: str, text: str) -> _File:
 
 def _jsonl_file(path: Path, digest: str, text: str) -> _File:
     results: list[Mapping[str, Any]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
+    for number, line in json_lines(text):
         try:
             result = loads(line)
         except RecursionError:
@@ -467,11 +465,12 @@ def _utc(path: Path, stamp: str) -> tuple[datetime, bool]:
     """A file's timestamp in UTC, and whether it carried a zone; one with none is read as UTC."""
     try:
         at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    except ValueError:
+        zoned = at.tzinfo is not None and at.utcoffset() is not None
+        return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
+    except (ValueError, OverflowError):
+        # not a time, or one that falls outside the years 1 to 9999 once it is read as UTC
         said = withheld(stamp) or f'"{stamp}"'
         raise Refusal(f'{path} holds a timestamp that is not a time: {said}') from None
-    zoned = at.tzinfo is not None and at.utcoffset() is not None
-    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:

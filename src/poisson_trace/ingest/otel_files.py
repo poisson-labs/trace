@@ -244,6 +244,15 @@ def loads(text: str, levels: int = LEVELS, *, constants: bool = True) -> Any:
     return json.loads(text) if constants else json.loads(text, parse_constant=_no_constant)
 
 
+def json_lines(text: str) -> Iterator[tuple[int, str]]:
+    """The lines of a JSON Lines text that are not blank, each with its number from 1. A line ends
+    at a line feed alone: a JSON string may hold any other separator as it is (U+2028 among them),
+    and the carriage return before a line feed is white space to JSON."""
+    for number, line in enumerate(text.split("\n"), start=1):
+        if line.strip():
+            yield number, line
+
+
 # ---------- text: JSON Lines, or one document ----------
 
 

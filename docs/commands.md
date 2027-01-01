@@ -1012,6 +1012,7 @@ never holds a word from the files or the conversation's id. They are checked in 
 | `langsmith` given an experiment page's CSV | 1 | a CSV holds no runs, so no turns |
 | the reader cannot read the files as given | 1 | `poisson-trace import READER` prints the reason |
 | no conversation of the files has that id | 1 | how many conversations were read |
+| the id could mean more than one conversation of the files | 1 | how many, and that none was printed |
 
 When the reader cannot read the files, run the import of the same files to see why: its
 refusal names the file, the key or the run, which this command leaves out because they can be

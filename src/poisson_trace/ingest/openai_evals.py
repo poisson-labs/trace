@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.look import why
 
@@ -81,9 +81,7 @@ def _load(path: Path) -> _Record:
     spec: Mapping[str, Any] | None = None
     matches: list[tuple[int, int, Mapping[str, Any]]] = []
     events: Counter[str] = Counter()
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
+    for number, line in json_lines(text):
         try:
             doc = loads(line)
         except RecursionError:
@@ -167,11 +165,12 @@ def _started(path: Path, spec: Mapping[str, Any]) -> tuple[datetime, bool] | Non
         return None
     try:
         at = datetime.fromisoformat(stamp)
-    except ValueError:
+        zoned = at.tzinfo is not None and at.utcoffset() is not None
+        return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
+    except (ValueError, OverflowError):
+        # not a time, or one that falls outside the years 1 to 9999 once it is read as UTC
         said = withheld(stamp) or f'"{stamp}"'
         raise Refusal(f'{path} holds a spec created_at that is not a time: {said}') from None
-    zoned = at.tzinfo is not None and at.utcoffset() is not None
-    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:

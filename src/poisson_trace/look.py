@@ -321,6 +321,21 @@ def size_words(verb: str, held: Any) -> list[str]:
     return [flag, size]
 
 
+def number_typed(x: float) -> str:
+    """A number a person gave, as a sentence or a next command gives it back: the shortest text
+    that reads as it, a whole number without its ``.0``."""
+    said = repr(float(x))
+    return said[:-2] if said.endswith(".0") else said
+
+
+def points_typed(share: float) -> str:
+    """A share a person gave, in points: 0.07 is ``7``, with every digit given and no exponent."""
+    from decimal import Decimal
+
+    said = f"{Decimal(repr(float(share))) * 100:f}"
+    return said.rstrip("0").rstrip(".") if "." in said else said
+
+
 def command(*words: str) -> str:
     """A command line from words already quoted with ``word`` where they need it."""
     return " ".join(words)

@@ -54,13 +54,14 @@ from typing import Any
 
 from poisson_trace.ingest import conversation as conversations
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import (
     Refusal,
     Row,
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     source_id,
     summed_tokens,
 )
@@ -377,7 +378,10 @@ def nanoseconds(stamp: Any) -> int | None:
         at = datetime.fromisoformat(whole + offset)
     except ValueError:
         return None
-    return int(at.timestamp()) * 1_000_000_000 + int((fraction or "")[:9].ljust(9, "0"))
+    seconds = int(at.timestamp())
+    if not in_calendar(seconds):
+        return None
+    return seconds * 1_000_000_000 + int((fraction or "")[:9].ljust(9, "0"))
 
 
 def _count(value: Any) -> int | None:
@@ -555,9 +559,7 @@ def _load(path: Path) -> _File:
     if name.endswith(".csv"):
         _load_csv(held, text)
     elif name.endswith(".jsonl"):
-        for number, line in enumerate(text.splitlines(), start=1):
-            if not line.strip():
-                continue
+        for number, line in json_lines(text):
             try:
                 doc = loads(line)
             except RecursionError:
@@ -1372,9 +1374,6 @@ def _user_text(message: Any) -> str | None:
     return None
 
 
-_TOOL_PARTS = frozenset({"tool_call", "tool_call_response", "tool_use", "tool_result"})
-
-
 def _names_tools(message: Any) -> bool:
     """Whether a message names a tool call: a tool's own message, one that holds tool calls, or
     one with a part that is a tool call or a tool's answer."""
@@ -1387,9 +1386,7 @@ def _names_tools(message: Any) -> bool:
     if isinstance(calls, list) and calls:
         return True
     content = body.get("content")
-    return isinstance(content, list) and any(
-        isinstance(part, Mapping) and part.get("type") in _TOOL_PARTS for part in content
-    )
+    return isinstance(content, list) and any(conversations.is_tool_part(part) for part in content)
 
 
 def _turns_of(messages: Sequence[Any]) -> conversations.Messages:
@@ -1417,7 +1414,8 @@ def _loaded(words: Sequence[str]) -> list[_File]:
 def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     """The conversation whose root run's id, as it is written, is ``asked``: its case, its
     customer's turns, its tool calls and whether it ended. ``conversation.NoSuch`` with the
-    count of traces read when the files hold none of that id.
+    count of traces read when the files hold none of that id, ``conversation.Several`` when it
+    could mean two.
 
     The files are read as the import reads them, up to the traces with one root run that
     ``--select`` keeps; what the import refuses after that (no status on any run, a case the
@@ -1435,10 +1433,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     if _addresses(words):
         raise Refusal("an address is pulled by the import; this reads files alone")
     picked = _picked(how, _runs_once(_loaded(words)), Counter())
-    found = [root for root, _ in picked if source_id(root.id) == asked]
-    if not found:
-        raise conversations.NoSuch(len(picked))
-    trace = found[0].trace
+    trace = picked[conversations.the_one([root.id for root, _ in picked], asked)][0].trace
     # the second read: the runs of the one trace, and nothing of any other
     held = [item for word in words for item in _load(Path(word)).runs if item.trace == trace]
     (root,) = [item for item in held if item.parent is None]
@@ -1479,7 +1474,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     )
     stamped = any(INPUT_CHARS in item.doc for item in held)
     return conversations.Read(
-        id=source_id(root.id),
+        id=asked,
         case=how.case(root.doc.get("reference_example_id"), root.meta, _keyed_input(root)),
         turns=tuple(turns),
         calls=calls,

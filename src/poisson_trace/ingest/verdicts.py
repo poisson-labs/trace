@@ -34,8 +34,16 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.otel_files import loads
-from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite, withheld
+from poisson_trace.ingest.otel_files import json_lines, loads
+from poisson_trace.ingest.rows import (
+    FAILURE_KINDS,
+    Refusal,
+    Row,
+    case_id,
+    finite,
+    in_digest_form,
+    withheld,
+)
 from poisson_trace.look import why
 
 #: The columns of a ``.csv`` verdicts file, and the keys of a ``.jsonl`` one.
@@ -249,9 +257,7 @@ def _csv(path: Path) -> list[Verdict]:
 
 def _jsonl(path: Path) -> list[Verdict]:
     out: list[Verdict] = []
-    for line, text in enumerate(_text(path).split("\n"), start=1):
-        if not text.strip():
-            continue
+    for line, text in json_lines(_text(path)):
         try:
             doc = loads(text)
         except ValueError:
@@ -367,9 +373,11 @@ def join(rows: Sequence[Row], path: Path | str, inputs: Mapping[str, str] | None
     target: dict[str, Verdict] = {}
     by_case = by_input = unmatched = 0
     for v in verdicts:
-        if v.case is not None and v.case in cases:
-            hits, how = [v.case], "case"
-        else:
+        # such a case may be written as the source has it, or as the run does
+        named = [] if v.case is None else [v.case]
+        named += [case_id(text) for text in named if in_digest_form(text)]
+        hits, how = [case for case in named if case in cases], "case"
+        if not hits:
             keys = [k for k in (v.case, v.input) if k is not None and k.startswith(INPUT_PREFIX)]
             hits, how = next(([*by_key[k]] for k in keys if k in by_key), []), "input"
         if not hits:
@@ -378,7 +386,7 @@ def join(rows: Sequence[Row], path: Path | str, inputs: Mapping[str, str] | None
         if len(hits) > 1:
             raise Refusal(
                 f"line {v.line} of the verdicts file {path} matches {len(hits)} cases by its "
-                f"input ({', '.join(sorted(hits)[:3])}{', …' if len(hits) > 3 else ''}); a "
+                f"{how} ({', '.join(sorted(hits)[:3])}{', …' if len(hits) > 3 else ''}); a "
                 "verdict joins one case, so nothing was written"
             )
         (case,) = hits

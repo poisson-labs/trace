@@ -60,7 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import (
     FAILURE_KINDS,
     Refusal,
@@ -68,6 +68,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     summed_tokens,
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
@@ -390,7 +391,7 @@ def nanoseconds(seconds: Any) -> int | None:
     None. It is rounded to the nearest microsecond: a float holds the microsecond a hair
     under, and cutting it would lose one."""
     value = _number(seconds)
-    if value is None or value < 0:
+    if value is None or value < 0 or not in_calendar(value):
         return None
     return round(value * 1_000_000) * 1000
 
@@ -534,9 +535,7 @@ def _load(path: Path) -> _File:
     if name.endswith(".csv"):
         _load_csv(held, text)
     elif name.endswith(".jsonl"):
-        for number, line in enumerate(text.splitlines(), start=1):
-            if not line.strip():
-                continue
+        for number, line in json_lines(text):
             try:
                 doc = loads(line)
             except RecursionError:

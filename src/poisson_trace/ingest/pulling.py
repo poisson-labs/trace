@@ -89,7 +89,7 @@ from typing import Any
 
 from poisson_trace import look
 from poisson_trace.ingest.folder import PULL, PULL_SCHEMA
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import Refusal
 
 #: Where LangSmith's API is, unless ``LANGSMITH_ENDPOINT`` names another host.
@@ -319,7 +319,7 @@ class _Service:
         headers = {**self._headers, "Accept": "application/jsonl"}
         asked, raw = self._answer(method, path, body, headers)
         try:
-            return [loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+            return [loads(line) for _, line in json_lines(raw.decode("utf-8"))]
         except RecursionError:
             raise look.Failed(
                 f"the pull failed: {self.name}'s answer to {asked} is nested too deeply to "
