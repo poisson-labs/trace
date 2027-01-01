@@ -170,6 +170,16 @@ def test_two_versions_of_a_service_are_two(tmp_path: Path) -> None:
     assert all(written in said for written in WRITTEN[:2])
 
 
+@pytest.mark.parametrize("key", ["service.name", "service.namespace", "deployment.environment.name"])
+def test_two_names_of_a_service_are_two(tmp_path: Path, key: str) -> None:
+    ids = [f"chat-{n}" for n in range(len(CHAIN))]
+    spans = [s for n, (i, v) in enumerate(zip(ids, CHAIN, strict=True)) for s in built(n + 1, i, root_attrs={key: v}).spans]
+    path = write_json(tmp_path / "o.json", request(batch(spans)))
+    held = imported_records(tmp_path, "otel", [path], ["--episode-from", "trace", "--case-from", "attr:case.id", "--outcome-from", "status"])
+    column = {"deployment.environment.name": "deployment_environment"}.get(key, key.replace(".", "_"))
+    assert sorted(r[column] for r in held) == sorted(WRITTEN)
+
+
 # ---------- the verdicts file ----------
 
 

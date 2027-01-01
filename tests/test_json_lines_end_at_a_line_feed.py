@@ -15,7 +15,8 @@ from typing import Any
 import pytest
 
 from conversation_support import conversation, document
-from poisson_trace.ingest import pulling
+from poisson_trace.ingest import pulling, verdicts
+from poisson_trace.ingest.rows import Row
 from signals_support import run_import
 
 SEPARATORS = ["\u2028", "\u2029", "\x85"]
@@ -54,8 +55,14 @@ def _openai_evals(said: str) -> tuple[list[Any], list[str]]:
              "data": {"correct": True, "expected": said, "picked": "a", "sampled": "a"}}], []
 
 
+def _table(said: str) -> tuple[list[Any], list[str]]:
+    return [{"q": said, "result": "pass"}, {"q": "b", "result": "fail"}], [
+        "--case-column", "q", "--outcome-column", "result", "--failed", "fail"]
+
+
 READERS: dict[str, Callable[[str], tuple[list[Any], list[str]]]] = {
-    "langsmith": _langsmith, "braintrust": _braintrust, "weave": _weave, "promptfoo": _promptfoo, "openai-evals": _openai_evals}
+    "langsmith": _langsmith, "braintrust": _braintrust, "weave": _weave, "promptfoo": _promptfoo, "openai-evals": _openai_evals,
+    "table": _table}
 
 
 def _read(folder: Path, tool: str, said: str, *, escaped: bool) -> tuple[int, str]:
@@ -97,6 +104,15 @@ def test_an_answer_in_json_lines_is_split_at_line_feeds(monkeypatch: pytest.Monk
     service._headers = {}
     monkeypatch.setattr(pulling._Service, "_answer", lambda *_: ("the calls", raw))
     assert service.ask_lines("POST", "/calls", {}) == sent
+
+
+@pytest.mark.parametrize("separator", SEPARATORS, ids=NAMED)
+def test_a_verdicts_file_is_split_at_line_feeds(tmp_path: Path, separator: str) -> None:
+    path = tmp_path / "v.jsonl"
+    sent = [{"case": "a", "input": f"a{separator}b", "outcome": "fail"}, {"case": "b", "outcome": "pass"}]
+    path.write_text("".join(json.dumps(v, ensure_ascii=False) + "\n" for v in sent), encoding="utf-8")
+    joined = verdicts.join([Row(case, None, None, None, None, {}) for case in ("a", "b")], path)
+    assert [row.result for row in joined.rows] == ["fail", "pass"]
 
 
 def test_a_line_that_is_not_json_is_named_by_its_number(tmp_path: Path) -> None:
