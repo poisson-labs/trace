@@ -365,7 +365,8 @@ def test_ic13_the_summary_holds_the_sections_in_order_and_ends_with_next(tmp_pat
     assert re.search(r"\bmet\b", between) and re.search(r"\bmissed\b", between)
     assert re.search(rf"\bno score\b\D*\b{NO_SCORE_N}\b|\b{NO_SCORE_N}\b\D*\bno score\b", r.out[no_score_at - 40:])
     last = lines[-1]
-    assert last.startswith("next:") and "poisson-trace" in last and "v7" in last
+    assert last.startswith("next:") and "poisson-trace" in last
+    assert lines[-2].startswith("In the command below, put v7 and the other version's run"), lines[-2]
 
 
 def test_ic13_the_summary_uses_none_of_the_ten_words(tmp_path: Path) -> None:

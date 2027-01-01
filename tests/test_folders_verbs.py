@@ -12,6 +12,7 @@ TF22-31).
 
 from __future__ import annotations
 
+import re
 import shlex
 import tempfile
 from pathlib import Path
@@ -254,7 +255,12 @@ def test_tf22_26_a_store_of_one_run_reads_as_that_run(tmp_path: Path) -> None:
     by_store = trace("where", CS_RUNS[1], "--store", one, "--event", "unresolved", "--plain")
     by_folder = trace("where", one, "--event", "unresolved", "--plain")
     assert by_store.code == 0, by_store.text
-    _same(by_store, by_folder, "plain")
+    # the sentence over the last command names the run by the words that reach it, here the folder
+    reached = f"In the command below, put {one} and the other version's run"
+    assert reached in by_folder.out, by_folder.out
+    put = re.search(r'In the command below, put ("[^"]+"|\S+) and the other version', by_store.out)
+    assert put, by_store.out
+    _same(by_store, Ran(by_folder.code, by_folder.out.replace(f"put {one} and", f"put {put[1]} and"), by_folder.err), "plain")
 
 
 # ---------- TF22-27: nothing is written that stays ----------

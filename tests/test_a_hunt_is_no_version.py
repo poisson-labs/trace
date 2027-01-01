@@ -96,8 +96,7 @@ def test_a_hunt_s_run_with_traces_is_offered_no_other_version(tmp_path: Path, fa
 def test_where_does_not_offer_a_sweep_the_hunt_s_run_before_it(tmp_path: Path) -> None:
     _store(tmp_path, [*HUNT, ("sweep", 5, {})])
     ran = _run(tmp_path, "where", "sweep", *EVENT)
-    assert _next(ran.out) == ("poisson-trace fix-check OLD NEW --store st --event failed --inputs all --max-mde X"
-                              "  # sweep is OLD or NEW")
+    assert _next(ran.out) == ("poisson-trace fix-check OLD NEW --store st --event failed --inputs all --max-mde X")
     assert "h-1" not in ran.out
 
 
@@ -139,11 +138,13 @@ def test_runs_offers_no_comparison_with_a_hunt_s_run(tmp_path: Path, runs: list[
 
 
 def test_two_runs_of_a_hunt_named_by_the_user_are_answered(tmp_path: Path) -> None:
+    """By name; ``previous`` and ``latest`` name no run, and are refused where they reach a hunt's."""
     _store(tmp_path, HUNT)
-    for pair, said in ((["h-1-control", "h-1-confirm-2"], "different  the new version failed more often"),
-                       (["previous", "latest"], "too small to tell  ")):
-        ran = _run(tmp_path, "fix-check", *pair, *EVENT, *SIZE.split())
-        assert ran.out.startswith(said), ran.out
+    ran = _run(tmp_path, "fix-check", "h-1-control", "h-1-confirm-2", *EVENT, *SIZE.split())
+    assert ran.out.startswith("different  the new version failed more often"), ran.out
+    with chdir(tmp_path):
+        ran = trace(["fix-check", "previous", "latest", *EVENT, *SIZE.split()])
+    assert (ran.code, ran.out) == (1, "") and "the two newest runs are a Break hunt's, not two versions" in ran.err, ran.text
 
 
 # ---------- the app's pickers ----------
