@@ -30,7 +30,7 @@ import re
 import shutil
 import sys
 from collections import Counter, deque
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -173,6 +173,8 @@ class Found:
     stores: list[FoundStore]
     files: list[FoundFile]
     stopped: bool  # the bound was reached
+    csvs: list[str] = field(default_factory=list)  # the CSV files no reader takes
+    sheets: list[str] = field(default_factory=list)  # the spreadsheets, which no reader takes
 
 
 def present_readers() -> dict[str, Callable[[Path], str | None]]:
@@ -201,6 +203,8 @@ def search(root: Path) -> Found:
     readers = present_readers()
     stores: dict[str, FoundStore] = {}
     files: list[FoundFile] = []
+    csvs: list[str] = []
+    sheets: list[str] = []
     queue: deque[tuple[Path, str, int]] = deque([(root, "", 0)])
     entries = candidates = 0
     stopped = False
@@ -247,10 +251,14 @@ def search(root: Path) -> Found:
                                     _joined(rel, entry.name), rel or ".", reader, said, modified
                                 )
                             )
+                        elif entry.name.lower().endswith((".csv", ".csv.gz")):
+                            csvs.append(_joined(rel, entry.name))
+                elif entry.is_file(follow_symlinks=False) and _is_sheet(entry.name):
+                    sheets.append(_joined(rel, entry.name))
             except OSError:
                 continue
     ordered = sorted(stores.values(), key=lambda s: (s.depth, s.path))
-    return Found(ordered, files, stopped)
+    return Found(ordered, files, stopped, csvs, sheets)
 
 
 def holds_results() -> bool | None:
@@ -287,7 +295,46 @@ def _read_by(
         said = looks_like(path)
         if said is not None:
             return name, said
-    return None
+    said = _table_in_capitals(path) if "table" in readers else None
+    return None if said is None else ("table", said)
+
+
+def _named_as(columns: Iterable[str], wanted: Sequence[str]) -> list[str]:
+    """The columns with one of the names looked for, each once: those spelled as the names are,
+    else those that differ only in their capitals, as a spreadsheet's ``Result`` does."""
+    held = list(dict.fromkeys(columns))
+    return [c for c in held if c in wanted] or [c for c in held if c.lower() in wanted]
+
+
+def _table_in_capitals(path: Path) -> str | None:
+    """What the listing says of a table whose outcome column is named in capitals, which the
+    table reader takes by its exact name and does not look for; None for any other file."""
+    from poisson_trace.ingest import tabular
+    from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+    try:
+        head = tabular.head_columns(path)
+    except OSError:
+        return None
+    if head is None:
+        return None
+    fmt, columns = head
+    named = _named_as(columns, OUTCOME_COLUMNS)
+    # a table with a column of the exact name that no reader takes was left for a reason
+    if not named or any(c in OUTCOME_COLUMNS or c in tabular.METRICS for c in columns):
+        return None
+    which = "column" if len(named) == 1 else "columns"
+    return f"a {tabular.SAYS[fmt]} table with the outcome {which} " + ", ".join(named)
+
+
+# the endings of the spreadsheets a folder of results may hold; no reader takes one
+_EXCEL = (".xlsx", ".xls", ".xlsm", ".xlsb")
+_SHEETS = (*_EXCEL, ".ods")
+
+
+def _is_sheet(name: str) -> bool:
+    """Whether a file is a spreadsheet, and not the lock Excel keeps beside an open one."""
+    return name.lower().endswith(_SHEETS) and not name.startswith(("~$", "."))
 
 
 def _run_of(store: Any, name: str) -> StoreRun | None:
@@ -388,7 +435,39 @@ def show(found: Found) -> Listed:
             look.err(f"    {n}) {f.path.ljust(width)}  {f.said}\n")
     if not found.stores and not found.files:
         look.err("  found no store and no result file a reader of this install reads\n")
+    if not found.stores:
+        _say_not_taken(found)
     return Listed(stores)
+
+
+def _few(paths: Sequence[str]) -> str:
+    """The first files by name, then how many more there are."""
+    if len(paths) <= NAMES_SHOWN:
+        return _and(paths)
+    return f"{', '.join(paths[:NAMES_SHOWN])} and {count(len(paths) - NAMES_SHOWN)} more"
+
+
+def _say_not_taken(found: Found) -> None:
+    """The files that may hold results and that init does not take, and what makes each one it
+    does: a CSV whose columns name no outcome, and a spreadsheet."""
+    from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+    if found.csvs:
+        look.err(
+            f"  not taken: {_few(found.csvs)}. init looks for a column named "
+            f"{_or(OUTCOME_COLUMNS)}, in capitals or not; for a column of another name, "
+            "see poisson-trace import table --help\n"
+        )
+    if found.sheets:
+        one = len(found.sheets) == 1
+        excel = all(s.lower().endswith(_EXCEL) for s in found.sheets)
+        what = ("an Excel file" if one else "Excel files") if excel else (
+            "a spreadsheet" if one else "spreadsheets"
+        )
+        look.err(
+            f"  not taken: {_few(found.sheets)}, {what}: save {'it' if one else 'each'} "
+            "as CSV, then run poisson-trace init --force\n"
+        )
 
 
 # ---------- the questions ----------
@@ -774,7 +853,9 @@ class _Tables:
             try:
                 fmt, gzipped = tabular.format_of(path)
                 raw, _ = tabular.read_bytes(path)
-                columns, rows = tabular.table(path, fmt, gzipped, raw, ())
+                columns, held = tabular.table(path, fmt, gzipped, raw, ())
+                # the import passes over the blank rows at a sheet's end, so no count holds them
+                rows, _ = tabular.without_blank_end(path, held)
             except (Refusal, OSError):
                 continue
             self.read.append((f.path, columns, rows))
@@ -793,7 +874,7 @@ class _Tables:
         """The one column every file has that is named as an outcome's is, as the listing says."""
         from poisson_trace.ingest.table import OUTCOME_COLUMNS
 
-        named = [c for c in self.columns if c in OUTCOME_COLUMNS]
+        named = _named_as(self.columns, OUTCOME_COLUMNS)
         return named[0] if len(named) == 1 else None
 
     def meant(self, answer: str) -> str:
@@ -820,7 +901,7 @@ class _Tables:
         if self.outcome_column() is not None:
             return None
         doubled = (c for _, held, _ in self.read for c in held if held.count(c) > 1)
-        column = next((c for c in doubled if c in OUTCOME_COLUMNS), None)
+        column = next(iter(_named_as(doubled, OUTCOME_COLUMNS)), None)
         return None if column is None else self.lacks(column)
 
     def cells(self, column: str) -> Counter[str]:
@@ -1341,7 +1422,8 @@ def _guessed(found: FoundFile) -> dict[str, Any]:
             head = _columns(path)
         except Exception:
             head = []
-        case = next((c for c in CASE_COLUMNS if c in head), "CASE")
+        cases = _named_as(head, CASE_COLUMNS)
+        case = min(cases, key=lambda c: CASE_COLUMNS.index(c.lower()), default="CASE")
         if found.reader == "ragas":
             from poisson_trace.ingest.tabular import METRICS
 
@@ -1354,7 +1436,7 @@ def _guessed(found: FoundFile) -> dict[str, Any]:
             }
         from poisson_trace.ingest.table import OUTCOME_COLUMNS
 
-        outcomes = [c for c in dict.fromkeys(head) if c in OUTCOME_COLUMNS]
+        outcomes = _named_as(head, OUTCOME_COLUMNS)
         column = outcomes[0] if len(outcomes) == 1 else "OUTCOME"
         failed = _failure_values(path, column) if column != "OUTCOME" else []
         return {
@@ -1413,7 +1495,7 @@ def _failure_values(path: Path, column: str) -> list[str]:
         )
     except Exception:
         return []
-    return [v for v in _outcome_order(cells) if v not in _NO_FAILURE]
+    return [v for v in _outcome_order(cells) if v.lower() not in _NO_FAILURE]
 
 
 def _deepeval_guess(path: Path) -> dict[str, Any]:

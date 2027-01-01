@@ -178,9 +178,10 @@ between the runs; the version and the hour changed together.
 ## From `poisson-trace init`
 
 `poisson-trace init`, run in a folder with no Prove store under it, lists the tables that look
-like results (a `.csv`, `.jsonl` or `.json` file with a column named exactly `outcome`,
-`passed`, `result` or `status` within its first 4 KB, and no column named like a Ragas metric;
-a `.json` file is a list of rows) and offers to import them. It asks the import's questions in
+like results (a `.csv`, `.jsonl` or `.json` file with a column named `outcome`, `passed`,
+`result` or `status`, in capitals or not, within its first 4 KB, and no column named like a Ragas
+metric; a `.json` file is a list of rows) and offers to import them. Where it finds no store it
+names a CSV that has no such column, and a spreadsheet, which you save as CSV first. It asks the import's questions in
 the order of its flags: the case column, the outcome column, and the values that mean a
 failure, separated by commas. It lists the columns at each column question and offers the
 outcome column it found as the default, and an answer that is not in the files is asked for
