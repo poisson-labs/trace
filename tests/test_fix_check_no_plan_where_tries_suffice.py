@@ -74,10 +74,16 @@ def test_a_rise_that_still_fits(tmp_path: Path) -> None:
     assert said["last"] == f"next: {CHANGES}"
 
 
-@pytest.mark.parametrize("by", [-1, 1], ids=["drop", "rise"])
-def test_where_tries_are_short_the_plan_stands(tmp_path: Path, by: int) -> None:
+@pytest.mark.parametrize(
+    ("by", "first"),
+    [(-1, "too few tries to see a 10-point drop"),
+     (1, "too few tries to see a 10-point drop by Trace's rule; a drop that size does not fit the results")],
+    ids=["drop", "rise"],
+)
+def test_where_tries_are_short_the_plan_stands(tmp_path: Path, by: int, first: str) -> None:
     """The same runs asked for a smaller change: the limit is over it, and both give the plan."""
     said = _report(tmp_path, [3] * INPUTS, _moved(by, 13), "0.1")
     assert said["guidance"].startswith("- tries: ")
+    assert said["first"] == f"too small to tell  {first}"
     assert "un each version " in said["next"] and " times on each of these 20 inputs" in said["next"], said["next"]
     assert CHANGES not in said["last"]

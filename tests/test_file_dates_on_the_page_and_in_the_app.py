@@ -195,3 +195,25 @@ def test_the_imports_leave_the_tool_out_where_a_marked_row_would_be_cut(tmp_path
     assert "deepeval" not in narrow, narrow
     (wide,) = [r for r in _screen(folder, SCREENS["imports"], (120, 40)) if MINUTE in r]
     assert " deepeval " in wide and wide.endswith("complete"), wide
+
+
+def test_a_table_leaves_its_spare_column_out_only_where_it_does_not_fit() -> None:
+    """The home's table at its widest: a fix check, its longest verdict and a run of 10,000 rows
+    whose start is marked. 80 columns hold it without the rows."""
+    from poisson_trace._app import Column, _lay_within
+
+    names = ("kind", "name", "result", "rows", "id", "saved or started")
+    columns = [Column(n, cut=n == "name", wide=n == "id", right=n == "rows") for n in names]
+
+    def laid(rows: str) -> tuple[str, list[str]]:
+        cells = [
+            ["fix-check", "a-run-with-a-name and-another-name", "no significant difference", "", "i", MINUTE],
+            ["run", "a-run-with-a-name", "complete", rows, "i", f"{MINUTE} (file)"],
+        ]
+        header, lines = _lay_within(columns, cells, 80, "rows")
+        return header.text, [line.text for line in lines]
+
+    for rows, kept in (("10", True), ("10,000", False)):
+        header, lines = laid(rows)
+        assert ("rows" in header.split()) is kept, (rows, header)
+        assert all(len(line) <= 80 for line in lines) and lines[1].endswith(f"{MINUTE} (file)"), lines

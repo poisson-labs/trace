@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from app_support import SNAP, drive
+from app_support import SNAP, Resize, drive
 from setup_support import config_of, outcome_runs, scratch_home, work  # noqa: F401
 
 LONG = "a-rather-long-folder-name-for-the-results-of-the-nightly-evaluation-of-the-order-desk-agent"
@@ -33,3 +33,13 @@ def test_a_path_that_fits_is_whole(tmp_path: Path) -> None:
     outcome_runs(folder / "results/store", [["ok", "unsolved"], ["ok", "ok"]])
     header = drive(folder, ["r", SNAP], size=(80, 24), store="results/store").grids[-1].rows[0].rstrip()
     assert header.startswith("poisson-trace · runs") and header.endswith("  results/store") and "…" not in header, header
+
+
+def test_a_wider_window_shows_more_of_the_path(tmp_path: Path) -> None:
+    """The cut is the window's, not the app's: at 160 columns the same path is whole."""
+    folder = work(tmp_path)
+    store = f"{LONG}/store"
+    outcome_runs(folder / store, [["ok", "unsolved"], ["ok", "ok"]])
+    narrow, wide = drive(folder, ["r", SNAP, Resize(160, 24), SNAP], size=(80, 24), store=store).grids
+    assert "…" in narrow.rows[0] and store not in narrow.rows[0], narrow.rows[0]
+    assert wide.rows[0].rstrip().endswith(f" {store}"), wide.rows[0]
