@@ -1453,12 +1453,12 @@ def _promptfoo_guess(path: Path) -> dict[str, Any]:
     """A promptfoo file's prompt (PROMPT when it holds several: one import is one of them) and
     its case: a test variable named as a case column is, in every result, else the test's
     position."""
-    from poisson_trace.ingest.otel_files import loads
+    from poisson_trace.ingest.otel_files import json_lines, loads
 
     try:
         if path.name.lower().endswith(".jsonl"):
             text = path.read_bytes().decode("utf-8")
-            results = [loads(line) for line in text.splitlines() if line.strip()]
+            results = [loads(line) for _, line in json_lines(text)]
         else:
             results = loads(path.read_bytes().decode("utf-8"))["results"]["results"]
         prompts = {r.get("promptIdx") for r in results}
