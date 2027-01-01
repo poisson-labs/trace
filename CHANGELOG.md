@@ -68,6 +68,31 @@
 - **No printed command ends in a `#` comment.** zsh reads no comment at its prompt, so the line
   ended in an error about the words after the `#`. What `OLDER`, `NEWER`, `OLD` and `NEW` stand for
   is said in the sentence above the command.
+- **Two exports of Poisson Tasks are compared on the jobs both runs judged.** Where a check broke, a
+  job has no outcome in one run and keeps one in the other, and `fix-check` and `changes` counted it
+  for the run that had it. A new version could read as `different` when nothing had changed. Where
+  the two runs hold the same jobs, as one export writes them, such a job is left out of both, and one
+  line says how many and in which run they were lost; under `--json` it is a note. Any other two runs
+  are compared as before. A verdict saved by an earlier version keeps the numbers it had.
+- **Two conversations of a file are told apart where they could be stored under one id**, and so are
+  two cases. An id that an earlier import holds still finds its conversation, and `conversation`
+  refuses an id that could mean more than one.
+- **A JSON Lines file may hold any character JSON allows in a string.** A line separator (U+2028) in
+  a message made the LangSmith, Braintrust, Weave, promptfoo and OpenAI Evals readers refuse the
+  file as broken JSON, and `init` pass over a promptfoo one.
+- **Ctrl-C while `ui` or a save rebuilds a store's pages leaves the earlier pages in place.** Pressed
+  at one moment of the rebuild, it left the store with none.
+- **`where --scenario` offers a comparison that runs** where the two runs share no input of the
+  scenario: of the whole runs.
+- **`compare` repeats `--max-mde-hr` as it was typed** in the command it says to run next. It was
+  rounded to six digits, so 1.000001 went on as 1, which is refused. `init` names a size it refuses
+  with every digit too.
+- **Ctrl-C at the end of an import no longer writes the log's last line twice.**
+- **`conversation` and the LangSmith import pass over a message part whose type is no text**, which
+  ended them in an unexpected failure.
+- **A time past the end of the calendar no longer ends an import in an unexpected failure.** A time
+  in the year 1 or 9999 can fall outside it in UTC. promptfoo, Inspect and OpenAI Evals say that it
+  is not a time, and the other readers pass over it.
 
 ## 0.8.0 — 2026-12-31
 
