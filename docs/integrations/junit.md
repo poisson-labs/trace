@@ -117,9 +117,9 @@ ok  wrote run replay-a to ./store: 656 rows, 164 cases, 4 repeats each; 569 pass
 - test cases with a failure: 86
 - test cases with an error: 1
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put replay-a and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # replay-a is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 <!-- command -->

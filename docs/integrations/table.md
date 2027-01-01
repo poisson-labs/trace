@@ -130,9 +130,9 @@ ok  wrote run humaneval-a to ./store: 10,496 rows, 328 cases, 32 repeats each; 9
 - rows with no outcome: 0
 - the outcome column's values: "passed" 9,158 rows (counted as passed) · "failed_assertion" 1,330 rows (counted as failed) · "crashed" 8 rows (counted as failed)
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put humaneval-a and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # humaneval-a is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 <!-- command -->

@@ -312,10 +312,10 @@ def _following(
     if pair is None:
         form_line = look.command("poisson-trace", "fix-check", "OLD", "NEW", *asked)
         return (
-            f"{form_line} --max-mde X  # {written.run} is OLD or NEW",
-            "In the command below, OLD and NEW are this run and the other version's run, "
-            "imported into the same store, the older version first. X is the largest limit of "
-            "detection you accept, as a share: 0.05 is five points.",
+            f"{form_line} --max-mde X",
+            f"In the command below, put {look.word(written.run)} and the other version's run, "
+            "imported into the same store, in place of OLD and NEW, the older one first. X is the "
+            "largest limit of detection you accept, as a share: 0.05 is five points.",
             False,
             False,
         )
@@ -323,7 +323,9 @@ def _following(
     said = index.order_words(*pair)
     return (
         index.comparison("fix-check", *pair, *asked, *look.size_words("fix-check", settings)),
-        said or f"The command below compares {older} with {newer}, the version that ran later.",
+        said
+        or f"The command below compares {older} with {newer}, the version that ran later. If you "
+        "know that order is wrong, swap the two names.",
         True,
         said is not None,
     )

@@ -69,7 +69,7 @@ def unordered(
     NEWER in place of each reserved word, so that it cannot be run the wrong way round as it
     stands; ``argv`` is the verb and its words as typed (the command line's) or as rebuilt
     from the call (the API's), ``valued`` the options that take a value."""
-    from poisson_trace.names import PLACEHOLDERS, in_your_order
+    from poisson_trace.names import PLACEHOLDERS
 
     words: list[str] = []
     replaced: list[str] = []
@@ -95,13 +95,8 @@ def unordered(
         i += 1
     if not replaced:
         return str(e.sentence(two=False)), (str(e.listing),)
-    if len(replaced) == 2:
-        said = in_your_order(e.runs)
-    else:
-        runs = " and ".join(f'"{r}"' for r in e.runs)
-        said = f"{replaced[0]} is one of {runs}, as you know them"
-    line = look.command("poisson-trace", *words) + f"  # {said}"
-    return str(e.sentence(two=True)), (line, str(e.listing))
+    line = look.command("poisson-trace", *words)
+    return str(e.sentence(two=True, places=replaced)), (line, str(e.listing))
 
 
 def typed_option(word: str) -> str:
@@ -830,6 +825,13 @@ def _said(verdict: str, sentence: str, report: str, following: str, *details: st
     written, what was saved), a blank line, the report and the next command."""
     head = f"{verdict}  {sentence}\n" + "".join(f"{line}\n" for line in details)
     return f"{head}\n{report}\nnext: {following}\n"
+
+
+# what import and where say of OLD, NEW and X in the form they print for one run
+_OTHER_VERSION = (
+    "and the other version's run in place of OLD and NEW, the older one first. X is the largest "
+    "limit of detection you accept, as a share: 0.05 is five points."
+)
 
 
 def _above_next(c: Counted) -> str:
@@ -2761,7 +2763,11 @@ def where(ns: argparse.Namespace) -> Counted:
     )
     # compare reads the traces of both runs
     both_traced = traced and others is not None and _traced(others)
-    order = None if pair is None else index.order_words(*pair)
+    unsure = None if pair is None else index.order_words(*pair)
+    # what the words that stand for runs in the command under it are, where it holds any
+    order = unsure
+    if pair is None and not run.hunt:
+        order = f"In the command below, put {this} {_OTHER_VERSION}"
     if order is not None:
         ns.notes.append(order)
     asked = ("--inputs", "all", "--max-mde", "X")
@@ -2770,7 +2776,7 @@ def where(ns: argparse.Namespace) -> Counted:
         following = look.command("poisson-trace", "fix-check", "--help")
     elif pair is None:
         # the form of the command, for the version still to run, as an import ends on
-        following = f"{unpaired}  # {this} is OLD or NEW"
+        following = unpaired
     elif both_traced:
         size = look.size_words("compare", ns.settings)
         following = _next_pair(index, "compare", pair, ns, *size, whole=whole)
@@ -2794,12 +2800,17 @@ def where(ns: argparse.Namespace) -> Counted:
             None
             if pair is None
             else "The other run"
-            if order is not None
+            if unsure is not None
             else "The run before this one"
             if pair[1].run_id == run.run_id
             else "The run after this one"
         ),
         hunt=run.hunt,
+        places=(
+            None
+            if unsure is None or pair is None
+            else sorted(look.word(index.word_for(r)) for r in pair)
+        ),
         passing=look.command(
             "poisson-trace",
             "where",

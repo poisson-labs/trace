@@ -75,11 +75,19 @@ class Unordered(look.Refused):
         self.listing = listing
         super().__init__(self.sentence(two=False), listing)
 
-    def sentence(self, *, two: bool) -> str:
-        """The refusal: the cause, and what the user can do, for a verb of one run or two."""
+    def sentence(self, *, two: bool, places: Sequence[str] = ()) -> str:
+        """The refusal: the cause, and what the user can do, for a verb of one run or two.
+        ``places`` are the words that stand for runs in the command under it: the sentence says
+        which runs they are, so that the command itself holds nothing but the command."""
         if two:
-            means = "so Trace cannot tell which is the older version; you can: give the two by "
-            means += "name, the older version first"
+            means = "so Trace cannot tell which is the older version; you can: "
+            if len(places) == 2:
+                which = "the two names" if len(self.runs) == 2 else "two of the names"
+                means += f"put {which} in place of {' and '.join(places)}, the older version first"
+            elif places:
+                means += f"put the name of the one you mean in place of {places[0]}"
+            else:
+                means += "give the two by name, the older version first"
         else:
             means = (
                 f"so Trace cannot tell which run {self.word} means; you can: give the run you "
@@ -104,30 +112,24 @@ PLACEHOLDERS = ("OLDER", "NEWER")
 
 
 def cannot_tell(a: str, b: str) -> str:
-    """The sentence over a command that compares two runs whose order is not known. The two come
-    sorted, since the order they are listed in says nothing of which ran first."""
+    """The sentence over a command that compares two runs whose order is not known: which runs
+    OLDER and NEWER stand for. It is a line of its own, never the end of the command: a ``#`` typed
+    at zsh's prompt starts no comment. The two come sorted, since the order they are listed in says
+    nothing of which ran first."""
     first, second = (look.word(w) for w in sorted((a, b)))
-    return f"Trace can't tell which of {first} and {second} is older: put the older one first."
-
-
-def in_your_order(runs: Iterable[str]) -> str:
-    """What stands after a command that holds OLDER and NEWER: which runs they are. A shell at a
-    prompt may read these words, so a name it would act on is escaped."""
-    said = ((w, escaped_word(w)) for w in runs)
-    return "OLDER and NEWER are {}, in the order you know".format(
-        " and ".join(f'"{w}"' if w == shown else shown for w, shown in said)
+    return (
+        f"Trace can't tell which of {first} and {second} is older: put them in place of "
+        f"{' and '.join(PLACEHOLDERS)}, the older one first."
     )
 
 
 def comparison(verb: str, older: str, newer: str, known: bool, *rest: str) -> str:
     """The command that compares two runs, for every place that prints one Trace chose: the two
     by the words that reach them, the older first; where the order is not ``known``, OLDER and
-    NEWER in their place and what they are beside it, so that run as it stands it stops with an
-    error and never answers the wrong way round."""
-    if known:
-        return look.command("poisson-trace", verb, look.word(older), look.word(newer), *rest)
-    line = look.command("poisson-trace", verb, *PLACEHOLDERS, *rest)
-    return f"{line}  # {in_your_order(sorted((older, newer)))}"
+    NEWER in their place (``cannot_tell`` says over it which runs they are), so that run as it
+    stands it stops with an error and never answers the wrong way round."""
+    runs = (look.word(older), look.word(newer)) if known else PLACEHOLDERS
+    return look.command("poisson-trace", verb, *runs, *rest)
 
 
 # ---------- a name alone ----------
