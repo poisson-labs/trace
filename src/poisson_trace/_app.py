@@ -182,19 +182,21 @@ def _when(iso: str) -> str:
     return f"{iso[:10]} {iso[11:16]}" if len(iso) >= 16 and iso[10] == "T" else iso
 
 
-def _home_next(ready: str | None, listed: str | None) -> tuple[str | None, str]:
+def _home_next(
+    ready: str | None, listed: str | None, notes: Sequence[str]
+) -> tuple[str | None, str]:
     """The home's next command, and what stands beside it. The home lists the runs itself, so where
     the setup check ends on ``runs`` and ``runs`` on a comparison of two of them, it gives the
-    comparison; the words after a command's ``#`` get a line of their own, so that the command
-    stays on one."""
+    comparison. Where that one holds OLDER and NEWER, the note that says which runs they are gets
+    a line of its own under it."""
     chosen = ready
     if ready is not None and ready.startswith("poisson-trace runs") and listed is not None:
         compares = listed.startswith(("poisson-trace fix-check ", "poisson-trace compare "))
         chosen = listed if compares and not listed.endswith("--help") else ready
     if chosen is None:
         return None, ""
-    command, _, said = chosen.partition("  # ")
-    return command, said
+    said = (n for n in notes if "OLDER and NEWER" in n) if " OLDER NEWER " in chosen else iter(())
+    return chosen, next(said, "")
 
 
 def _runs_of(v: core.SavedVerdict) -> str:
@@ -738,7 +740,9 @@ class TraceApp(Shell):
         stores_words = config_line.partition(": ")[2].split(", failures")[0] or config_line
 
         def layout(width: int) -> None:
-            following, order = _home_next(doctor.next, listed.next)
+            following, order = _home_next(
+                doctor.next, listed.next, (*doctor.notes, *listed.notes)
+            )
             details = [
                 Detail("stores", stores_words),
                 Detail("failures", ", ".join(self.events()) or "none"),

@@ -23,7 +23,7 @@ import os
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -69,7 +69,7 @@ def unordered(
     NEWER in place of each reserved word, so that it cannot be run the wrong way round as it
     stands; ``argv`` is the verb and its words as typed (the command line's) or as rebuilt
     from the call (the API's), ``valued`` the options that take a value."""
-    from poisson_trace.names import PLACEHOLDERS, in_your_order
+    from poisson_trace.names import PLACEHOLDERS
 
     words: list[str] = []
     replaced: list[str] = []
@@ -95,13 +95,8 @@ def unordered(
         i += 1
     if not replaced:
         return str(e.sentence(two=False)), (str(e.listing),)
-    if len(replaced) == 2:
-        said = in_your_order(e.runs)
-    else:
-        runs = " and ".join(f'"{r}"' for r in e.runs)
-        said = f"{replaced[0]} is one of {runs}, as you know them"
-    line = look.command("poisson-trace", *words) + f"  # {said}"
-    return str(e.sentence(two=True)), (line, str(e.listing))
+    line = look.command("poisson-trace", *words)
+    return str(e.sentence(two=True, places=replaced)), (line, str(e.listing))
 
 
 def typed_option(word: str) -> str:
@@ -116,11 +111,43 @@ def by_start(word: str) -> bool:
     return text in ("latest", "previous") or text.startswith(("latest:", "previous:"))
 
 
-def _set_up(held: Any) -> str:
-    """The step that gives a verb its store, as doctor names it."""
-    from poisson_trace.doctor import config_step
+class UnknownEvent(_Refusal):
+    """Failure words the runs neither carry nor declare. ``right`` is what the runs' own records
+    say a failure is, empty where they say nothing; the next command is the one given with those in
+    place of every ``--event`` (``with_events``), built from the words the caller has."""
 
-    return config_step(held)
+    def __init__(self, missing: Sequence[str], carry: str, present: Collection[str],
+                 right: Sequence[str]) -> None:
+        self.right = tuple(right)
+        super().__init__(
+            f"unknown event {', '.join(missing)}; {carry} the outcomes: "
+            f"{', '.join(sorted(present)) or 'none'}"
+        )
+
+
+def with_events(argv: Sequence[str], valued: Collection[str], events: Sequence[str]) -> str:
+    """The command given, its ``--event`` options replaced by one for each of ``events``; ``argv``
+    and ``valued`` as ``unordered`` takes them."""
+    words: list[str] = []
+    place: int | None = None
+    i = 0
+    while i < len(argv):
+        word = argv[i]
+        flag, joined, _ = word.partition("=")
+        takes = not joined and word in valued and i + 1 < len(argv)
+        # a call from Python gives an option and its value as one word
+        if flag == "--event" or word.startswith("--event "):
+            place = len(words) if place is None else place
+        elif word.startswith("-") and word != "-":
+            words.append(typed_option(word))
+            if takes:
+                words.append(look.word(argv[i + 1]))
+        else:
+            words.append(look.word(word))
+        i += 2 if takes else 1
+    at = len(words) if place is None else place
+    words[at:at] = [look.option("--event", e) for e in events]
+    return look.command("poisson-trace", *words)
 
 
 def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
@@ -150,8 +177,11 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
         ns.store = held.named[ns.store]
     elif ns.store is None and held is not None:
         ns.store = held.store
+    ns.events_from = None  # the config file the failures came from, when no flag gave them
+    ns.passed_over = None  # the line that names the config's failure words these runs do not have
     if hasattr(ns, "event") and ns.event is None and held is not None and held.events is not None:
         ns.event = list(held.events)
+        ns.events_from = held.shown
     flags = []
     if ns.store is None and not folders:
         flags.append("--store")
@@ -165,9 +195,16 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
             why = f"{held.shown} gives no " + " and no ".join(
                 said[f].removeprefix("a ").removeprefix("the ") for f in flags
             )
+        following = f"poisson-trace {ns.verb} --help"
+        if "--store" in flags:
+            from poisson_trace.doctor import results_step
+
+            following, empty = results_step(held)
+            if empty:
+                why += ", and there are no results in this folder yet"
         raise look.Usage(
             f"{' and '.join(flags)} {'is' if len(flags) == 1 else 'are'} required: {why}",
-            _set_up(held) if "--store" in flags else f"poisson-trace {ns.verb} --help",
+            following,
         )
     if held is not None:
         if ns.verb == "compare" and ns.max_mde_hr is None:
@@ -703,7 +740,9 @@ def _store_shown(ns: argparse.Namespace) -> Any:
 
 
 def _two(index: Any, first: str, second: str, labels: tuple[str, str]) -> tuple[Any, Any]:
-    """The two runs two words reach, refused when they are one run."""
+    """The two runs two words reach, refused when they are one run, and where latest or previous
+    reaches a Break hunt's run, which is no version."""
+    index.versions((first, second))
     a, b = index.resolve(first), index.resolve(second)
     if a.run_id == b.run_id:
         raise _Refusal(
@@ -830,6 +869,13 @@ def _said(verdict: str, sentence: str, report: str, following: str, *details: st
     written, what was saved), a blank line, the report and the next command."""
     head = f"{verdict}  {sentence}\n" + "".join(f"{line}\n" for line in details)
     return f"{head}\n{report}\nnext: {following}\n"
+
+
+# what import and where say of OLD, NEW and X in the form they print for one run
+_OTHER_VERSION = (
+    "and the other version's run in place of OLD and NEW, the older one first. X is the largest "
+    "limit of detection you accept, as a share: 0.05 is five points."
+)
 
 
 def _above_next(c: Counted) -> str:
@@ -2020,7 +2066,8 @@ def _arm_runs(c: Counted) -> list[tuple[str, Any]]:
 
 def _ahead(c: Counted) -> list[str]:
     """The notes a save puts first: the rows left out, and the scenario read."""
-    return [line for line in (_once_line(c.ns), c.scenario_line) if line is not None]
+    said = (_once_line(c.ns), c.ns.passed_over, c.scenario_line)
+    return [line for line in said if line is not None]
 
 
 def _added(c: Counted) -> tuple[dict[str, Any], list[str]]:
@@ -2291,6 +2338,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     again: dict[str, int] = {}
     held_outcomes: dict[str, frozenset[str]] = {}
     held_declared: dict[str, frozenset[str]] = {}
+    records: list[tuple[Any, Any]] = []
     read: list[Any] = []
     for run in listed:
         try:
@@ -2316,6 +2364,7 @@ def runs(ns: argparse.Namespace) -> Listed:
                 # a manifest that cannot be read declares nothing; the run still lists
                 manifest = None
             held_declared[run.run_id] = _declared(manifest)
+            records.append((run, manifest))
             declared.update(held_declared[run.run_id])
         rows.append(
             {
@@ -2334,9 +2383,8 @@ def runs(ns: argparse.Namespace) -> Listed:
         )
     missing = [e for e in events if e not in carried and e not in declared]
     if listed and len(missing) == len(events) and events:
-        raise _Refusal(
-            f"unknown event {', '.join(missing)}; the runs listed carry the outcomes: "
-            f"{', '.join(sorted(carried)) or 'none'}"
+        raise UnknownEvent(
+            missing, "the runs listed carry", carried, _declared_failures(records)
         )
     yours = portable.isum(1 for r in index.runs if r.named_by == "you")
     total = len(index.runs)
@@ -2608,9 +2656,9 @@ def where(ns: argparse.Namespace) -> Counted:
     run = index.resolve(ns.run)
     manifest, frame, tally = _load(store, run, ns)
     this = look.word(index.word_for(run))
-    events = frozenset(ns.event)
     # the outcomes --event is checked against: the whole run's, a scenario or not
     present = _outcomes(frame)
+    events = _take_events(ns, [(frame, manifest)])
     run_frame = frame
     chosen: dict[str, Any] | None = None
     scenario_line = event_line = None
@@ -2630,9 +2678,8 @@ def where(ns: argparse.Namespace) -> Counted:
         )
     missing = sorted(events - present - _declared(manifest) - ns.known_events)
     if missing:
-        raise _Refusal(
-            f"unknown event {', '.join(missing)}; the run carries the outcomes: "
-            f"{', '.join(sorted(present)) or 'none'}"
+        raise UnknownEvent(
+            missing, "the run carries", present, _declared_failures([(run, manifest)])
         )
     if chosen is not None:
         # an event the run carries and the scenario does not is a fact about the scenario; an
@@ -2761,7 +2808,11 @@ def where(ns: argparse.Namespace) -> Counted:
     )
     # compare reads the traces of both runs
     both_traced = traced and others is not None and _traced(others)
-    order = None if pair is None else index.order_words(*pair)
+    unsure = None if pair is None else index.order_words(*pair)
+    # what the words that stand for runs in the command under it are, where it holds any
+    order = unsure
+    if pair is None and not run.hunt:
+        order = f"In the command below, put {this} {_OTHER_VERSION}"
     if order is not None:
         ns.notes.append(order)
     asked = ("--inputs", "all", "--max-mde", "X")
@@ -2770,7 +2821,7 @@ def where(ns: argparse.Namespace) -> Counted:
         following = look.command("poisson-trace", "fix-check", "--help")
     elif pair is None:
         # the form of the command, for the version still to run, as an import ends on
-        following = f"{unpaired}  # {this} is OLD or NEW"
+        following = unpaired
     elif both_traced:
         size = look.size_words("compare", ns.settings)
         following = _next_pair(index, "compare", pair, ns, *size, whole=whole)
@@ -2794,12 +2845,17 @@ def where(ns: argparse.Namespace) -> Counted:
             None
             if pair is None
             else "The other run"
-            if order is not None
+            if unsure is not None
             else "The run before this one"
             if pair[1].run_id == run.run_id
             else "The run after this one"
         ),
         hunt=run.hunt,
+        places=(
+            None
+            if unsure is None or pair is None
+            else sorted(look.word(index.word_for(r)) for r in pair)
+        ),
         passing=look.command(
             "poisson-trace",
             "where",
@@ -2979,13 +3035,13 @@ def compare(ns: argparse.Namespace) -> Counted:
             "fix-check compares the runs by their outcomes",
             _next(index, "fix-check", (run_a, run_b), ns, "--inputs", "all"),
         )
-    events = frozenset(ns.event)
     present = out_a | out_b
+    events = _take_events(ns, [(frame_a, manifest_a), (frame_b, manifest_b)])
     missing = sorted(events - present - _declared(manifest_a) - _declared(manifest_b))
     if missing:
-        raise _Refusal(
-            f"unknown event {', '.join(missing)}; the runs carry the outcomes: "
-            f"{', '.join(sorted(present)) or 'none'}"
+        raise UnknownEvent(
+            missing, "the runs carry", present,
+            _declared_failures([(run_a, manifest_a), (run_b, manifest_b)]),
         )
     if chosen is not None:
         # which side carries an event is said of the scenario's conversations
@@ -3419,6 +3475,63 @@ def _by_input(frame: Any, events: frozenset[str]) -> dict[str, _Input]:
     return arm
 
 
+def _declared_failures(runs: Iterable[tuple[Any, Any]]) -> list[str]:
+    """What the records of runs say a failure is: each failure word a run declares, and the
+    import's own word for a run Trace imported, whose record declares none. The run's other
+    outcomes are never guessed at."""
+    from poisson_trace.ingest.cut import MISSED
+
+    found: list[str] = []
+    for run, manifest in runs:
+        declared = getattr(getattr(manifest, "declared", None), "failures", None) or ()
+        found += [w for w in declared if isinstance(w, str)]
+        if not declared and run.imported:
+            found.append(MISSED)
+    return list(dict.fromkeys(found))
+
+
+def _accounted_for(outcomes: Collection[str], manifest: Any, events: Collection[str]) -> bool:
+    """Whether what every outcome a run carries means is known, with ``events`` the failures
+    counted: it is one of them, the run declares it a success, or the run declares it neither way
+    and its name is a word for success."""
+    from poisson_trace.setup import NO_FAILURE
+
+    said = getattr(manifest, "declared", None)
+    fails, succeeds = (
+        frozenset(getattr(said, field, None) or ()) for field in ("failures", "successes")
+    )
+    return all(
+        o in events or o in succeeds or (o not in fails and o in NO_FAILURE) for o in outcomes
+    )
+
+
+def _take_events(ns: argparse.Namespace, runs: Sequence[tuple[Any, Any]]) -> frozenset[str]:
+    """The failures to count in ``runs``, each a frame and its manifest, as a set. One
+    ``trace.toml`` serves every run of a store, and the runs of two tools may call a failure by
+    two words, so of the config's words those the chosen runs carry or declare are taken, and the
+    others are passed over and named. Only where every outcome the runs carry is accounted for:
+    one that is not may be the failure a misspelt word meant, and leaving it out could turn the
+    verdict round. There, and where the runs have none of the words, nothing is passed over and
+    the verb refuses. A word given by ``--event`` is never passed over."""
+    if ns.events_from is not None:
+        held = [({o for o in _outcomes(f) if not _no_value(o)}, m) for f, m in runs]
+        known = ns.known_events.union(*(carried | _declared(m) for carried, m in held))
+        taken = [e for e in ns.event if e in known]
+        passed = [e for e in ns.event if e not in known]
+        if passed and taken and all(_accounted_for(c, m, taken) for c, m in held):
+            ns.event = taken
+            one = len(passed) == 1
+            whose = "this run does not carry or declare" if len(runs) == 1 else (
+                "neither run carries or declares"
+            )
+            ns.passed_over = (
+                f"passes over {look.listed([look.word(e) for e in passed])}, "
+                f"{'a failure' if one else 'failures'} in {ns.events_from} that {whose}"
+            )
+            ns.notes.append(ns.passed_over)
+    return frozenset(ns.event)
+
+
 def _declared_repeats(manifest: Any) -> int | None:
     environment = manifest.environment
     sweep = environment.get("sweep") if isinstance(environment, Mapping) else None
@@ -3465,6 +3578,7 @@ def _check_events(
     first: str,
     second: str,
     declared: frozenset[str] = frozenset(),
+    right: Sequence[str] = (),
 ) -> list[str]:
     """The rule for event names: a name neither run carries nor declares is refused; a name one
     run carries is allowed, and noted; a name a run declares and neither carries is allowed,
@@ -3473,10 +3587,7 @@ def _check_events(
     present = {o for o in out_a | out_b if not _no_value(o)}
     missing = sorted(events - present - declared)
     if missing:
-        raise _Refusal(
-            f"unknown event {', '.join(missing)}; the runs carry the outcomes: "
-            f"{', '.join(sorted(present)) or 'none'}"
-        )
+        raise UnknownEvent(missing, "the runs carry", present, right)
     return [
         f"event {e}: carried by the {first if e in out_a else second} run only"
         if e in present
@@ -3491,6 +3602,7 @@ def _check_fix_events(
     frame_old: Any,
     frame_new: Any,
     declared: frozenset[str] = frozenset(),
+    right: Sequence[str] = (),
 ) -> list[str]:
     """The fix check's rule for a name neither run carries. Where every outcome
     the two runs carry is a word for success, no run failed under any name, and the fix check
@@ -3503,7 +3615,7 @@ def _check_fix_events(
     present = {o for o in out_old | out_new if not _no_value(o)}
     missing = sorted(events - present - declared)
     if not missing or not all(o in SUCCESS_WORDS for o in present):
-        return _check_events(events, frame_old, frame_new, "old", "new", declared)
+        return _check_events(events, frame_old, frame_new, "old", "new", declared, right)
     carried = _check_events(events - set(missing), frame_old, frame_new, "old", "new", declared)
     return sorted([*carried, *(f"event {e}: carried by neither run" for e in missing)])
 
@@ -3595,6 +3707,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
 
     ns.measures = ns.measures or bool(ns.max_change)
     store, index = _named(ns)
+    index.versions(w for w in (ns.old, ns.new, ns.failing_from) if w is not None)
     run_old, run_new = _two(index, ns.old, ns.new, ("OLD", "NEW"))
     selecting = None if ns.failing_from is None else index.resolve(ns.failing_from)
     for arm, run in (("old", run_old), ("new", run_new)):
@@ -3612,8 +3725,18 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("old", run_old), ("new", run_new)], events)
         frame_old = _filled(frame_old, signals[0]["old"], signals[1]["old"], events)
         frame_new = _filled(frame_new, signals[0]["new"], signals[1]["new"], events)
+    from poisson_trace.setup import SUCCESS_WORDS
+
+    carried = {o for o in _outcomes(frame_old) | _outcomes(frame_new) if not _no_value(o)}
+    if not all(o in SUCCESS_WORDS for o in carried):
+        # where no try failed under any name, every word given is answered and noted instead
+        events = _take_events(ns, [(frame_old, manifest_old), (frame_new, manifest_new)])
     notes = _check_fix_events(
-        events, frame_old, frame_new, _declared(manifest_old) | _declared(manifest_new)
+        events,
+        frame_old,
+        frame_new,
+        _declared(manifest_old) | _declared(manifest_new),
+        _declared_failures([(run_old, manifest_old), (run_new, manifest_new)]),
     )
     arm_old, arm_new = _by_input(frame_old, events), _by_input(frame_new, events)
     if selecting is not None:
@@ -4038,8 +4161,15 @@ def changes(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], events)
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], events)
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], events)
+    events = _take_events(ns, [(frame_a, manifest_a), (frame_b, manifest_b)])
     notes = _check_events(
-        events, frame_a, frame_b, "A", "B", _declared(manifest_a) | _declared(manifest_b)
+        events,
+        frame_a,
+        frame_b,
+        "A",
+        "B",
+        _declared(manifest_a) | _declared(manifest_b),
+        _declared_failures([(run_a, manifest_a), (run_b, manifest_b)]),
     )
     arm_a, arm_b = _by_input(frame_a, events), _by_input(frame_b, events)
     compared = sorted(h for h in set(arm_a) & set(arm_b) if arm_a[h].runs and arm_b[h].runs)

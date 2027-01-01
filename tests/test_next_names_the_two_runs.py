@@ -1,7 +1,7 @@
 """With two runs of one set of inputs in a store, ``runs`` and the second import end on a
 ``fix-check`` line that names both and runs as printed. The older run is first; where the start
-times cannot tell which is older, one sentence says so and asks for the older one first, and the
-line holds OLDER and NEWER in place of the two."""
+times cannot tell which is older, one sentence says so and names the two that go in place of OLDER
+and NEWER, which the line holds."""
 
 from __future__ import annotations
 
@@ -16,9 +16,8 @@ from conftest import run_cli
 from fixcheck_support import Obs, build_run, pair_store
 from look_support import chdir, trace
 
-CANNOT_TELL = "Trace can't tell which of after and before is older: put the older one first."
-IN_YOUR_ORDER = '  # OLDER and NEWER are "after" and "before", in the order you know'
-LATER = "The command below compares before with after, the version that ran later."
+CANNOT_TELL = "Trace can't tell which of after and before is older: put them in place of OLDER and NEWER, the older one first."
+LATER = "The command below compares before with after, the version that ran later. If you know that order is wrong, swap the two names."
 ASKED = "--event missed --inputs all --max-mde 0.2"
 
 
@@ -62,7 +61,7 @@ def _fix_check(tmp_path: Path, command: str) -> str:
 
 def test_the_second_import_ends_on_the_fix_check_of_the_two(tmp_path: Path) -> None:
     first, second = _imported(tmp_path, stamped=True)
-    assert "OLD and NEW are this run" in first and "fix-check OLD NEW" in _next(first)
+    assert "put before and the other version's run, imported into the same store, in place of OLD and NEW" in first and "fix-check OLD NEW" in _next(first)
     assert _next(second) == f"poisson-trace fix-check before after --store st {ASKED}"
     assert second.splitlines()[-3] == LATER and "OLD" not in second
     assert f"- Next: Compare the two versions: `{_next(second)}`." in second
@@ -80,10 +79,10 @@ def test_the_older_is_first_whichever_is_imported_last(tmp_path: Path) -> None:
 
 def test_an_import_whose_order_is_not_known_says_so(tmp_path: Path) -> None:
     _, second = _imported(tmp_path, stamped=False)
-    assert _next(second) == f"poisson-trace fix-check OLDER NEWER --store st {ASKED}{IN_YOUR_ORDER}"
+    assert _next(second) == f"poisson-trace fix-check OLDER NEWER --store st {ASKED}"
     assert second.splitlines()[-3] == CANNOT_TELL
     assert LATER not in second
-    _fix_check(tmp_path, _next(second).replace("OLDER NEWER", "before after", 1).removesuffix(IN_YOUR_ORDER))
+    _fix_check(tmp_path, _next(second).replace("OLDER NEWER", "before after", 1))
 
 
 def test_the_json_says_the_same_command(tmp_path: Path) -> None:
@@ -101,7 +100,7 @@ def test_a_run_of_other_inputs_is_no_other_version(tmp_path: Path) -> None:
         '<testsuites><testsuite name="s"><testcase classname="z" name="alone"/></testsuite></testsuites>', encoding="utf-8")
     with chdir(tmp_path):
         ran = trace(["import", "junit", "other.xml", "--store", "st", "--run", "other"])
-    assert "fix-check OLD NEW" in _next(ran.out) and "OLD and NEW are this run" in ran.out
+    assert "fix-check OLD NEW" in _next(ran.out) and "put other and the other version's run" in ran.out
 
 
 def test_two_tools_files_are_not_two_versions(tmp_path: Path) -> None:
@@ -147,10 +146,10 @@ def test_runs_whose_order_is_not_known_says_so_once(tmp_path: Path) -> None:
     with chdir(tmp_path):
         ran = trace(["runs", "--store", "st", "--event", "missed"])
         doc = trace(["runs", "--store", "st", "--event", "missed", "--json"])
-    assert _next(ran.out) == f"poisson-trace fix-check OLDER NEWER --store st {ASKED}{IN_YOUR_ORDER}"
+    assert _next(ran.out) == f"poisson-trace fix-check OLDER NEWER --store st {ASKED}"
     assert ran.out.splitlines()[-3] == CANNOT_TELL and ran.text.count(CANNOT_TELL) == 1
     assert doc.json()["next"] == _next(ran.out) and f"note: {CANNOT_TELL}\n" in doc.err
-    _fix_check(tmp_path, _next(ran.out).replace("OLDER NEWER", "before after", 1).removesuffix(IN_YOUR_ORDER))
+    _fix_check(tmp_path, _next(ran.out).replace("OLDER NEWER", "before after", 1))
 
 
 def test_two_runs_of_one_moment_have_no_known_order(tmp_path: Path) -> None:

@@ -1266,13 +1266,19 @@ def where(
     hunt: bool,
     passing: str,
     fix_check: str,
+    places: Sequence[str] | None = None,
 ) -> Plain:
     """where's plain parts. ``compare`` compares this run with the one offered beside it, None
     where there is none or one of the two has no traces; ``other`` is what to call that one, None
     where there is none; ``hunt``: whether this run is part of a Break hunt, which is no version
     to compare; ``passing`` is this verb again on an outcome to choose; ``fix_check`` compares
-    the two runs' failure shares (OLD and NEW stand for them where there is no other run)."""
+    the two runs' failure shares (OLD and NEW stand for them where there is no other run);
+    ``places``: the two runs OLDER and NEWER stand for, where which is older is not known."""
     run = d["run"]
+    placed_as = "" if places is None else (
+        f", with the older of {places[0]} and {places[1]} in the place of OLDER and the other in "
+        "the place of NEWER"
+    )
     unit = unit_of(run)
     placement = run["placement"]
     events = list(d["events"])
@@ -1287,7 +1293,7 @@ def where(
         )
         nxt = OF_A_HUNT if hunt else (
             f"Compare its failures with another version's: `{fix_check}`"
-            f"{'' if other else THIS_ONE}, {CHOOSE_X}."
+            f"{placed_as if other else THIS_ONE}, {CHOOSE_X}."
         )
         return Plain(
             sentence=f"this run has no traces{where}, so there is no step to place its failures on",
@@ -1337,11 +1343,11 @@ def where(
                 f"(not necessarily the cause), {span}."
             )
     if compare is not None:
-        nxt = f"See whether a change moved this: `{compare}`, {CHOOSE_X}."
+        nxt = f"See whether a change moved this: `{compare}`{placed_as}, {CHOOSE_X}."
     elif other is not None:
         nxt = (
             f"{other} has no traces, so compare their failures alone: "
-            f"`{fix_check}`, {CHOOSE_X}."
+            f"`{fix_check}`{placed_as}, {CHOOSE_X}."
         )
     elif died:
         nxt = (

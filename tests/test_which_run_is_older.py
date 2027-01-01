@@ -19,13 +19,13 @@ from poisson_trace import names
 from signals_support import run_import
 from three_tools_support import IN_JSON, PF_JSON, in_argv, pf_argv
 
-LATER = "the version that ran later."
+LATER = "the version that ran later. If you know that order is wrong, swap the two names."
 ASKED = ["--event", "missed", "--inputs", "all", "--max-mde", "0.2"]
 TABLE = ["--case-column", "id", "--outcome-column", "result", "--failed", "fail"]
 
 
 def _cannot_tell(a: str, b: str) -> str:
-    return f"Trace can't tell which of {a} and {b} is older: put the older one first."
+    return f"Trace can't tell which of {a} and {b} is older: put them in place of OLDER and NEWER, the older one first."
 
 
 def _junit(folder: Path, name: str, failing: int, stamp: str, *more: str) -> Ran:

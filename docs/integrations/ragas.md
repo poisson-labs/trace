@@ -132,9 +132,9 @@ ok  wrote run rag-base-faithfulness to ./store: 150 rows, 146 cases, 1 to 3 repe
 - outcomes: met 95 · missed 52
 - rows with no outcome: no score 3
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put rag-base-faithfulness and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # rag-base-faithfulness is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 <!-- command -->

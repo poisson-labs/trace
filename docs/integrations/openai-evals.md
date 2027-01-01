@@ -105,9 +105,9 @@ ok  wrote run old to ./store: 3 rows, 3 cases, 1 repeat each; 0 passed, 3 failed
 - rows with no outcome: 0
 - match events: 3
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put old and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # old is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 <!-- command -->

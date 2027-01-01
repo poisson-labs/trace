@@ -187,7 +187,7 @@ def test_an_import_s_line_runs_once_its_places_are_filled(imported: list[Ran]) -
     _runs(_next(imported[1]))  # the second names the two runs: nothing in it is left to fill
     ran = imported[0]
     command = _next(ran)
-    assert "OLD and NEW are" in ran.out and "X is the largest" in ran.out, ran.out[-900:]
+    assert "in place of OLD and NEW" in ran.out and "X is the largest" in ran.out, ran.out[-900:]
     words = shell_words(command)
     assert words[1] == "fix-check", command
     filled = [{"OLD": "suite a", "NEW": "suite b", "X": "0.2"}.get(w, w) for w in words[1:]]

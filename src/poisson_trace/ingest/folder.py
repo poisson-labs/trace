@@ -305,10 +305,14 @@ def tasks_report(path: Path) -> Refusal | None:
     pair = _beside(folder)
     words = ["BEFORE", "AFTER"] if pair is None else [look.file_word(str(p)) for p in pair]
     line = look.command("poisson-tasks", "export", "--to", "prove", *words, "--store", "prove-runs")
+    which = "" if pair is not None else (
+        f" (below, {look.file_word(str(folder))} is BEFORE or AFTER)"
+    )
     return Refusal(
         f"{folder} is a run of poisson-tasks test, which Trace reads from a store: export it with "
-        "the run of your agent's other version, the earlier one first, then compare the two there",
-        line if pair is not None else f"{line}  # {look.file_word(str(folder))} is BEFORE or AFTER",
+        f"the run of your agent's other version, the earlier one first{which}, then compare the "
+        "two there",
+        line,
     )
 
 

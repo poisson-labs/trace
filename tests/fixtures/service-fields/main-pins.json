@@ -4,196 +4,196 @@
  "prove": "0.7.4",
  "import": {
   "agent-framework/new.jsonl": [
-   "369c82dba805c4ed5b371bf6d67a13b21b8641e8fc6680fe6d4c11a6e3d9378a",
-   "9b9b7c5650a3540b8f3b7755fd5f6ef03676d6fb54b278eb300d511a37af4ea3"
+   "ea74292ab435e717b04445a5da3d8c7459a16bc83460d6584655f6322a5d84d7",
+   "462a84afdb35f1b518c98f554778bba333dcfb8418d73170746cfa01e6d44e0c"
   ],
   "agent-framework/old.jsonl": [
-   "168630eb5ded0751d1535a0a897837a31889f64511cfa0d5cf447f2c7356a749",
-   "1532021b18933445cb532d8a11a3aa4bf3c19ccefa46de38757b800a6b38ee54"
+   "2b3adc6df5d990115753fce5aebee81088a265c803c28bd8502b80e66db94f8a",
+   "5f29625cc7d33a13a2ed7cdd481bb2da8dff2965c4e9ee62bc9a508099d31a37"
   ],
   "crewai/native-new.jsonl": [
-   "8e680a9c500448acb33587b8a9684d281df8b20b149809fe505d6bcc7dfb8771",
-   "c110652861e043a26d00570115688ee4d1506456b33642773f2be96aa718daa8"
+   "0230b8371b535ef71e78f55ad1f85d78838bc8cddc313d9a2d98bdbbe0c4f5e1",
+   "da68cd5cbce90f49ec31976832e5c6f024741be605c7861acd772b5951c21507"
   ],
   "crewai/native-old.jsonl": [
-   "df5e09d023d74435b815d4de31775f1586e669dd046678c439a2733c70b4219a",
-   "0e706d3cb854717fb4fbd004c218f89c75286cfaf0595692312a5eb6c3216a08"
+   "65521fd4b6c6647d8524bb707a19a0817c03c6df9c1e935f40f679fdf4c8c4e2",
+   "f2f9c12513c9857e49b52388046debd9e0866cc840ab29a1459044d02cca3057"
   ],
   "crewai/new.jsonl": [
-   "aa4ff779024ad33095f3340beea08a94eaef16d2e537daef5df4d02d122eea21",
-   "c9912702c154566ee53d741678e06c258d634a11e18437135b4b3bd0f6709e70"
+   "ca966fa1657005af9aaaf33af565016d9c99a7075dfb6924fc70ac089245d41e",
+   "9a3a1ede514d6939ac216d5976e635eaeb4f159e4670c2eaf8b631fd4fc08e47"
   ],
   "crewai/old.jsonl": [
-   "1a55abbf7625e72d256d4f73efa7a13975646e4179cefba1bd7a32128e6aee79",
-   "211d67ef9f561f3bf06f1808139edb6636edc197e3c999fd96a1e60242edd9bb"
+   "77416692e9714955d1e0502241d4695038f14be4946b1accc1424ebfd6bc25ac",
+   "f245dfed1f14c0f1c0d511e14867f80ef6c3d24c188906150a65e08bf1a0dedf"
   ],
   "datadog/content-off-new.jsonl": [
-   "68f6c758ad7421106d1ecb16ccc6fb563d5a0b7fbd25041181a7f1a9a30c9eed",
-   "deadf8e5b042efa3632ce2fa6425ef34e760aea0f7d0837cee365dc5e33c26f5"
+   "c9bb857d4fd2f9d42d0f7d8bea52f88dd29ba22b2a4584617d15aedca4f44e17",
+   "293c4e990296e0aa13d4fa307e7d525736b4fa7b807b2a893b8a555028eed691"
   ],
   "datadog/content-off-old.jsonl": [
-   "a13e64bbecec844abcfa96fd623073416a0d9ea7eff8515ef9f761c41bb73e34",
-   "5e5c5a16736c9045d1a24ef8283d81aabdcba6d4c7fb5953c2fd81b3f26bd7e5"
+   "c1cf92ae7d985d8f00ef99130658fa38f4663238e18381426fc7e5594115f8a5",
+   "7e125e0e628e35a3054edd3093e3a73d862139c06ca7ede04adf34cde02c1279"
   ],
   "datadog/genai-openai-new.jsonl": [
-   "1a05029c2e769cccc44b52f13d8ec2aff9f88057fa6992604b2ed0d0bfd161e1",
-   "c52c8530de64af25352500df6d15108acacc7e9f530e2ce36573b7d91afe7c1b"
+   "65f05500c1913c4af6175d95af69600ae7f1a9c65aa5bd92fbb479b2c12f883f",
+   "67376be6fd03922a7bcf0ed84f0aa0b9a1693fdbd8461836c684a29860a34221"
   ],
   "datadog/genai-openai-old.jsonl": [
-   "546cabdee2980c8059c12a50ab8d5fe3b5daaabd40833adbe8d1b1e8c41c2b25",
-   "46d0c39a1fad363536f7c3f52c7d799027b39e6657bf8512714bd0bc91825653"
+   "2830dc0e20740b9ca38628e49c72a378a532f965f09dea0660957c2de899bf23",
+   "af331b63d4fa9bf677931fc128231536bbff906622823a3da87b8e6c74d9de1c"
   ],
   "datadog/new.jsonl": [
-   "ac2a9a6a9bb7bc3d59c841ac225bcec6ba354210ebb678394c8d0921373be1e6",
-   "be7c530ff50ed3fdd5ca889f4f1034aee9f228e8e3f16ad926dde873f2bd67b1"
+   "76b207a697270ca2c1b35c9c55d0503c8fb3881052bd8a73d6f694289b90e2c3",
+   "1f0b19c26c28a07acad501f8df03922a4312d9cbf1217cf651266caadf345931"
   ],
   "datadog/old.jsonl": [
-   "254429f13dde9fd23931c7230341ae08f9a811e8e9acd8be05b06a0d04f4829b",
-   "e732b57af916d54299c3bd4b06cd0048726d9a5490b197c8d0b4ae4e820a1e86"
+   "d709ee8680e572fcca942eadf141e7fd083bfb90d3371210c88a31412a469779",
+   "e9a5ddb31c7b170ba16170249214d882074ace07840326d0fe7ba420df3bd36c"
   ],
   "logfire/new.jsonl": [
-   "862335f33cc2999ae474ba44eec0f7ad4373cbeb4ac4829302dbab8d70fc981d",
-   "74420470ed986f79bb91cd294efe88894ec973ac2c5d2c689f54005c9e5bbdee"
+   "762c27dc0f26ecb46a70c6d1b0965d10688d223070f2b5b006a60041308067d7",
+   "c0cd220b22a620a6d28899613ffb7da875c2cae3e7659068979ecb435cb10b7b"
   ],
   "logfire/old.jsonl": [
-   "46c8936a6c5355ddad9916d5f623303b08b1b21634f5d034a16ebe83d5306ea0",
-   "b6c39293586739bad53bb356aed4601e863d19332d992a53160dca00a985df5e"
+   "c418b588b41ecd3d5bc001a3a40e93f97808ad2fdd4947003698ef4a8613c3c9",
+   "ff1b1df84d0d272a6c654d86133d12a53ed85b4f48dc82dc025f8e21e147cc46"
   ],
   "mlflow/native-new.jsonl": [
-   "1adc65491cc53f74c405c157c16cfe13ed8f3ce5d9d291513a2bbf09617325e2",
-   "cb30b3215c690dbdcaceed8cc3731f355b60befc949fd8fbc92741acf750eaa3"
+   "2480c20164b20523bab0864a6636b4bc3f52457e903feb8ee49ec89ba5d5f06d",
+   "7a027094a9b5fc5fc061ed910abfa2edb06c9c3f123892f76497449290da47df"
   ],
   "mlflow/native-old.jsonl": [
-   "6c3a683a546671f98b7425bd0bc6c8e762a5226724049e13e853cf9f77868a92",
-   "2558f8726ecd8481c0f5f14f23707ea5928d39562e67ef7c34264dc206a88194"
+   "48f6d8ddd37c8a03c128f418b6bba3dc5668d1bb8ab0980bb7ad3a5019cfe9ee",
+   "e84767c3c81ce463350c931c6e2e139a90b08141f32546675872109e158bdb5d"
   ],
   "mlflow/new.jsonl": [
-   "09fc3376fd7ed31423813df53b92998f8149d47cb1c038ef72a3257ac1f080b0",
-   "7d8c3b72fb0e8fc7d24a2150643b302648987fdc9181a8c1ed4fdc74e28cffd9"
+   "87140fdbb718e330cd6469e7e84e971f47944cb4e9fb71c4dbdedb2270b6375d",
+   "f7f33a088e1cd229ef5aeaa90da4032369bd95ef5c5613e95c850ad79d3b0fd5"
   ],
   "mlflow/old.jsonl": [
-   "909df99fa0f29d2ae99380895cd681008185563dca6a345dc59d6a85011c8410",
-   "c200f1033a698ba4b3ad5034cbd8387c78ffec144f09a372ef9898c37e15b47c"
+   "1dde584bdc12374d49ce25a9d4a269b8baeb44248c7c66caf0b24913ba7909ca",
+   "fb3603553d88ce6bc3163b97b2f2f2c5b2de544a4de17c8cdd52a3836c6f69e8"
   ],
   "openlit/new.jsonl": [
-   "d8d76e282fcf4d49e04d9377393ab29b796f67963ce6b16dc9ada5631a7e7b15",
-   "d439a833fa5d47b516b0301ead03599a43ebbb92acc2931d133d4108a59a9764"
+   "9b2e8dc2403bec7e4c0bbc2025de88794780fd6b0708948b4aea409a0e3c2b46",
+   "bb5c6378ef8aeac867e7bca0c95ec3a895d401e8d8483e5d8a962e7d9abb0318"
   ],
   "openlit/old.jsonl": [
-   "c5b7d41fc3e21c7940393ed477f75f1ab433a0476409785024c65b30d839d81a",
-   "68a751dd5372a20434dda42a9da03c05a3e6356e114181b708ddccdbcb4b6222"
+   "4cd1c0ee0df280f4d2a4bc0d652f0a411022c5e1fa0b4d8155cb097c33e50f63",
+   "9ded9f9d16acb4dd6b8c56b545ed6568ee1208b4787184900f09f43fc2119742"
   ],
   "openllmetry/new.jsonl": [
-   "3e317e9532ab6c74c751a8c06270d89e2cde8b3fa27ae0c8ea3833e2cd0e0726",
-   "dcf3a16c9143e8d2bf26ee9420e8ff8c0bc161980103421292197cd96a1ec2c8"
+   "026a2c2fdc19a1cd72055cf026fd211d43be112265307fa885541f8283888948",
+   "6a4af1cf908d1bb1150ec6f8457fc6087d109ffb21f1bf35b380ad3f43907915"
   ],
   "openllmetry/old.jsonl": [
-   "6516352b644c3e4a095382d03bc002a7a13b5cabdbb5d4dfe99e23c63ccf025e",
-   "2bc5786fbd33817a526fe24d5eb04b9bd2ca2a7e1b55dcb205d1f9351d7c114c"
+   "70a4e14882f56808b3ba9836eeb4f6414acd94ff6b2917b5d7e6ed06ef43f2c3",
+   "52091f76e669011ec8b20933181f184393fd404c7df889235a94356137cdacb2"
   ],
   "openllmetry/v0.47-new.jsonl": [
-   "5e0bdf9d0d5067f6e9b5f601ac366ef71cd5719fd749cf0a053ab39e728dc7d8",
-   "371684f46dcd017e3543bcac657cdaf71e3eb548bfeeceaf3c8e3f1ab153098e"
+   "b8424421c6e5fab6413012a9fe71b96f53e4f20d66ea41733a753567a461b069",
+   "c7045c2e40308d7df620ef07779f7ec7bdd12142443abe51e6c4da18dee91a72"
   ],
   "openllmetry/v0.47-old.jsonl": [
-   "ee89427eb04bff6422abf172af1e27de6ee9cf05fca2de13dc3bd292ee1c4cf4",
-   "109079e5f399007efd634ff141411842964ee57a5f22cf402380f36fac1b7169"
+   "21832a4df68a3e23952a9d5e5fc7cdcb47e5e52b3b8b732af99da1a35eb10625",
+   "cfa2e995d8ae857aafdefb03dd312bd236b1274e48c1eeb57e7447ff008132b5"
   ],
   "phoenix/new.jsonl": [
-   "bc4beca54165db2cd998c1af09cbef8a5f1d233459f32f4d2f3a3d2c552762dc",
-   "5d592a4c2fb3a5cdbb9bbdc500cb06b7a3aa44bfc9e8c5339e9e1408c2ffd430"
+   "2f77752e80c5d8f71d3726fc4022e89d269abecf3b88162919604a2f15161f08",
+   "31b52752c686fda31303a85e4702015e1a7c49cd16aa9f7ba11326d6f98eddae"
   ],
   "phoenix/old.jsonl": [
-   "4ac1b15c150c92c097c8be3fdbfd0e13f99f70498f25613187bf293803e2c6fa",
-   "0021b668f1473f6bf0debfed50845372381da9efc190f89c9271cacae5dcc438"
+   "a3649f82d5be7a3396e87a3c789702e8de44d5284a59d615739e699784273738",
+   "d78ec7596b605e91ad49d027e18d71f42be77791f0a26d3f6e06462c5d8e0f62"
   ],
   "strands/latest-new.jsonl": [
-   "a8456130c90775c0c046969e3c14d13daf1dac626c82c180ee8843acaf6695dd",
-   "8e075039e3512497eb8f0afa73a1329364e6853cf769ce786cb1d7255bc060f9"
+   "c8de2191c5fb4497588a6560287f7d2446baf9f7b3b1b6d41336a39c9c2cf91c",
+   "5ed2596d7499ca45b9eb9b88eddb2a7caa84496be6ba73294db45437bb9ccb69"
   ],
   "strands/latest-old.jsonl": [
-   "ee3d06911a777f6942c959c52971b9349b256dfb763d61dcded54d01ae332f11",
-   "7cedb6dfe6e79616af7555fcb4fce606669afb5d64396aa8415dc1b86fcde6ab"
+   "9c1fd9f8f1832288982dd3cac1e0d9c0feaeae591593f1a7bde7a87112feaa63",
+   "6f8329f5157fd871c1af0a515059a51ec372e7d4fb7d663384ca4e30a11a6c77"
   ],
   "strands/new.jsonl": [
-   "3cdaacae1266cdd1745ef4e8c732ff9fec750a6a6c63896eee4ce7efad9bab0f",
-   "ff82e6b603d40f6ea43fbd16394e3bac8cf93a6d2eb72f9e33b904dad07ea19f"
+   "7da6f6c3c34f042a98e2e9989c7782a56384fcd8f18ce5558e0a09c85fc6bdd7",
+   "d5b2b4fba6c5525c87e2a34a046c5b01421e41d49d716eb935b7c2623737e724"
   ],
   "strands/old.jsonl": [
-   "41ac575be3b9f2effc7e2a1041016e6c2d855a57b067625863ebef78a901c90c",
-   "314a24f5c096d8e7583627d8edc1aa9d60a734e4e12089e1b96803d857cc3b02"
+   "4c4807a9f847bc990e63d841b468dc4826c8762c92386d69950cb79b6f848a06",
+   "9ab78e9302d19edd49ab74109dc46a4326d802cacba68bf0fb7af8559b5efa34"
   ],
   "strands/session.jsonl": [
-   "1552dfcbe3b0394d9a56276214997e9bdf7e820b1879533bbe5c1cd73fa3a019",
-   "0897a67b093c65f0a58d02bac51cd9e42fc2ccaac89d1b618efef5ffb5939f72"
+   "677f484be7d1ef585774885469f089330d4dc50dcbb224448ebc98229260fa2a",
+   "d6dbdb2ec6e9d07b3912baba9e836cb9c487b9bace1a1c7811ba71e8b7a78521"
   ],
   "crash/crash.jsonl": [
-   "7e3ce4f8d7cd51ade6257d08451d6f85daf2a0d831c066ece5e19081f9aa265f",
-   "bbc07e85daab93ee1afd19fb41f5a3b47f19add1fad868a5584d431feab20656"
+   "c4347e5ec59448cc196f5ee6d7acee0daa8a1267dbd8997c23b3fde429e513bc",
+   "384e54b8a8db33295c54ddbacc54949e3520bbbfa1375b228b7dff984d12bd6d"
   ],
   "collector/traces.jsonl@1.0.0": [
-   "1faf71a5016b003901c165d4ac535f4c356f5741805d6c685936df56694e33ea",
-   "c8f234d423f802110b06b9b447cf20620839ef789f340b9a5f7ecfc089d401dd"
+   "bbbdb54b090e5e3cf6deea9aef7d356fab0ad661748945f21e8889aacd56c6cd",
+   "7781f73a59d6b22e9d0c352cf1edb78495f6dfbe200746fce397442239535d76"
   ],
   "collector/traces.jsonl@1.1.0": [
-   "8aa16bb22e88fa4fa3a4b483e8c2af07d1115223eb5e9602de50d75993f9d9b1",
-   "0ac076f9ce821b5ea722b4c2ff3bac46e3f15659603962f9669e768fa0ba5bcb"
+   "688fd3e109e40336ac5f81d01c8943d8698571d5e256b351596b68035fb2241c",
+   "ac7c91fb01f99815590c77c05d0095eba6760bac9525554173947aa23b4c2eb4"
   ],
   "lab-conversations/spans.jsonl": [
-   "fb829f66908f0138feb2a07c55e9c7f2c0ed4bf9bc2fe646b759684c41c359fc",
-   "ca57636443a1e873e9d1672fb56bfbb83eb7d85636052cc28ff7780d0a3fe2bb"
+   "5a730e67dca77e429d7515469c4976a17b62a9c025a14ba58c2977404df5e8f4",
+   "e02bd53ab5aa3fd985a86abfe2611da2137e04ec48d6a6f89082cbbc42f861a3"
   ],
   "phoenix/otlpv1-old.json": [
-   "a0eb032fad860a96e8c4ac20a3ae1cec91898d5132dc1bdfbc752ea2c1b5c822",
-   "bc84d07452395a8f47440f6001ad7a2c05f22c1612d1d87792544affe2cede0d"
+   "4704e1714f718439188ad3fbd6c3d293bbea01a633a9f378c3db7c3acf185c4b",
+   "8f0cacc11cbadc592c2f1e3bb06fafe119aac1b787ead63c15df3c35a1eb65f0"
   ],
   "phoenix/otlpv1-new.json": [
-   "a5733059f30dc183741437c0697003a438312a9ed9150b69b40fb7831a176de0",
-   "0de0c90a334fb4b3f3af536746955a29ea811f7ff0bc484d110c482fc0c2b83f"
+   "831dfbc292e2c82914c07b7db47fd4ee8ca469764e8e02554c32138f3b62039a",
+   "dad2b083f553970de3fcdc6215ab9a1ce9849aeaf6a0ac0250fdacf1b92acf1d"
   ],
   "deepeval": [
-   "b041ad5481f236b3ce1324f90faaf294e26ebe0e83ec4ee9992106706b108408",
-   "2bbb7ded6e0cd14cbb62960bd5f72ad038c691f51d005833f119ce6cd91babe2"
+   "0f649692e2182934ccab9d961502909a9aad76c3b2aae2e336cd3ec56cea7539",
+   "11889e58b9cdf0742207bca7d995bc0013faaec45ed8d0ca6453fec5c04539cd"
   ],
   "ragas": [
-   "9c06501bb6c5809b9b040553b74295b8bde302036a9c4d882518ce2b5378000f",
-   "24af081535920f3a3586c431664c5f4ed46a7a3aa9b55f68cef4e50657df168f"
+   "90191a8e41472ac2e092ae73c3ae34c7b5c323b6ad3feac34b3e75613b0b2ded",
+   "87233202f4c786e9c7b5720803da66938ad4d896d70e2711e866e5587dcd4db1"
   ],
   "table": [
-   "121370c69f9cadda84d9188ae3c703013a694c7c166d9c084d79cc8c42593bd9",
-   "65b068c5222f8b01b6604d3d2a67894159bb1b09995ec779212227b0aeee2668"
+   "e99c88279cf2ca56ddf1bc52e670042f7ff80ae52c487517163e8477b81aeca6",
+   "26f4d7be32a3039bf8f821eaf1bbecfab5fff378ea75ff41227dd777c74c7157"
   ],
   "junit": [
-   "9625e5fed64b23b27737d3384c46d3ba0beb7e186eb9304bbe666f127123d054",
-   "b91a57f290a0d0c27d6c1e52c0166b63b463b862525ab9fa85214392963f4954"
+   "ddb76746c1a68beb211a97f0c96de6c3a0550e54487d62ebab50f61551079226",
+   "8a131a14a391109af6dc327f138df8421b5c6ec08e3564484375369f63a89729"
   ],
   "promptfoo": [
-   "7d829de457feefd10a4baa67e092d83eb56711b810f02b850a82ea97a746b0f3",
-   "d23e5a4511d8dd1bc853cda834b7dca85a459163cd804e5571e971cad9088765"
+   "e77d2398e7279ed698967825690d0203eb84852b43e066d977b90b1bccf1be31",
+   "0c35e8240b36a7ec6d28168b2589b570da9811badd330f19648ca6eaf004dcdb"
   ],
   "inspect": [
-   "26ce1b0a89a22421035af8f20d04a35da1c71f31bfa2be5a80d14d9c3495f9f2",
-   "29ae63602701e7b591fdd536dcd87a6fa33facf2eec1610571d746f5635388bb"
+   "c98cf46f37fb3e2de50bada65defd1cb0854ce4301b1d53cc33006941cc0a8e9",
+   "3fb5efa969add335c6af68c5ca1fca486caf6d85dbb1a6cacec66bd2716e78d5"
   ],
   "openai-evals": [
-   "ff0e536332b0176a7734bde3e93ac789de38f5f87ccf0e9fc7f71036861f8972",
-   "39986836c506cd32e98481a1732b7fe4272e47eb02a8d3f30f7c31a145f29bd9"
+   "274b7d83a7ab3ca3935e7600efb2ada3e312266302bb0365dfc79a66ba98c1dc",
+   "2159726513e883af82c299132bbc60bddcbdc6eaf7422ef54a06ea42a2024ae0"
   ],
   "langsmith": [
-   "a73d3458ccb662431657e24f3118a6b22f4cac2ae9ebee46097db86e8099bb83",
-   "c6f286db4da0ea2e24ac7a66e581a74ff9482f8d2bdf98b8ab5d72fb3f10c77d"
+   "8b449830b48d5579bbd90c03ff94401ece1cbd9f13a9151eaf1d89ac416c5c54",
+   "bfb13435a6f079c942dcbcab8d5855588fafe70599447572f8f6454363bcb973"
   ],
   "braintrust": [
-   "15b2a311974e3ceb0fff86abe8fc831cf65a559a3c46711d1ce5c2637be51eac",
-   "87819c2ca0c41932408bb57f4aa2b4ba5096e4bdca9e706bddec7caf8b599c9c"
+   "2e662f0b87ee22473cdff1eb8fc1819b87fd9af603291cf318199b9f00d2dcc8",
+   "fbfaaeb833e578f2370d460180a665df0759da5368577600acac0e40054e89a5"
   ],
   "weave": [
-   "4cfbe0b3c880027c2bf3186897b1f7d3efcf3804a045701fd7b5d73ef4fc1144",
-   "86444e921f50fb2f980040cbbe4f61818d05e1852692759c785f0a29509329bf"
+   "08118ed5ef5e23fca35298b1f0c95d1657c30f50a538fbd691074ecddd67e46e",
+   "5c83211b997cfd44a357d3d1c640e1f0f3192a73e4e6b61cd9f9a7573733d933"
   ],
   "otel": [
-   "c724829598128c7632b62d844423645959ba6b7d9e5dc4c0fc04e6496bd28d11",
-   "13b9251e806c0bddb260f693e3d83a06a905f28a6245d0f216c74df4b3b3acdc"
+   "ea58cfbb8599dcff9f8d88a4e1a94e720749151b703fb4dbcbf7525e87d71e65",
+   "3a304f151ab3e06a23395e88661b40eeb1ecfbeb5c347cfdbaf9eb97ec2fcecc"
   ]
  },
  "left out": {
@@ -585,19 +585,19 @@
    ],
    "where": [
     0,
-    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"a\" and \"b\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"a\" and \"b\", in the order you know\n"
+    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of a and b in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
    ],
    "where by kind": [
     0,
-    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"a\" and \"b\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"a\" and \"b\", in the order you know\n"
+    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of a and b in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
    ],
    "where by step": [
     0,
-    "ok  5 of 8 tries failed; their last steps: 3 at helper, 1 at recall and 1 at save_memory (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 3 at helper, 1 at recall and 1 at save_memory (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"a\" and \"b\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by step name\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| helper | 3 | 0.375 | 0.125 \u2013 0.750 |\n| recall | 1 | 0.125 | 0.000 \u2013 0.375 |\n| save_memory | 1 | 0.125 | 0.000 \u2013 0.375 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"a\" and \"b\", in the order you know\n"
+    "ok  5 of 8 tries failed; their last steps: 3 at helper, 1 at recall and 1 at save_memory (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 3 at helper, 1 at recall and 1 at save_memory (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of a and b in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by step name\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| helper | 3 | 0.375 | 0.125 \u2013 0.750 |\n| recall | 1 | 0.125 | 0.000 \u2013 0.375 |\n| save_memory | 1 | 0.125 | 0.000 \u2013 0.375 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
    ],
    "where timings": [
     0,
-    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"a\" and \"b\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"a\" and \"b\", in the order you know\n"
+    "ok  5 of 8 tries failed; their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 a\n\n## Summary\n\n- Read: a (import/otel): 8 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 5 of 8 failed. Their last steps: 2 at a tool call, 1 at a database call and 2 at another kind of step (not necessarily the cause), at step 2.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of a and b in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: a \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 8 \u00b7 with outcome 8 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 8 \u00b7 died 5 \u00b7 ended 3 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 2 | 8 | 5 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 2\nhalf of all tries had failed by step 2\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 19, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 19 | 95% band |\n|---|---|---|---|\n| tool | 2 | 0.250 | 0.000 \u2013 0.500 |\n| db | 1 | 0.125 | 0.000 \u2013 0.375 |\n| other | 2 | 0.250 | 0.000 \u2013 0.625 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of a and b is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
    ],
    "compare": [
     0,
@@ -613,19 +613,19 @@
    ],
    "where, json": [
     0,
-    "993ffe2edf0a223afb1bc880439a8a9614d7f58319c5eea9144dd25d27a8ee89"
+    "1ec0691168c3ddde0d32505999eb36be45c9db97cef916980afb50c6a2f920ad"
    ],
    "where by kind, json": [
     0,
-    "993ffe2edf0a223afb1bc880439a8a9614d7f58319c5eea9144dd25d27a8ee89"
+    "1ec0691168c3ddde0d32505999eb36be45c9db97cef916980afb50c6a2f920ad"
    ],
    "where by step, json": [
     0,
-    "834d5cbabb1812f176a0054aeaf63a568f212f3444e926c2d2e75a89047c6cc7"
+    "7f2a241299630755ccb32a43d528507f78e859f73c082b5e143a6436ab64913a"
    ],
    "where timings, json": [
     0,
-    "5aa38ad57262e4604b65deaaa9644c1e4fa974ac9a5bbe0f3eb78acd42c3054b"
+    "f9026fb4091ff1215c94844e1885bdd442e47722b79393970e9e68da3ebbd341"
    ],
    "compare, json": [
     0,
@@ -644,19 +644,19 @@
   ],
   "where": [
    0,
-   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"new\" and \"old\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"new\" and \"old\", in the order you know\n"
+   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of new and old in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
   ],
   "where by kind": [
    0,
-   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"new\" and \"old\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"new\" and \"old\", in the order you know\n"
+   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of new and old in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
   ],
   "where by step": [
    0,
-   "ok  10 of 16 tries failed; each one's last step was unnamed (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was unnamed (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"new\" and \"old\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by step name\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| unnamed | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"new\" and \"old\", in the order you know\n"
+   "ok  10 of 16 tries failed; each one's last step was unnamed (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was unnamed (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of new and old in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by step name\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| unnamed | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
   ],
   "where timings": [
    0,
-   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X  # OLDER and NEWER are \"new\" and \"old\", in the order you know`, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr 1.5  # OLDER and NEWER are \"new\" and \"old\", in the order you know\n"
+   "ok  10 of 16 tries failed; each one's last step was a model call (not necessarily the cause)\n\n# Poisson Trace \u00b7 where runs die \u00b7 old\n\n## Summary\n\n- Read: old (import/otel): 16 tries, each placed at the step where it stopped.\n- Question: At which step do failing tries stop?\n- Answer: 10 of 16 failed. Each failure's last step was a model call (not necessarily the cause), between step 1 and step 5.\n- Next: See whether a change moved this: `poisson-trace compare OLDER NEWER --store store --event missed --max-mde-hr X`, with the older of new and old in the place of OLDER and the other in the place of NEWER, choosing X before you look.\n\n## Before you act on this\n\n- The step is where a try stopped, not where it went wrong; the kind of step is that of its last step, not the cause. Check what passing tries end on before reading it as one part's fault.\n- One run shows where tries stop, not whether a change moved anything.\n\n## Run\n\n- run: old \u00b7 target: import/otel \u00b7 t_unit: steps \u00b7 status: complete \u00b7 no cap\n- the run's tally: rows 16 \u00b7 with outcome 16 \u00b7 no outcome 0 \u00b7 timed out 0 \u00b7 infra 0 \u00b7 other 0\n- placement: placed 16 \u00b7 died 10 \u00b7 ended 6 \u00b7 timed out 0 \u00b7 capped 0 \u00b7 excluded 0\n- events: missed\n\n## Share not yet failed, by step\n\nAalen\u2013Johansen over leaf-span index: finishing without failing and timing out are ends of their own, and a capped try is followed up to its last recorded step; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| step | at risk | failed | not yet failed | 95% band |\n|---|---|---|---|---|\n| 1 | 16 | 2 | 0.875 | 0.625 \u2013 1.000 |\n| 3 | 14 | 2 | 0.750 | 0.500 \u2013 1.000 |\n| 5 | 12 | 6 | 0.375 | 0.125 \u2013 0.750 |\n\nmedian step of the failed tries: 5\nhalf of all tries had failed by step 5\n\n## Where they die, by kind of step\n\nAalen\u2013Johansen: each kind's share of tries failed by step 7, and the share that timed out; band: bootstrap 95%, resampling inputs (8 here), B = 1,000, seed = 0; with under 10 inputs it is too narrow to rely on.\n\n| kind | tries | share by step 7 | 95% band |\n|---|---|---|---|\n| llm | 10 | 0.625 | 0.250 \u2013 0.875 |\n| timed out | 0 | 0.000 | 0.000 \u2013 0.000 |\n\nthe kinds' shares add to the share failed, 1 \u2212 not yet failed = 0.625 (1 \u2212 0.375); timed out is an end of its own and not among them\n\n## What this cannot say\n\n- The step index is where the run stopped, not why. A run that failed at a tool step may have gone wrong three steps earlier.\n- A capped run is one whose recording hit the limit on steps, so what it did next is not known. If it would have failed soon after, the share failed is higher than shown. A run that timed out ends where it stopped, counted beside the kinds and not as a failure; the header counts both.\n- Excluded rows are not on the curve; the header counts them by reason.\n- On one run, this is a description. Only a comparison of two stored runs on the same cells says whether anything moved, and only within what it could not have detected.\n\nTrace can't tell which of new and old is older: put them in place of OLDER and NEWER, the older one first.\n\nnext: poisson-trace compare OLDER NEWER --store store --event missed\n"
   ],
   "compare": [
    0,
@@ -672,19 +672,19 @@
   ],
   "where, json": [
    0,
-   "f0b43ff40e09f8d255fbbbac5ceafddefddca3a4d2522d19b1ff84741e14d3d7"
+   "2265847916e2d7ede055efee1207a680020c6c60923d5b8ddb0efeef484fadae"
   ],
   "where by kind, json": [
    0,
-   "f0b43ff40e09f8d255fbbbac5ceafddefddca3a4d2522d19b1ff84741e14d3d7"
+   "2265847916e2d7ede055efee1207a680020c6c60923d5b8ddb0efeef484fadae"
   ],
   "where by step, json": [
    0,
-   "beaa37c137308c7db692c29dfc85c870bcf071722c71e8fe867f77b52d501282"
+   "88f9d22eaedf138a589db319a1e2797b8a462331564399fe26e5ab4a4cca2f7a"
   ],
   "where timings, json": [
    0,
-   "b3a75ef4f03c39d2376fdff3a373484aa14ea0690cf077c06d9fa9207f26f104"
+   "5f8c73b7f632e1fc9666b5c94c5f55b602038561166fefd0355835f97bd1cc86"
   ],
   "compare, json": [
    0,

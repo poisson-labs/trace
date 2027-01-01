@@ -57,11 +57,10 @@ def test_a_pair_in_no_known_order_is_refused_with_both_ways_out(wrong_way: Path,
     ran = _run(wrong_way, *argv)
     assert (ran.code, ran.out) == (1, "")
     lines = ran.err.splitlines()
-    assert lines[0] == (_cause("previous") + "is the older version; you can: give the two by name, the older version "
-                        f"first, or {WAYS}")
+    assert lines[0] == (_cause("previous") + "is the older version; you can: put the two names in place of OLDER and "
+                        f"NEWER, the older version first, or {WAYS}")
     rest = " ".join(argv[3:])
-    assert lines[1] == (f'  next: poisson-trace {argv[0]} OLDER NEWER {rest}  # OLDER and NEWER are "new" and "old", '
-                        "in the order you know")
+    assert lines[1] == f"  next: poisson-trace {argv[0]} OLDER NEWER {rest}"
 
 
 @pytest.mark.parametrize("word", ["latest", "previous", "latest:import", "previous:import"])

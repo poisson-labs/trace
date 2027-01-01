@@ -157,8 +157,10 @@ def test_the_home_with_two_runs_ready_names_the_command_that_compares_them(tmp_p
     (tmp_path / "trace.toml").write_text('version = 1\n\n[store]\npath = "st"\n\n[events]\nfailed = ["missed"]\n', encoding="utf-8")
     rows = [row.rstrip() for row in drive(tmp_path, [], size=(120, 24)).last.rows]
     assert f"  next      {line}" in rows, rows
-    beside = '  order     OLDER and NEWER are "after" and "before", in the order you know'
-    assert (beside in rows) is (how == "one moment"), rows
+    # a line longer than the window goes on under itself
+    beside = (" order Trace can't tell which of after and before is older: put them in place of OLDER and NEWER, "
+              "the older one first. ")
+    assert (beside in " ".join(" ".join(rows).split())) is (how == "one moment"), rows
 
 
 def test_the_home_with_no_failures_named_still_points_at_runs(tmp_path: Path) -> None:
@@ -169,5 +171,5 @@ def test_the_home_with_no_failures_named_still_points_at_runs(tmp_path: Path) ->
 
 def test_the_home_keeps_its_own_line_where_runs_ends_on_no_comparison() -> None:
     for listed in ("poisson-trace where --help", "poisson-trace fix-check --help", "poisson-trace where b"):
-        assert _app._home_next("poisson-trace runs", listed) == ("poisson-trace runs", "")
-    assert _app._home_next("poisson-trace runs", "poisson-trace fix-check a b") == ("poisson-trace fix-check a b", "")
+        assert _app._home_next("poisson-trace runs", listed, ()) == ("poisson-trace runs", "")
+    assert _app._home_next("poisson-trace runs", "poisson-trace fix-check a b", ()) == ("poisson-trace fix-check a b", "")

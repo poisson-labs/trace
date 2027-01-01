@@ -119,9 +119,9 @@ ok  wrote run old to ./store: 4 rows, 4 cases, 1 repeat each; 2 passed, 2 failed
 - results of prompt 2 (new: {{text}} with the word banana): 4
 - results of provider echo: 8
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put old and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # old is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 The new prompt, picked by its label:

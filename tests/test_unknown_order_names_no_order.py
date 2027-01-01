@@ -72,12 +72,11 @@ def _next(out: str) -> str:
 
 def _said(pair: tuple[str, str]) -> str:
     a, b = sorted(pair)
-    return f"Trace can't tell which of {a} and {b} is older: put the older one first."
+    return f"Trace can't tell which of {a} and {b} is older: put them in place of OLDER and NEWER, the older one first."
 
 
-def _form(verb: str, rest: str, pair: tuple[str, str]) -> str:
-    a, b = sorted(pair)
-    return f'poisson-trace {verb} OLDER NEWER {rest}  # OLDER and NEWER are "{a}" and "{b}", in the order you know'
+def _form(verb: str, rest: str) -> str:
+    return f"poisson-trace {verb} OLDER NEWER {rest}"
 
 
 def _names_no_order(text: str, pair: tuple[str, str]) -> None:
@@ -94,7 +93,7 @@ def _names_no_order(text: str, pair: tuple[str, str]) -> None:
 @pytest.mark.parametrize("how", UNKNOWN)
 def test_the_second_import_names_no_order(tmp_path: Path, how: str, pair: tuple[str, str], last: int) -> None:
     ran = _import(tmp_path, pair, how, last=pair[last])
-    form = _form("fix-check", f"--store st --event missed {SIZE}", pair)
+    form = _form("fix-check", f"--store st --event missed {SIZE}")
     assert _next(ran.out) == form
     assert ran.out.splitlines()[-3] == _said(pair)
     assert f"- Next: Compare the two versions: `{form}`." in ran.out
@@ -105,7 +104,7 @@ def test_the_second_import_names_no_order(tmp_path: Path, how: str, pair: tuple[
 @pytest.mark.parametrize("how", UNKNOWN)
 def test_the_import_s_json_holds_the_same_command(tmp_path: Path, how: str, pair: tuple[str, str]) -> None:
     ran = _import(tmp_path, pair, how, more=("--json",))
-    assert json.loads(ran.out)["next"] == _form("fix-check", f"--store st --event missed {SIZE}", pair)
+    assert json.loads(ran.out)["next"] == _form("fix-check", f"--store st --event missed {SIZE}")
     assert ran.err == f"note: {_said(pair)}\n"
 
 
@@ -114,7 +113,7 @@ def test_the_import_s_json_holds_the_same_command(tmp_path: Path, how: str, pair
 def test_runs_names_no_order(tmp_path: Path, how: str, pair: tuple[str, str]) -> None:
     _import(tmp_path, pair, how)
     ran, doc = _run(tmp_path, "runs", *EVENT), _run(tmp_path, "runs", *EVENT, "--json")
-    form = _form("fix-check", f"--store st --event missed {SIZE}", pair)
+    form = _form("fix-check", f"--store st --event missed {SIZE}")
     assert _next(ran.out) == form == doc.json()["next"]
     assert ran.out.splitlines()[-3] == _said(pair) and doc.err == f"note: {_said(pair)}\n"
     _names_no_order(ran.text + doc.text, pair)
@@ -132,7 +131,7 @@ def test_where_names_no_order(tmp_path: Path, how: str, pair: tuple[str, str], a
     if _next(ran.out) == "poisson-trace fix-check --help":
         assert "can't tell which" not in ran.text
         return
-    form = _form("fix-check", f"--store st --event missed {SIZE}", pair)
+    form = _form("fix-check", f"--store st --event missed {SIZE}")
     assert _next(ran.out) == form
     assert ran.out.splitlines()[-3] == _said(pair) and doc.err == f"note: {_said(pair)}\n"
     assert "`" + form.replace("--max-mde 0.2", "--max-mde X") + "`" in ran.out
@@ -159,7 +158,7 @@ def traced(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_where_on_runs_with_traces_names_no_order(traced: Path) -> None:
     ran, doc = _run(traced, "where", "before", *EVENT), _run(traced, "where", "before", *EVENT, "--json")
     pair = ("before", "after")
-    form = _form("compare", "--store st --event missed --max-mde-hr 1.5", pair)
+    form = _form("compare", "--store st --event missed --max-mde-hr 1.5")
     assert _next(ran.out) == form == doc.json()["next"]
     assert ran.out.splitlines()[-3] == _said(pair) and doc.err == f"note: {_said(pair)}\n"
     assert "`" + form.replace("--max-mde-hr 1.5", "--max-mde-hr X") + "`" in ran.out
@@ -179,7 +178,7 @@ def test_where_says_the_other_run_has_no_traces_and_not_that_it_ran_before(trace
                                                frame["outcome"], strict=True)])
     store.mark_complete("a")
     ran = _run(tmp_path, "where", "before", *EVENT)
-    form = _form("fix-check", f"--store st --event missed {SIZE}", ("a", "before"))
+    form = _form("fix-check", f"--store st --event missed {SIZE}")
     assert _next(ran.out) == form
     shown = form.replace("--max-mde 0.2", "--max-mde X")
     assert f"The other run has no traces, so compare their failures alone: `{shown}`" in ran.out, ran.out
@@ -190,12 +189,11 @@ def test_where_says_the_other_run_has_no_traces_and_not_that_it_ran_before(trace
 
 
 def _stops(folder: Path, line: str) -> None:
-    """Read as a shell with comments reads it, and as one that passes on every word after the #."""
-    ran = _run(folder, *shlex.split(line, comments=True)[1:])
+    """The same read by a shell with comments and by one that passes on every word after a #."""
+    assert shlex.split(line, comments=True) == shlex.split(line), line
+    ran = _run(folder, *shlex.split(line)[1:])
     assert (ran.code, ran.out) == (1, ""), ran.text
     assert ran.err.startswith('error: unknown run "OLDER"; the store holds "'), ran.err
-    ran = _run(folder, *shlex.split(line)[1:])
-    assert (ran.code, ran.out) == (2, "") and ran.err.startswith("error: "), ran.text
 
 
 @pytest.mark.parametrize("how", UNKNOWN)
@@ -210,9 +208,9 @@ def test_the_printed_compare_stops_with_an_error(traced: Path) -> None:
 
 
 @pytest.mark.parametrize(("shell", "code"), [
-    (["bash", "--norc"], 1), (["bash", "--norc", "-i"], 1), (["zsh", "-f"], 1), (["zsh", "-f", "-i"], 2)])
+    (["bash", "--norc"], 1), (["bash", "--norc", "-i"], 1), (["zsh", "-f"], 1), (["zsh", "-f", "-i"], 1)])
 def test_a_shell_runs_the_printed_command_into_an_error(tmp_path: Path, shell: list[str], code: int) -> None:
-    """zsh at a prompt (``-i``) reads no comment, and hands the words after the # to the command."""
+    """The same in every shell: zsh at a prompt (``-i``) reads no comment, and the line holds none."""
     if shutil.which(shell[0]) is None:
         pytest.skip(f"{shell[0]} is not installed")
     line = _next(_import(tmp_path, ("before", "after"), "one moment").out)
@@ -227,10 +225,10 @@ def test_a_shell_runs_the_printed_command_into_an_error(tmp_path: Path, shell: l
     assert "error: " in ran.stderr
 
 
-def test_a_name_a_shell_would_act_on_is_escaped_after_the_mark(tmp_path: Path) -> None:
+def test_a_name_a_shell_would_act_on_is_not_in_the_command(tmp_path: Path) -> None:
     pair = ("a$(touch ran)", "b `touch ran`")
     line = _next(_import(tmp_path, pair, "one moment").out)
-    assert line.endswith(r'  # OLDER and NEWER are "a\$(touch ran)" and "b \`touch ran\`", in the order you know'), line
+    assert line == _form("fix-check", f"--store st --event missed {SIZE}"), line
 
 
 # ---------- an order that is known ----------
@@ -242,7 +240,8 @@ def test_a_pair_whose_order_is_known_is_named_the_older_first(tmp_path: Path, pa
     second = _import(tmp_path, pair, "known")
     line = f"poisson-trace fix-check {older} {newer} --store st --event missed {SIZE}"
     assert _next(second.out) == line
-    assert second.out.splitlines()[-3] == f"The command below compares {older} with {newer}, the version that ran later."
+    assert second.out.splitlines()[-3] == f"The command below compares {older} with {newer}, the version that ran later. " \
+        "If you know that order is wrong, swap the two names."
     for argv in (["runs", *EVENT], ["where", newer, *EVENT]):
         ran = _run(tmp_path, *argv)
         assert _next(ran.out) == line == _run(tmp_path, *argv, "--json").json()["next"]
@@ -273,7 +272,7 @@ def _set_up(folder: Path, pair: tuple[str, str], how: str, listed: tuple[str, st
 def test_doctor_names_no_order(tmp_path: Path, how: str, pair: tuple[str, str], listed: int) -> None:
     _set_up(tmp_path, pair, how, pair if listed == 0 else pair[::-1])
     ran, doc = _run(tmp_path, "doctor"), _run(tmp_path, "doctor", "--json")
-    form = _form("fix-check", SIZE, pair)
+    form = _form("fix-check", SIZE)
     assert (ran.code, doc.code) == (0, 0)
     assert _next(ran.out) == form == doc.json()["next"]
     assert ran.out.splitlines()[-2] == _said(pair) and ran.text.count(_said(pair)) == 1

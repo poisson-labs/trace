@@ -83,7 +83,10 @@ def test_tf6_37_save_on_tool_folders_says_so_and_goes_on(here: Path, verb: str) 
     assert saved.code == 0 and saved_json.code == 0, saved.text + saved_json.text
     assert saved.out == plain.out
     assert "  saved  " not in saved.out
-    assert saved.err.splitlines() == [NOTE] and saved_json.err.splitlines() == [NOTE]
+    # beside JSON, where says what OLD and NEW stand for, saved or not
+    said = as_json.err.splitlines()
+    assert len(said) == (verb == "where") and all("in place of OLD and NEW" in line for line in said), said
+    assert saved.err.splitlines() == [NOTE] and saved_json.err.splitlines() == [*said, NOTE]
     assert saved_json.json() == as_json.json() and "saved" not in saved_json.json()
     assert tree(here.parent) == before
     assert list((here.parent / "temp").iterdir()) == []

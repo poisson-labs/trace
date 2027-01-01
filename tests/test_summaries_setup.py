@@ -247,13 +247,10 @@ def test_tf15_h11_the_tie_is_listed_by_name_with_placeholders(tmp_path: Path) ->
     assert line == (
         'error: previous goes by when each run started, and "aa-new" and "zz-old" (listed by name; Trace doesn\'t '
         "know which is older) started at the same moment, so Trace cannot tell which is the older version; you can: "
-        "give the two by name, the older version first"
+        "put the two names in place of OLDER and NEWER, the older version first"
     ), line
     nexts = _next_lines(result.err)
-    assert nexts[0] == (
-        'poisson-trace fix-check OLDER NEWER --store st --event missed --inputs all --max-mde 0.02  # OLDER and '
-        'NEWER are "aa-new" and "zz-old", in the order you know'
-    ), nexts
+    assert nexts[0] == "poisson-trace fix-check OLDER NEWER --store st --event missed --inputs all --max-mde 0.02", nexts
     assert nexts[-1].startswith("poisson-trace runs"), nexts
     assert "the older first" not in result.err
 
@@ -275,10 +272,7 @@ def test_tf15_h12_file_times_name_the_cause_and_offer_started(tmp_path: Path) ->
     assert line.endswith(
         "or import them again with --started (for example --started 2026-01-31T09:00:00Z, the time that run really "
         "started)"), line
-    assert _next_lines(result.err)[0] == (
-        'poisson-trace fix-check OLDER NEWER --inputs all --max-mde 0.02  # OLDER and NEWER are "after" and '
-        '"before", in the order you know'
-    )
+    assert _next_lines(result.err)[0] == "poisson-trace fix-check OLDER NEWER --inputs all --max-mde 0.02"
 
 
 def test_tf15_h13_only_the_reserved_word_is_replaced(tmp_path: Path) -> None:

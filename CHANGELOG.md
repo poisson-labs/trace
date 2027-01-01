@@ -42,6 +42,32 @@
   run next said "repeats per arm". A run named `old` is no longer "old old".
 - **Three refusals say why a file could not be read**: the verdicts file, a pull's record, and a file
   the record lists.
+- **`previous` and `latest` are refused where they reach a run of a Poisson Break hunt.** A hunt's
+  runs are faults put on one agent, and `fix-check`, `compare` and `changes` compared two of them as
+  two versions, without a word. They now say that the two newest runs are a hunt's and ask for the
+  two versions by name. `latest:TARGET` is refused the same way. Two runs given by name are
+  compared as before, and `where latest` answers.
+- **`init` takes which outcomes are failures from the runs' own record.** It guessed from a list of
+  words for success and asked, though a Prove run may declare its failures. Where every run
+  declares them it asks nothing, and says where a record and the tries differ. A run that declares
+  none is asked about as before.
+- **One `trace.toml` serves runs that call a failure by two words.** Every command refused two runs
+  that have only one of the words the file lists. It now counts the words the runs carry or
+  declare and names each it passes over, where every other outcome of the runs is a success. Where
+  one may be a failure the list misspells, where the runs have none of the words, or where `--event`
+  names one they do not have, the command is refused, and the refusal ends on the same command with
+  the failures the runs' record gives.
+- **With no results in the folder, a command and `doctor` say how to get some.** They ended on
+  `init --force`, which wrote the same empty `trace.toml` again.
+- **`init` finds a table whose outcome column is `Result` or `STATUS`**, and names a CSV it does not
+  take, with the column names it looks for, and a spreadsheet, to be saved as CSV.
+- **`init` says that it makes one run of each result file**, where there are more than two, and gives
+  the `import` line that reads the files of one version as one run.
+- **`init` asks once what a failure is when it imports files.** It asked again about `missed` and
+  `met`, its own two words, and now says what they mean.
+- **No printed command ends in a `#` comment.** zsh reads no comment at its prompt, so the line
+  ended in an error about the words after the `#`. What `OLDER`, `NEWER`, `OLD` and `NEW` stand for
+  is said in the sentence above the command.
 
 ## 0.8.0 — 2026-12-31
 

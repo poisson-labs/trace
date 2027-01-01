@@ -39,8 +39,10 @@ ok  wrote trace.toml: store prove-runs (2 runs), failures app_error, forbidden_a
 ```
 
 `init` wrote one file, `trace.toml`, which names the store and the outcomes that count as a
-failure. Every later command reads it, so none of them needs a flag. With `--yes` it took every
-outcome whose name is not a word for success. On a terminal, leave `--yes` out and it asks you.
+failure. Every later command reads it, so none of them needs a flag. These runs do not declare
+which outcomes are failures, so with `--yes` it took every outcome whose name is not a word for
+success. On a terminal, leave `--yes` out and it asks you. Where a run's own record declares its
+failures, `init` takes those and asks nothing.
 
 ## 2. List the runs
 

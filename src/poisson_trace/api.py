@@ -107,6 +107,8 @@ class Refusal(Exception):
         self.next = tuple(next)
         self.exit_code = exit_code
         self.notes = tuple(notes)
+        # the failures the runs' records give, for the command line to put into its own words
+        self._events: tuple[str, ...] = ()
 
 
 class Unordered(Refusal):
@@ -316,6 +318,12 @@ def _calling(ns: argparse.Namespace | None = None) -> Iterator[None]:
             raise _refusal_of(e, notes) from None
         sentence, nexts = core.unordered(e, ns.verb, ns.call_words, ns.call_valued)
         raise Unordered(e, sentence, next=nexts, notes=notes) from None
+    except core.UnknownEvent as e:
+        refused = _refusal_of(e, notes)
+        if ns is not None and e.right:
+            refused.next = (core.with_events(ns.call_words, ns.call_valued, e.right),)
+            refused._events = e.right
+        raise refused from None
     except (look.Usage, look.Refused, look.Failed, ReaderRefusal) as e:
         raise _refusal_of(e, notes) from None
 
@@ -1406,6 +1414,11 @@ def _unordered_line(
     """An ``Unordered`` refusal's sentence and next commands from the command line's own
     words."""
     return core.unordered(e.held, str(argv[0]), argv, valued)
+
+
+def _events_line(argv: Sequence[str], valued: Collection[str], events: Sequence[str]) -> str:
+    """The command line given, with these failures in place of its own."""
+    return core.with_events(argv, valued, events)
 
 
 def _reader(tool: str) -> Any:
