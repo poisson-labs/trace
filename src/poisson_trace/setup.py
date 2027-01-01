@@ -66,7 +66,7 @@ SUCCESS_WORDS: tuple[str, ...] = (
 # the outcomes the failure question's default leaves out: those, and the word tools use for a test
 # that met its expectation. A run whose every outcome is that word is not taken to have had no
 # failure under any name, as one of the words above is: a failure word it lacks may be misspelt
-_NO_FAILURE: tuple[str, ...] = (*SUCCESS_WORDS, TOOLS_MET)
+NO_FAILURE: tuple[str, ...] = (*SUCCESS_WORDS, TOOLS_MET)
 # how far the search goes: a store's folder at most six folders below the current one, and at
 # most 10,000 entries read in all, files and folders alike
 DEPTH = 6
@@ -598,8 +598,8 @@ def _outcome_order(counts: Mapping[str, int]) -> list[str]:
     def by_count(words: list[str]) -> list[str]:
         return sorted(words, key=lambda o: (-counts[o], o))
 
-    return by_count([o for o in counts if o not in _NO_FAILURE]) + by_count(
-        [o for o in counts if o in _NO_FAILURE]
+    return by_count([o for o in counts if o not in NO_FAILURE]) + by_count(
+        [o for o in counts if o in NO_FAILURE]
     )
 
 
@@ -627,7 +627,7 @@ def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
     guessed = {
         o
         for o in (() if read.unsaid is None else read.unsaid)
-        if o not in _NO_FAILURE and o not in read.failing and o not in read.passing
+        if o not in NO_FAILURE and o not in read.failing and o not in read.passing
     }
     default = [i for i, o in enumerate(order, start=1) if o in read.failing or o in guessed]
     if read.failing:
@@ -690,7 +690,7 @@ def _say_declared(read: Outcomes, order: Sequence[str], guessed: Collection[str]
     unseen = [o for o in failing if o not in read.counts]
     if unseen:
         look.err(f"  no try has ended in {_or(unseen)} yet\n")
-    known = {*read.failing, *read.passing, *guessed, *_NO_FAILURE}
+    known = {*read.failing, *read.passing, *guessed, *NO_FAILURE}
     unsaid = [o for o in order if o not in known]
     if unsaid:
         one = len(unsaid) == 1
@@ -1497,7 +1497,7 @@ def _failure_values(path: Path, column: str) -> list[str]:
         )
     except Exception:
         return []
-    return [v for v in _outcome_order(cells) if v.lower() not in _NO_FAILURE]
+    return [v for v in _outcome_order(cells) if v.lower() not in NO_FAILURE]
 
 
 def _deepeval_guess(path: Path) -> dict[str, Any]:

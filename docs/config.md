@@ -79,6 +79,14 @@ is the word a try ended with: Prove records one for each try, and an import writ
 declare which outcomes are failures. For a run that declares none it asks, and offers every outcome
 whose name is not a word for success.
 
+One list serves every run of a store, and two tools may call a failure by two words. A command
+counts the words its runs carry or declare, and names each it passes over in a line under the
+verdict, or in a `note:` on stderr beside `--json`. It passes over a word only where what every
+outcome of those runs means is known: it is counted, the run declares it a success, or its name is a
+word for success. Otherwise a misspelt word could hide a failure, so the command is refused, as it
+is where the runs have none of the words, and ends on the same command with the failures the runs'
+record gives. A word you type after `--event` is never passed over.
+
 ### `[check]`: the sizes you ask about
 
 - `max_mde` is the `--max-mde` that `fix-check` takes when you give none: the smallest drop in

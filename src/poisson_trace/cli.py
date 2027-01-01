@@ -1059,6 +1059,8 @@ def _raised(e: api.Refusal, argv: Sequence[str], valued: Collection[str]) -> Bas
     message, nexts = e.message, e.next
     if isinstance(e, api.Unordered):
         message, nexts = api._unordered_line(e, argv, valued)
+    elif e._events:
+        nexts = (api._events_line(argv, valued, e._events),)
     if e.exit_code == look.USAGE:
         return look.Usage(message, *nexts)
     if e.exit_code == look.FAILED:
