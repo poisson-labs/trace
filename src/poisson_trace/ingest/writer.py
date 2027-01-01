@@ -288,19 +288,24 @@ class _Log:
 
     def __init__(self, root: Path, run: str) -> None:
         self.path = root / run / EVENTS
-        self.held: list[str] = []
+        # every event of the log and its line, in order; the file holds the first of them
+        self.lines: list[tuple[str, str]] = []
         self.last_progress: datetime | None = None
 
     def emit(self, kind: str, detail: Mapping[str, Any], at: datetime | None = None) -> None:
-        self.held.append(_event(_now() if at is None else _written(at), kind, detail))
+        self.lines.append((kind, _event(_now() if at is None else _written(at), kind, detail)))
         self.flush()
 
     def flush(self) -> None:
-        if self.held and self.path.parent.is_dir():
+        """Write the lines the file does not hold yet. How many it holds is read from the file
+        and never noted beside it: Ctrl-C can land between a write and the note of it, and the
+        line would be written again."""
+        if not self.path.parent.is_dir():
+            return
+        there = self.path.read_bytes().count(b"\n") if self.path.is_file() else 0
+        if there < len(self.lines):
             with self.path.open("a", encoding="utf-8") as fh:
-                fh.write("".join(f"{line}\n" for line in self.held))
-                fh.flush()
-            self.held.clear()
+                fh.write("".join(f"{line}\n" for _, line in self.lines[there:]))
 
     def progress(self, done: int, kept: int, errored: int, total: int) -> None:
         now = datetime.now(UTC)
@@ -580,7 +585,7 @@ def write(
     produced_by = _produced_by(run, verdicts)
     before = _Before.of(Path(root), run.name)
     closing = {"done": total, "kept": kept, "errored": errored, "total": total}
-    counted = ended = False
+    opening = len(log.lines)
     try:
         _create(store, Path(root), manifest, produced_by)
         # the log before anything else, so that an import killed outright from here leaves it too
@@ -589,18 +594,20 @@ def write(
         store.append(run.name, records)
         store.mark_complete(run.name)
         log.emit("progress", closing)
-        counted = True
         log.emit("finished", {"status": "complete", "kept": kept})
-        ended = True
     except KeyboardInterrupt:
         # the run stays. Stopped before the run has a folder, the log has nowhere to be written,
-        # and nothing is.
-        if not ended and _whole(Path(root), run.name):
+        # and nothing is. The log itself says which of its two last events it has taken: neither
+        # is given to it twice.
+        taken = [kind for kind, _ in log.lines[opening:]]
+        if "finished" in taken:
+            log.flush()
+        elif _whole(Path(root), run.name):
             # stopped once Prove had marked the run complete: the log ends as the run did
-            if not counted:
+            if not taken:
                 log.emit("progress", closing)
             log.emit("finished", {"status": "complete", "kept": kept})
-        elif not ended:
+        else:
             # partial; the closing count is of the rows Prove holds, which it appends in order
             held_rows = _held(store, run.name)
             held_kept = sum(1 for row in run.rows[:held_rows] if row.outcome is not None)
