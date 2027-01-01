@@ -48,7 +48,7 @@ import os
 import re
 import shlex
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -180,6 +180,30 @@ def _sections(report: str) -> list[Section]:
 def _when(iso: str) -> str:
     """A time as the listing prints it: the day and the minute, UTC."""
     return f"{iso[:10]} {iso[11:16]}" if len(iso) >= 16 and iso[10] == "T" else iso
+
+
+def _started(run: Mapping[str, Any], listed: api.RunsResult) -> str:
+    """A run's start as ``runs`` prints it, marked where it is its file's modification time."""
+    filed = str(run["run_id"]) in listed._listed.filed
+    return core.start_marked(_when(str(run["created_at"])), filed)
+
+
+def _file_note(runs: Sequence[Mapping[str, Any]], listed: api.RunsResult) -> list[Line]:
+    """Under a table of runs: what the mark on a start means, where one is marked."""
+    marked = any(str(r["run_id"]) in listed._listed.filed for r in runs)
+    return [Line(f"  {core.FILE_MARK}", hang=2)] if marked else []
+
+
+def _lay_within(
+    columns: Sequence[Column], cells: Sequence[Sequence[str]], width: int, spare: str
+) -> tuple[Line, list[Line]]:
+    """``lay_table``, without the ``spare`` column where the table is wider than the window with
+    it: its last column would be cut."""
+    header, rows = lay_table(columns, cells, width)
+    if all(len(line.text) <= width for line in (header, *rows)):
+        return header, rows
+    keep = [i for i, c in enumerate(columns) if c.name != spare]
+    return lay_table([columns[i] for i in keep], [[r[i] for i in keep] for r in cells], width)
 
 
 def _home_next(
@@ -728,7 +752,7 @@ class TraceApp(Shell):
         items += [
             (str(r["created_at"]),
              ["run", str(r["name"]), str(r["status"]), look.count(r["rows"]), str(r["run_id"]),
-              _when(str(r["created_at"]))],
+              _started(r, listed)],
              self.run_opener(word, path, str(r["name"])))
             for r in listed.runs
         ]
@@ -762,9 +786,10 @@ class TraceApp(Shell):
                 Column("id", wide=True),
                 Column("saved or started"),
             ]
-            page.header, page.rows = lay_table(columns, [c for _, c, _ in items], width)
+            page.header, page.rows = _lay_within(columns, [c for _, c, _ in items], width, "rows")
             for line, (_, _, opens) in zip(page.rows, items, strict=True):
                 line.opens = opens
+            page.bottom = _file_note(listed.runs, listed)
 
         page.layout = layout
 
@@ -878,7 +903,7 @@ class TraceApp(Shell):
                     look.count(r["rows"]),
                     "–" if r["failed"] is None else look.count(r["failed"]),
                     "yes" if r["traced"] else "no",
-                    _when(str(r["created_at"])),
+                    _started(r, listed),
                     str(r["status"]),
                 ]
                 for r in runs
@@ -887,7 +912,7 @@ class TraceApp(Shell):
             for line, r in zip(page.rows, runs, strict=True):
                 line.data = r
                 line.opens = self.run_opener(word, path, str(r["name"]))
-            page.bottom = []
+            page.bottom = _file_note(runs, listed)
             if saved:
                 wide = max(len(v.kind) for v in saved)
                 page.bottom += [BLANK, text_line("saved verdicts", "dim")]
@@ -1031,18 +1056,19 @@ class TraceApp(Shell):
                     ),
                     look.count(r["rows"]),
                     "–" if r["failed"] is None else look.count(r["failed"]),
-                    _when(str(r["created_at"])),
+                    _started(r, listed),
                     str(r["status"]),
                 ]
                 for r in runs
             ]
-            head, laid = lay_table(columns, cells, width)
+            head, laid = _lay_within(columns, cells, width, "tool")
             page.top = [
                 verdict_line(listed.verdict, listed.sentence),
                 BLANK,
                 *block([Detail("store", where), Detail("failures", failures)]),
                 BLANK,
                 *([head, *laid] if runs else []),
+                *_file_note(runs, listed),
                 BLANK,
                 text_line(
                     "found by init, not imported: enter runs the line after a question"
@@ -1256,7 +1282,7 @@ class TraceApp(Shell):
                     str(r["run_id"]),
                     look.count(r["rows"]),
                     "yes" if r["traced"] else "no",
-                    _when(str(r["created_at"])),
+                    _started(r, listed),
                     str(r["status"]),
                 ]
                 for r in runs
@@ -1265,6 +1291,7 @@ class TraceApp(Shell):
             for line, r in zip(page.rows, runs, strict=True):
                 line.data = r
                 line.opens = go
+            page.bottom = _file_note(runs, listed)
 
         def go() -> None:
             a, b = chosen["before"], chosen["after"]

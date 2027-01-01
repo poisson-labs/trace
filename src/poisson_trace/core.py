@@ -2367,6 +2367,11 @@ def _plural(n: int, one: str, many: str) -> str:
 FILE_MARK = "(file): the start is when the file was written or copied, not when the run ran"
 
 
+def start_marked(start: str, filed: bool) -> str:
+    """A run's start as a listing shows it, marked where it is its file's modification time."""
+    return f"{start} (file)" if filed else start
+
+
 def _utc_minute(run: Any) -> str:
     return str(run.started.strftime("%Y-%m-%d %H:%M"))
 
@@ -2380,6 +2385,21 @@ class Listed:
     text: str
     sentence: str = ""
     following: str = ""
+    # of ``runs``: the order its rows stand in, in words, and the ids of the listed runs whose
+    # start is their file's modification time
+    order: str = ""
+    filed: frozenset[str] = frozenset()
+
+    def for_page(self) -> dict[str, Any]:
+        """The listing as the store's page takes it: its document, the order in words, which
+        starts are a file's, and the sentence that says so."""
+        assert self.data is not None
+        return {
+            **self.data,
+            "order": self.order,
+            "filed": self.filed,
+            "file_mark": FILE_MARK if self.filed else None,
+        }
 
 
 def runs(ns: argparse.Namespace) -> Listed:
@@ -2524,7 +2544,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     filed = [run.started_from == FILE_TIME for run in read]
     lines = _runs_table(
         rows,
-        [_utc_minute(run) + (" (file)" if f else "") for run, f in zip(read, filed, strict=True)],
+        [start_marked(_utc_minute(run), f) for run, f in zip(read, filed, strict=True)],
     )
     if any(filed):
         lines.append(FILE_MARK)
@@ -2554,7 +2574,14 @@ def runs(ns: argparse.Namespace) -> Listed:
         ns.notes.append(order)
         lines += ["", order]
     report = "\n".join(lines) + "\n\n" if lines else ""
-    return Listed(doc, f"ok  {sentence}\n\n{report}next: {following}\n", sentence, following)
+    return Listed(
+        doc,
+        f"ok  {sentence}\n\n{report}next: {following}\n",
+        sentence,
+        following,
+        listed_by,
+        frozenset(run.run_id for run, f in zip(read, filed, strict=True) if f),
+    )
 
 
 def _no_try_failed(outcomes: Collection[str], failures: Collection[str]) -> bool:
@@ -4704,6 +4731,7 @@ def runs_view(
                 "failed": run["failed"],
                 "traced": run["traced"],
                 "created_at": run["created_at"],
+                "started": start_marked(str(run["created_at"]), run["run_id"] in listing["filed"]),
                 "status": run["status"],
                 "where": None if where is None else f"where/{where[1]}.html",
             }
@@ -4717,6 +4745,8 @@ def runs_view(
         "sentence": sentence,
         "store": name,
         "events": list(events) if events else None,
+        "order": listing["order"],
+        "file_mark": listing["file_mark"],
         "runs": rows,
         "saved": saved,
         "others": [{"name": n, "href": h} for n, h in others],
@@ -4894,7 +4924,7 @@ def other_pages(root: Path, held: Any) -> list[tuple[str, str]]:
 
 
 def store_listing(store: str, events: Sequence[str] | None) -> dict[str, Any]:
-    """``runs`` on a store, as its JSON gives it, with the failures given counted, for a page
+    """``runs`` on a store, as its page takes it, with the failures given counted, for a page
     built from inside the core."""
     ns = argparse.Namespace(
         verb="runs",
@@ -4908,9 +4938,7 @@ def store_listing(store: str, events: Sequence[str] | None) -> dict[str, Any]:
     ns.typed_flags = set()
     ns.notes = []
     prepare(ns)
-    listed = runs(ns)
-    assert listed.data is not None
-    return listed.data
+    return runs(ns).for_page()
 
 
 def report_page(bundle: Path, store: str) -> str:
