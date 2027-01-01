@@ -160,9 +160,16 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
             why = f"{held.shown} gives no " + " and no ".join(
                 said[f].removeprefix("a ").removeprefix("the ") for f in flags
             )
+        following = f"poisson-trace {ns.verb} --help"
+        if "--store" in flags:
+            from poisson_trace.doctor import results_step
+
+            following, empty = results_step(held)
+            if empty:
+                why += ", and there are no results in this folder yet"
         raise look.Usage(
             f"{' and '.join(flags)} {'is' if len(flags) == 1 else 'are'} required: {why}",
-            _set_up(held) if "--store" in flags else f"poisson-trace {ns.verb} --help",
+            following,
         )
     if held is not None:
         if ns.verb == "compare" and ns.max_mde_hr is None:

@@ -106,6 +106,9 @@ STOPPED = "stopped  setup interrupted; nothing was written"
 # where a store comes from when nothing here holds results
 SWEEP = "poisson-prove sweep … (see https://github.com/poisson-labs/prove)"
 _HELP = "poisson-trace init --help"
+_IMPORT_HELP = "poisson-trace import --help"
+# the next step where nothing here holds results: what makes some
+GET_RESULTS = f"{SWEEP} · or · {_IMPORT_HELP}"
 
 
 class Refused(look.Refused):
@@ -248,6 +251,15 @@ def search(root: Path) -> Found:
                 continue
     ordered = sorted(stores.values(), key=lambda s: (s.depth, s.path))
     return Found(ordered, files, stopped)
+
+
+def holds_results() -> bool | None:
+    """Whether ``init`` would find results here, as far as its search goes; None in the home
+    folder, which it never searches. A search stopped at its bound may have missed some."""
+    if _here_is_home():
+        return None
+    found = search(Path("."))
+    return bool(found.stores or found.files or found.stopped)
 
 
 def _left_in(files: Sequence[FoundFile]) -> list[FoundFile]:
@@ -1497,9 +1509,6 @@ def _not_empty(files: Sequence[FoundFile]) -> list[FoundFile]:
     return [f for f in files if not (f.reader == "junit" and junit.holds_no_test_case(f.path))]
 
 
-_IMPORT_HELP = "poisson-trace import --help"
-
-
 def _imported_outcomes(made: Sequence[Imported]) -> Outcomes:
     counts: Counter[str] = Counter()
     for item in made:
@@ -2305,7 +2314,7 @@ def _summary(
             "Trace reads runs Prove stored, or the result files of the tools "
             "poisson-trace import --help lists."
         )
-        following = f"{SWEEP} · or · poisson-trace import --help"
+        following = GET_RESULTS
     lines += ["  the same setup, without questions:", "    " + shell_line(command)]
     lines.append(f"next: {following}")
     data = {

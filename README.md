@@ -24,7 +24,8 @@ Trace needs Python 3.11 or later, and the one that macOS ships is older.
 
 The comparison needs two runs. In a folder with no results, `init` writes a `trace.toml` with no
 store, and the next step is to get results: `poisson-trace import` reads in the ones another tool
-holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes new ones.
+holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes new ones. The comparison
+ends on that step too until there are some.
 
 - `poisson-trace init` finds the results in your folder, asks which outcomes count as a
   failure, and writes `trace.toml`. It runs nothing.

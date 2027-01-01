@@ -233,11 +233,14 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
                 "poisson-trace", "init", "--force", look.option("--store", store), *reach
             )
             return [_check("config", False, line, following), _names(indexes)]
+        following, _ = results_step(held)
         line = (
             f"{shown} names no store yet: make one with a Prove sweep, or import results another "
             "tool wrote (poisson-trace import --help), then set up again"
+            if following != again
+            else f"{shown} names no store yet: set Trace up with the results in this folder"
         )
-        return [_check("config", False, line, again), _names(indexes)]
+        return [_check("config", False, line, following), _names(indexes)]
     if held.store is None:
         line = f"{shown} names no store every verb reads ([store] has no path)"
         return [_check("config", False, line, again), _names(indexes)]
@@ -412,6 +415,22 @@ def config_step(held: config.Config | None) -> str:
     beside = None if held.named else _store_beside(held.path, held.names_from)
     store = [] if beside is None else [look.option("--store", beside[1])]
     return look.command("poisson-trace", "init", "--force", *store, *reach)
+
+
+def results_step(held: config.Config | None) -> tuple[str, bool]:
+    """The step a verb with no store ends on, and whether the folder was seen to hold no result.
+    ``init --force`` helps a config that names no store only where the folder holds results: in any
+    other it writes the same config again, so the step is the one ``init`` itself ends on there."""
+    from poisson_trace import imports
+    from poisson_trace.setup import GET_RESULTS, holds_results
+
+    step = config_step(held)
+    if held is None or held.named or _store_beside(held.path, held.names_from) is not None:
+        return step, False
+    if held.imports and imports.pending(held, imports.imports_store(held).path):
+        return step, False
+    found = holds_results()
+    return (step, False) if found else (GET_RESULTS, found is False)
 
 
 def _loaded(given: str | None) -> config.Config | None:
