@@ -290,11 +290,11 @@ def test_tf17_41_no_events_with_no_store_takes_the_default_from_the_imported_run
     assert doctor(folder).code == 0
 
 
-def test_tf17_41_no_events_on_a_terminal_asks_the_failure_question(tmp_path: Path) -> None:
+def test_tf17_41_no_events_on_a_terminal_takes_the_import_s_word_for_a_failure(tmp_path: Path) -> None:
     folder, base, raft = no_store_folder(tmp_path, events=None)
-    r = tty(["init"], ["y", ""], cwd=folder)
+    r = tty(["init"], ["y"], cwd=folder)
     assert r.code == 0, r.text
-    assert "Which outcomes count as a failure?" in r.err, r.err
+    assert "Which outcomes count as a failure?" not in r.err and "Failures: missed." in r.err, r.err
     assert read_toml(folder)["events"] == {"failed": ["missed"]}
 
 

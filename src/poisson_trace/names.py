@@ -75,11 +75,19 @@ class Unordered(look.Refused):
         self.listing = listing
         super().__init__(self.sentence(two=False), listing)
 
-    def sentence(self, *, two: bool) -> str:
-        """The refusal: the cause, and what the user can do, for a verb of one run or two."""
+    def sentence(self, *, two: bool, places: Sequence[str] = ()) -> str:
+        """The refusal: the cause, and what the user can do, for a verb of one run or two.
+        ``places`` are the words that stand for runs in the command under it: the sentence says
+        which runs they are, so that the command itself holds nothing but the command."""
         if two:
-            means = "so Trace cannot tell which is the older version; you can: give the two by "
-            means += "name, the older version first"
+            means = "so Trace cannot tell which is the older version; you can: "
+            if len(places) == 2:
+                which = "the two names" if len(self.runs) == 2 else "two of the names"
+                means += f"put {which} in place of {' and '.join(places)}, the older version first"
+            elif places:
+                means += f"put the name of the one you mean in place of {places[0]}"
+            else:
+                means += "give the two by name, the older version first"
         else:
             means = (
                 f"so Trace cannot tell which run {self.word} means; you can: give the run you "
@@ -93,6 +101,11 @@ class Unordered(look.Refused):
         return f"{self.word} goes by when each run started, and {self.cause}, {means}"
 
 
+class OfAHunt(look.Refused):
+    """latest or previous refused by a verb of two runs: the run the word reaches is part of a
+    Poisson Break hunt, a fault put on an agent, and two of those are not two versions."""
+
+
 class Damaged(look.Refused):
     """The names file is not one: every verb that reads names refuses it."""
 
@@ -104,30 +117,24 @@ PLACEHOLDERS = ("OLDER", "NEWER")
 
 
 def cannot_tell(a: str, b: str) -> str:
-    """The sentence over a command that compares two runs whose order is not known. The two come
-    sorted, since the order they are listed in says nothing of which ran first."""
+    """The sentence over a command that compares two runs whose order is not known: which runs
+    OLDER and NEWER stand for. It is a line of its own, never the end of the command: a ``#`` typed
+    at zsh's prompt starts no comment. The two come sorted, since the order they are listed in says
+    nothing of which ran first."""
     first, second = (look.word(w) for w in sorted((a, b)))
-    return f"Trace can't tell which of {first} and {second} is older: put the older one first."
-
-
-def in_your_order(runs: Iterable[str]) -> str:
-    """What stands after a command that holds OLDER and NEWER: which runs they are. A shell at a
-    prompt may read these words, so a name it would act on is escaped."""
-    said = ((w, escaped_word(w)) for w in runs)
-    return "OLDER and NEWER are {}, in the order you know".format(
-        " and ".join(f'"{w}"' if w == shown else shown for w, shown in said)
+    return (
+        f"Trace can't tell which of {first} and {second} is older: put them in place of "
+        f"{' and '.join(PLACEHOLDERS)}, the older one first."
     )
 
 
 def comparison(verb: str, older: str, newer: str, known: bool, *rest: str) -> str:
     """The command that compares two runs, for every place that prints one Trace chose: the two
     by the words that reach them, the older first; where the order is not ``known``, OLDER and
-    NEWER in their place and what they are beside it, so that run as it stands it stops with an
-    error and never answers the wrong way round."""
-    if known:
-        return look.command("poisson-trace", verb, look.word(older), look.word(newer), *rest)
-    line = look.command("poisson-trace", verb, *PLACEHOLDERS, *rest)
-    return f"{line}  # {in_your_order(sorted((older, newer)))}"
+    NEWER in their place (``cannot_tell`` says over it which runs they are), so that run as it
+    stands it stops with an error and never answers the wrong way round."""
+    runs = (look.word(older), look.word(newer)) if known else PLACEHOLDERS
+    return look.command("poisson-trace", verb, *runs, *rest)
 
 
 # ---------- a name alone ----------
@@ -608,6 +615,52 @@ class Index:
             f"the store holds {held}",
             self.listing("--all"),
         )
+
+    def versions(self, words: Iterable[str]) -> None:
+        """Refused when latest or previous, among the words a verb of two runs was given, reaches a
+        run of a Break hunt. It is never passed over for an older run, which would answer on a pair
+        nobody named; a run given by name or number is the user's own choice and is answered. Where
+        the starts leave open which run a word means, one that may be a hunt's counts as one."""
+        given = [w.strip() for w in words]
+        reached = {w: self._of_a_hunt(w) for w in given}
+        hunts = [w for w in given if reached[w] is not None]
+        if not hunts:
+            return
+        both = len(hunts) > 1 and all(reached[w] for w in hunts)
+        if set(given) >= {"latest", "previous"} and set(hunts) <= {"latest", "previous"}:
+            said = (
+                "the two newest runs are a Break hunt's, not two versions"
+                if both
+                else "one of the two newest runs is a Break hunt's, not a version"
+            )
+        elif both:
+            said = f"{' and '.join(hunts)} are a Break hunt's runs, not two versions"
+        elif len(hunts) > 1:
+            said = f"one of {' and '.join(hunts)} is a Break hunt's run, not a version"
+        else:
+            known = "is" if reached[hunts[0]] else "may be"
+            said = f"{hunts[0]} {known} a Break hunt's run, not a version"
+        raise OfAHunt(
+            f"{said}: give the two versions by name, the older one first", self.listing()
+        )
+
+    def _of_a_hunt(self, word: str) -> bool | None:
+        """Whether latest or previous, of every run or of one target's, reaches a hunt's run: True
+        where it does, False where it may, since the starts leave the order open, None otherwise."""
+        form, _, target = word.partition(":")
+        if form not in ("latest", "previous"):
+            return None
+        pool = [r for r in self.complete if not target or r.target == target.strip()]
+        rank = 0 if form == "latest" else 1
+        if len(pool) <= rank:
+            return None
+        if pool[rank].hunt:
+            return True
+        try:
+            self._ordered(word, pool, rank)
+        except Unordered as e:
+            return False if any(r.hunt and self.word_for(r) in e.runs for r in pool) else None
+        return None
 
     def _ordered(self, word: str, pool: Sequence[Named], rank: int) -> None:
         """Refused when the start times cannot say that the run at ``rank`` of ``pool``, newest

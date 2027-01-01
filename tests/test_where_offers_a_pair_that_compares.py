@@ -8,7 +8,6 @@ command's form, in which the run asked about may be either of the two, and no he
 
 from __future__ import annotations
 
-import re
 import shlex
 from pathlib import Path
 
@@ -55,7 +54,7 @@ def test_two_runs_with_no_input_in_common_are_no_pair(tmp_path: Path, traced: bo
     _run(tmp_path, "one", 1, "a", traced=traced)
     _run(tmp_path, "two", 2, "b", traced=traced)
     _, following = _where(tmp_path, "two")
-    assert following.startswith(FORM) and following.endswith('  # "agent-x 2026-10-02 a" is OLD or NEW'), following
+    assert following.startswith(FORM) and following.endswith(" X"), following
 
 
 def test_the_run_before_that_shares_an_input_is_offered_past_one_that_does_not(tmp_path: Path) -> None:
@@ -71,7 +70,7 @@ def test_two_tools_imports_are_no_pair(tmp_path: Path) -> None:
     _run(tmp_path, "of-junit", 1, "a", traced=False, target="import/junit", backend="import:junit")
     _run(tmp_path, "of-table", 2, "a", traced=False, target="import/table", backend="import:table")
     out, following = _where(tmp_path, "of-table")
-    assert following.startswith(FORM) and following.endswith("  # of-table is OLD or NEW"), following
+    assert following.startswith(FORM) and following.endswith(" X"), following
     assert "of-junit" not in out
 
 
@@ -113,7 +112,7 @@ def test_a_lone_run_gets_the_form_and_no_order(tmp_path: Path, traced: bool, out
     build_store(tmp_path, "only", [Row({"case": str(i)}, o, spans) for i, o in enumerate(outcomes)],
                 declared=Declaration(steps=["plan"], outcomes=["ok", "fail"], gates=[]))
     out, following = _where(tmp_path, "only")
-    assert following.startswith(FORM) and re.search(r"  # \"synthetic [0-9-]+ a\" is OLD or NEW$", following), following
+    assert following.startswith(FORM) and following.endswith(" X"), following
     bullet = next(line for line in out.splitlines() if line.startswith("- Next: "))
     assert f"`poisson-trace {FORM} --store" in bullet and "OLD only" not in bullet
     assert ", with this run in the place of OLD or NEW and the older version first, choosing X" in bullet

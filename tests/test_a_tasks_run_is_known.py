@@ -56,8 +56,9 @@ def test_the_neighbour_is_the_one_numbered_next_and_the_lower_number_comes_first
 
 def test_a_run_on_its_own_gets_the_form(tmp_path: Path) -> None:
     _report(tmp_path / "h-2")
-    assert _line(_run(tmp_path, "import", "h-2")) == (
-        "poisson-tasks export --to prove BEFORE AFTER --store prove-runs  # h-2 is BEFORE or AFTER")
+    ran = _run(tmp_path, "import", "h-2")
+    assert _line(ran) == "poisson-tasks export --to prove BEFORE AFTER --store prove-runs"
+    assert "(below, h-2 is BEFORE or AFTER)" in ran.text
 
 
 @pytest.mark.parametrize("text", ['{"schema": "someone.else/1"}', "[1]", "not json", ""])

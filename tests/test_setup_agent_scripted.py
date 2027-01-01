@@ -111,7 +111,7 @@ def test_tf17_44_the_scripted_run_plays_the_seven_steps_and_ends_in_the_check_pa
     assert (repo / "trace.toml").read_text(encoding="utf-8") == expected_toml() + '\n[store.imported]\npath = "trace-store"\n'
     words = shell_words(d.out.splitlines()[-1][len("next: "):])
     assert words[:4] == [COMMAND, "fix-check", "OLDER", "NEWER"] and words[4:6] == ["--store", "imported"], words
-    assert d.out.endswith('  # OLDER and NEWER are "rag-base" and "rag-raft", in the order you know\n'), d.out
+    assert "which of rag-base and rag-raft is older: put them in place of OLDER and NEWER, the older one first." in d.out, d.out
     assert no_network == []
 
 
@@ -124,7 +124,7 @@ def test_tf17_44_doctors_next_after_the_hand_over_is_the_first_fix_check_on_the_
     assert d.code == 0, d.text
     words = shell_words(d.out.splitlines()[-1][len("next: "):])
     assert words == [COMMAND, "fix-check", "OLDER", "NEWER", "--inputs", "all", "--max-mde", "0.2"], words
-    assert d.out.endswith('  # OLDER and NEWER are "new" and "old", in the order you know\n'), d.out
+    assert "which of new and old is older: put them in place of OLDER and NEWER, the older one first." in d.out, d.out
     assert detail(d.out, "config"), d.out
 
 
@@ -167,5 +167,5 @@ def test_tf17_46_the_import_prints_what_main_prints(tmp_path: Path) -> None:
     assert r.code == 0, r.text
     assert r.out.splitlines()[0] == "ok  wrote run old to ts: 150 rows, 146 cases, 1 to 3 repeats; 95 passed, 52 failed, 3 with no outcome", r.out
     assert "- declared: metric faithfulness · cut 0.5 · side below · case_column case" in r.out, r.out
-    assert r.out.splitlines()[-1] == "next: poisson-trace fix-check OLD NEW --store ts --event missed --inputs all --max-mde X  # old is OLD or NEW", r.out
+    assert r.out.splitlines()[-1] == "next: poisson-trace fix-check OLD NEW --store ts --event missed --inputs all --max-mde X", r.out
     assert "trace.toml" not in r.out

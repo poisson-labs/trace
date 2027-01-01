@@ -195,9 +195,9 @@ ok  wrote run old to ./store: 10 rows, 10 cases, 1 repeat each; 6 passed, 3 fail
 - no root span: 0
 - no case: 0
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put old and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # old is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 One case ended in error, so it has no score and no outcome. The candidate, the same way:

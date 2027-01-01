@@ -603,9 +603,9 @@ ok  wrote run old to ./store: 16 rows, 8 cases, 2 repeats each; 10 passed, 6 fai
 - log and metric batches skipped: 0
 - evaluation results read: 0
 
-In the command below, OLD and NEW are this run and the other version's run, imported into the same store, the older version first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
+In the command below, put old and the other version's run, imported into the same store, in place of OLD and NEW, the older one first. X is the largest limit of detection you accept, as a share: 0.05 is five points.
 
-next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X  # old is OLD or NEW
+next: poisson-trace fix-check OLD NEW --store ./store --event missed --inputs all --max-mde X
 ```
 
 Six of sixteen conversations ended with their root span in error. The new version, the same
@@ -669,7 +669,7 @@ ok  wrote run new to ./store: 16 rows, 8 cases, 2 repeats each; 14 passed, 2 fai
 - log and metric batches skipped: 0
 - evaluation results read: 0
 
-The command below compares old with new, the version that ran later.
+The command below compares old with new, the version that ran later. If you know that order is wrong, swap the two names.
 
 next: poisson-trace fix-check old new --store ./store --event missed --inputs all --max-mde 0.2
 ```

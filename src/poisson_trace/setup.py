@@ -30,7 +30,7 @@ import re
 import shutil
 import sys
 from collections import Counter, deque
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,7 +38,7 @@ from typing import Any
 
 from poisson_trace import config, imports, look, names
 from poisson_trace.imports import IMPORTED_STORE
-from poisson_trace.ingest.cut import TOOLS_MET
+from poisson_trace.ingest.cut import MET, MISSED, TOOLS_MET
 from poisson_trace.look import count
 from poisson_trace.stats import portable
 
@@ -66,7 +66,7 @@ SUCCESS_WORDS: tuple[str, ...] = (
 # the outcomes the failure question's default leaves out: those, and the word tools use for a test
 # that met its expectation. A run whose every outcome is that word is not taken to have had no
 # failure under any name, as one of the words above is: a failure word it lacks may be misspelt
-_NO_FAILURE: tuple[str, ...] = (*SUCCESS_WORDS, TOOLS_MET)
+NO_FAILURE: tuple[str, ...] = (*SUCCESS_WORDS, TOOLS_MET)
 # how far the search goes: a store's folder at most six folders below the current one, and at
 # most 10,000 entries read in all, files and folders alike
 DEPTH = 6
@@ -106,6 +106,9 @@ STOPPED = "stopped  setup interrupted; nothing was written"
 # where a store comes from when nothing here holds results
 SWEEP = "poisson-prove sweep … (see https://github.com/poisson-labs/prove)"
 _HELP = "poisson-trace init --help"
+_IMPORT_HELP = "poisson-trace import --help"
+# the next step where nothing here holds results: what makes some
+GET_RESULTS = f"{SWEEP} · or · {_IMPORT_HELP}"
 
 
 class Refused(look.Refused):
@@ -170,6 +173,8 @@ class Found:
     stores: list[FoundStore]
     files: list[FoundFile]
     stopped: bool  # the bound was reached
+    csvs: list[str] = field(default_factory=list)  # the CSV files no reader takes
+    sheets: list[str] = field(default_factory=list)  # the spreadsheets, which no reader takes
 
 
 def present_readers() -> dict[str, Callable[[Path], str | None]]:
@@ -198,6 +203,8 @@ def search(root: Path) -> Found:
     readers = present_readers()
     stores: dict[str, FoundStore] = {}
     files: list[FoundFile] = []
+    csvs: list[str] = []
+    sheets: list[str] = []
     queue: deque[tuple[Path, str, int]] = deque([(root, "", 0)])
     entries = candidates = 0
     stopped = False
@@ -244,10 +251,23 @@ def search(root: Path) -> Found:
                                     _joined(rel, entry.name), rel or ".", reader, said, modified
                                 )
                             )
+                        elif entry.name.lower().endswith((".csv", ".csv.gz")):
+                            csvs.append(_joined(rel, entry.name))
+                elif entry.is_file(follow_symlinks=False) and _is_sheet(entry.name):
+                    sheets.append(_joined(rel, entry.name))
             except OSError:
                 continue
     ordered = sorted(stores.values(), key=lambda s: (s.depth, s.path))
-    return Found(ordered, files, stopped)
+    return Found(ordered, files, stopped, csvs, sheets)
+
+
+def holds_results() -> bool | None:
+    """Whether ``init`` would find results here, as far as its search goes; None in the home
+    folder, which it never searches. A search stopped at its bound may have missed some."""
+    if _here_is_home():
+        return None
+    found = search(Path("."))
+    return bool(found.stores or found.files or found.stopped)
 
 
 def _left_in(files: Sequence[FoundFile]) -> list[FoundFile]:
@@ -275,7 +295,46 @@ def _read_by(
         said = looks_like(path)
         if said is not None:
             return name, said
-    return None
+    said = _table_in_capitals(path) if "table" in readers else None
+    return None if said is None else ("table", said)
+
+
+def _named_as(columns: Iterable[str], wanted: Sequence[str]) -> list[str]:
+    """The columns with one of the names looked for, each once: those spelled as the names are,
+    else those that differ only in their capitals, as a spreadsheet's ``Result`` does."""
+    held = list(dict.fromkeys(columns))
+    return [c for c in held if c in wanted] or [c for c in held if c.lower() in wanted]
+
+
+def _table_in_capitals(path: Path) -> str | None:
+    """What the listing says of a table whose outcome column is named in capitals, which the
+    table reader takes by its exact name and does not look for; None for any other file."""
+    from poisson_trace.ingest import tabular
+    from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+    try:
+        head = tabular.head_columns(path)
+    except OSError:
+        return None
+    if head is None:
+        return None
+    fmt, columns = head
+    named = _named_as(columns, OUTCOME_COLUMNS)
+    # a table with a column of the exact name that no reader takes was left for a reason
+    if not named or any(c in OUTCOME_COLUMNS or c in tabular.METRICS for c in columns):
+        return None
+    which = "column" if len(named) == 1 else "columns"
+    return f"a {tabular.SAYS[fmt]} table with the outcome {which} " + ", ".join(named)
+
+
+# the endings of the spreadsheets a folder of results may hold; no reader takes one
+_EXCEL = (".xlsx", ".xls", ".xlsm", ".xlsb")
+_SHEETS = (*_EXCEL, ".ods")
+
+
+def _is_sheet(name: str) -> bool:
+    """Whether a file is a spreadsheet, and not the lock Excel keeps beside an open one."""
+    return name.lower().endswith(_SHEETS) and not name.startswith(("~$", "."))
 
 
 def _run_of(store: Any, name: str) -> StoreRun | None:
@@ -376,7 +435,39 @@ def show(found: Found) -> Listed:
             look.err(f"    {n}) {f.path.ljust(width)}  {f.said}\n")
     if not found.stores and not found.files:
         look.err("  found no store and no result file a reader of this install reads\n")
+    if not found.stores:
+        _say_not_taken(found)
     return Listed(stores)
+
+
+def _few(paths: Sequence[str]) -> str:
+    """The first files by name, then how many more there are."""
+    if len(paths) <= NAMES_SHOWN:
+        return _and(paths)
+    return f"{', '.join(paths[:NAMES_SHOWN])} and {count(len(paths) - NAMES_SHOWN)} more"
+
+
+def _say_not_taken(found: Found) -> None:
+    """The files that may hold results and that init does not take, and what makes each one it
+    does: a CSV whose columns name no outcome, and a spreadsheet."""
+    from poisson_trace.ingest.table import OUTCOME_COLUMNS
+
+    if found.csvs:
+        look.err(
+            f"  not taken: {_few(found.csvs)}. init looks for a column named "
+            f"{_or(OUTCOME_COLUMNS)}, in capitals or not; for a column of another name, "
+            "see poisson-trace import table --help\n"
+        )
+    if found.sheets:
+        one = len(found.sheets) == 1
+        excel = all(s.lower().endswith(_EXCEL) for s in found.sheets)
+        what = ("an Excel file" if one else "Excel files") if excel else (
+            "a spreadsheet" if one else "spreadsheets"
+        )
+        look.err(
+            f"  not taken: {_few(found.sheets)}, {what}: save {'it' if one else 'each'} "
+            "as CSV, then run poisson-trace init --force\n"
+        )
 
 
 # ---------- the questions ----------
@@ -412,6 +503,21 @@ class Outcomes:
     counts: Mapping[str, int]
     whose: str  # "its 3 runs", "the newest 20 of its 22 runs", "the runs to import"
     one: bool  # whose names a single run
+    # what the runs' own records say: the outcomes a run declares a failure, those one declares
+    # a success, and every outcome one declares. A run Trace imported declares nothing, and its
+    # outcomes are the import's own two words, so it says what they mean
+    failing: frozenset[str] = frozenset()
+    passing: frozenset[str] = frozenset()
+    declared: frozenset[str] = frozenset()
+    # the outcomes of the runs whose record does not say which are failures; None where every
+    # run's does
+    unsaid: Mapping[str, int] | None = None
+    imported: bool = False  # every run read is one Trace imported
+
+    @property
+    def words(self) -> frozenset[str]:
+        """Every outcome known to the runs: a try carries it, or a run declares it."""
+        return self.declared | frozenset(self.counts)
 
     @property
     def carry(self) -> str:
@@ -432,6 +538,12 @@ def newest_outcomes(store: Any, index: Any, *, quiet: bool = False) -> Outcomes:
     else:
         whose = "its one run" if total == 1 else f"its {count(total)} runs"
     counts: Counter[str] = Counter()
+    unsaid: Counter[str] = Counter()
+    failing: set[str] = set()
+    passing: set[str] = set()
+    declared: set[str] = set()
+    silent = False
+    imported = True
     for run in newest:
         try:
             frame = store.read(run.run_id, meta=False, trace="none")
@@ -439,8 +551,44 @@ def newest_outcomes(store: Any, index: Any, *, quiet: bool = False) -> Outcomes:
             if not quiet:
                 look.err(f"  note: Prove could not read the rows of {run.name} ({look.why(e)})\n")
             continue
-        counts.update(str(o) for o in frame["outcome"] if not _no_value(o))
-    return Outcomes(counts, whose, total == 1)
+        held = Counter(str(o) for o in frame["outcome"] if not _no_value(o))
+        counts.update(held)
+        if run.imported:
+            failing |= {MISSED} & set(held)
+            passing |= {MET} & set(held)
+            continue
+        imported = False
+        outcomes, fails, succeeds = _run_declares(store, run.run_id)
+        declared |= outcomes | fails | succeeds
+        failing |= fails
+        passing |= succeeds
+        if not fails:
+            silent = True
+            unsaid.update(held)
+    return Outcomes(
+        counts,
+        whose,
+        total == 1,
+        frozenset(failing),
+        frozenset(passing),
+        frozenset(declared),
+        unsaid if silent else None,
+        imported and bool(counts),
+    )
+
+
+def _run_declares(store: Any, run_id: str) -> tuple[set[str], set[str], set[str]]:
+    """The outcomes, the failures and the successes a run's record declares, each empty where it
+    declares none or the record cannot be read."""
+    try:
+        said = getattr(store.manifest(run_id), "declared", None)
+    except Exception:
+        said = None
+    outcomes, fails, succeeds = (
+        {w for w in getattr(said, field, None) or () if isinstance(w, str)}
+        for field in ("outcomes", "failures", "successes")
+    )
+    return outcomes, fails, succeeds
 
 
 def _outcome_order(counts: Mapping[str, int]) -> list[str]:
@@ -450,18 +598,20 @@ def _outcome_order(counts: Mapping[str, int]) -> list[str]:
     def by_count(words: list[str]) -> list[str]:
         return sorted(words, key=lambda o: (-counts[o], o))
 
-    return by_count([o for o in counts if o not in _NO_FAILURE]) + by_count(
-        [o for o in counts if o in _NO_FAILURE]
+    return by_count([o for o in counts if o not in NO_FAILURE]) + by_count(
+        [o for o in counts if o in NO_FAILURE]
     )
 
 
 def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
-    """The failures: the events given, each refused when no run read carries it; else the
-    question, or with no terminal its default, every outcome that is not a word for success."""
+    """The failures: the events given, each refused when no run read carries or declares it;
+    else those the runs' own records declare, with no question where every run's does. For a run
+    whose record does not say, the question, or with no terminal its default: every outcome that
+    is not a word for success."""
     counts = read.counts
     if given:
         events = list(dict.fromkeys(given))
-        missing = [e for e in events if e not in counts]
+        missing = [e for e in events if e not in read.words]
         if missing:
             raise Refused(
                 f"unknown event {', '.join(missing)}; {read.whose} {read.carry} the outcomes: "
@@ -469,11 +619,21 @@ def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
                 _HELP,
             )
         return events
-    if not counts:
+    if not counts and not read.failing:
         look.err("  these runs carry no outcome; Trace needs one to count failures\n")
         return []
-    order = _outcome_order(counts)
-    default = [i for i, o in enumerate(order, start=1) if o not in _NO_FAILURE]
+    # a failure a run declares is one though no try of these has ended in it yet
+    order = _outcome_order({**dict.fromkeys(sorted(read.failing), 0), **counts})
+    guessed = {
+        o
+        for o in (() if read.unsaid is None else read.unsaid)
+        if o not in NO_FAILURE and o not in read.failing and o not in read.passing
+    }
+    default = [i for i, o in enumerate(order, start=1) if o in read.failing or o in guessed]
+    if read.failing:
+        _say_declared(read, order, guessed)
+        if read.unsaid is None:
+            return [order[i - 1] for i in default]
     if not terminal:
         return [order[i - 1] for i in default]
     look.err(
@@ -481,11 +641,18 @@ def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
         f"{read.carry}:\n"
     )
     width = max(len(o) for o in order)
-    digits = max(len(count(counts[o])) for o in order)
+    digits = max(len(count(counts.get(o, 0))) for o in order)
     for i, o in enumerate(order, start=1):
-        episodes = "episode" if counts[o] == 1 else "episodes"
-        look.err(f"  {i}) {o.ljust(width)}  {count(counts[o]).rjust(digits)} {episodes}\n")
-    look.err("  The default is a guess: every outcome whose name is not a word for success.\n")
+        held = counts.get(o, 0)
+        episodes = "episode" if held == 1 else "episodes"
+        look.err(f"  {i}) {o.ljust(width)}  {count(held).rjust(digits)} {episodes}\n")
+    if read.failing:
+        look.err(
+            "  Some of these runs don't say which outcomes are failures. For those the default is "
+            "a guess: every outcome whose name is not a word for success.\n"
+        )
+    else:
+        look.err("  The default is a guess: every outcome whose name is not a word for success.\n")
     shown = ",".join(str(i) for i in default) or "none"
     while True:
         answer = look.ask(f"Enter the numbers of the failures, separated by commas [{shown}]")
@@ -495,6 +662,42 @@ def failures(read: Outcomes, given: Sequence[str], terminal: bool) -> list[str]:
         if picked is not None:
             return [order[i - 1] for i in picked]
         look.err(f"  answer with numbers from 1 to {len(order)}, separated by commas\n")
+
+
+def _or(words: Sequence[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} or {words[-1]}"
+
+
+def _say_declared(read: Outcomes, order: Sequence[str], guessed: Collection[str]) -> None:
+    """The failures the runs' own records give, and each outcome where what a record declares
+    and what the tries carry differ."""
+    failing = [o for o in order if o in read.failing]
+    if read.imported:
+        look.err(
+            f"Failures: {_and(failing)}. An import writes {MISSED} for a try its file counts as "
+            f"failed, and {MET} for any other.\n"
+        )
+        return
+    look.err(
+        f"Failures: {_and(failing)}, as the runs' own record declares. To count others, give "
+        "--event.\n"
+    )
+    for o in failing:
+        if o in read.passing:
+            look.err(
+                f"  {o} is a failure in some runs and a success in others: counted as a failure\n"
+            )
+    unseen = [o for o in failing if o not in read.counts]
+    if unseen:
+        look.err(f"  no try has ended in {_or(unseen)} yet\n")
+    known = {*read.failing, *read.passing, *guessed, *NO_FAILURE}
+    unsaid = [o for o in order if o not in known]
+    if unsaid:
+        one = len(unsaid) == 1
+        look.err(
+            f"  {_and(unsaid)} {'is' if one else 'are'} declared neither a failure nor a success: "
+            f"not counted as {'a failure' if one else 'failures'}\n"
+        )
 
 
 def _numbers(answer: str, last: int) -> list[int] | None:
@@ -650,7 +853,9 @@ class _Tables:
             try:
                 fmt, gzipped = tabular.format_of(path)
                 raw, _ = tabular.read_bytes(path)
-                columns, rows = tabular.table(path, fmt, gzipped, raw, ())
+                columns, held = tabular.table(path, fmt, gzipped, raw, ())
+                # the import passes over the blank rows at a sheet's end, so no count holds them
+                rows, _ = tabular.without_blank_end(path, held)
             except (Refusal, OSError):
                 continue
             self.read.append((f.path, columns, rows))
@@ -669,7 +874,7 @@ class _Tables:
         """The one column every file has that is named as an outcome's is, as the listing says."""
         from poisson_trace.ingest.table import OUTCOME_COLUMNS
 
-        named = [c for c in self.columns if c in OUTCOME_COLUMNS]
+        named = _named_as(self.columns, OUTCOME_COLUMNS)
         return named[0] if len(named) == 1 else None
 
     def meant(self, answer: str) -> str:
@@ -696,7 +901,7 @@ class _Tables:
         if self.outcome_column() is not None:
             return None
         doubled = (c for _, held, _ in self.read for c in held if held.count(c) > 1)
-        column = next((c for c in doubled if c in OUTCOME_COLUMNS), None)
+        column = next(iter(_named_as(doubled, OUTCOME_COLUMNS)), None)
         return None if column is None else self.lacks(column)
 
     def cells(self, column: str) -> Counter[str]:
@@ -1104,12 +1309,14 @@ def no_failures_why(counts: Mapping[str, int]) -> str:
     return f"these runs carry only {', '.join(carried)}, {words} for success"
 
 
-def import_line(item: Imported, store: str) -> str:
-    """The import that writes one of the runs, as one command."""
+def import_line(item: Imported, store: str, *, several: bool = False) -> str:
+    """The import that writes one of the runs, as one command; with ``several``, its form for
+    the files of one version, read together as the run VERSION."""
     declared = dict(item.run.declared)
-    words = ["poisson-trace", "import", item.reader, look.beside(item.path)]
+    files = ["FILE", "FILE"] if several else [look.beside(item.path)]
+    words = ["poisson-trace", "import", item.reader, *files]
     words += _pair("--store", store)
-    words += _pair("--run", item.run.name)
+    words += _pair("--run", "VERSION" if several else item.run.name)
     if item.prompt is not None:
         words += _pair("--prompt", str(item.prompt))
     if item.reader == "inspect" and declared.get("scorer") is not None:
@@ -1217,7 +1424,8 @@ def _guessed(found: FoundFile) -> dict[str, Any]:
             head = _columns(path)
         except Exception:
             head = []
-        case = next((c for c in CASE_COLUMNS if c in head), "CASE")
+        cases = _named_as(head, CASE_COLUMNS)
+        case = min(cases, key=lambda c: CASE_COLUMNS.index(c.lower()), default="CASE")
         if found.reader == "ragas":
             from poisson_trace.ingest.tabular import METRICS
 
@@ -1230,7 +1438,7 @@ def _guessed(found: FoundFile) -> dict[str, Any]:
             }
         from poisson_trace.ingest.table import OUTCOME_COLUMNS
 
-        outcomes = [c for c in dict.fromkeys(head) if c in OUTCOME_COLUMNS]
+        outcomes = _named_as(head, OUTCOME_COLUMNS)
         column = outcomes[0] if len(outcomes) == 1 else "OUTCOME"
         failed = _failure_values(path, column) if column != "OUTCOME" else []
         return {
@@ -1289,7 +1497,7 @@ def _failure_values(path: Path, column: str) -> list[str]:
         )
     except Exception:
         return []
-    return [v for v in _outcome_order(cells) if v not in _NO_FAILURE]
+    return [v for v in _outcome_order(cells) if v.lower() not in NO_FAILURE]
 
 
 def _deepeval_guess(path: Path) -> dict[str, Any]:
@@ -1497,15 +1705,19 @@ def _not_empty(files: Sequence[FoundFile]) -> list[FoundFile]:
     return [f for f in files if not (f.reader == "junit" and junit.holds_no_test_case(f.path))]
 
 
-_IMPORT_HELP = "poisson-trace import --help"
-
-
 def _imported_outcomes(made: Sequence[Imported]) -> Outcomes:
     counts: Counter[str] = Counter()
     for item in made:
         counts.update(row.outcome for row in item.run.rows if row.outcome is not None)
     one = len(made) == 1
-    return Outcomes(counts, "the run to import" if one else "the runs to import", one)
+    return Outcomes(
+        counts,
+        "the run to import" if one else "the runs to import",
+        one,
+        frozenset({MISSED} & set(counts)),
+        frozenset({MET} & set(counts)),
+        imported=True,
+    )
 
 
 # ---------- writing ----------
@@ -1719,6 +1931,8 @@ def init(ns: argparse.Namespace, written: Callable[[str], None] = _no_hook) -> D
                     ns, readers[0], answers, tables, found.files,
                     config.beside(path, IMPORTED_STORE), shown,
                 )
+            if len(found.files) > 2 and imported is not False:
+                look.err("  init makes one run of each file, as if each were a version.\n")
             if imported is None:
                 imported = not terminal or _yes_no(
                     "No store here, but these look like results another tool wrote. "
@@ -2283,6 +2497,13 @@ def _summary(
     lines.append("  prove    poisson-prove is installed at a version Trace reads")
     for item in made:
         lines.append(f"  import   {import_line(item, stores[0][1])}")
+    if len({item.path for item in made}) > 2:
+        lines += [
+            "  each file is a run of its own, as if it were a version. Where several files are one "
+            "version's,",
+            "  this reads them as one run (FILE, each of them, and VERSION are yours to fill in):",
+            f"    {import_line(made[0], stores[0][1], several=True)}",
+        ]
     if left:
         lines += _left_lines(ns, left, stores)
     taken = {n for n, _ in stores}
@@ -2305,7 +2526,7 @@ def _summary(
             "Trace reads runs Prove stored, or the result files of the tools "
             "poisson-trace import --help lists."
         )
-        following = f"{SWEEP} · or · poisson-trace import --help"
+        following = GET_RESULTS
     lines += ["  the same setup, without questions:", "    " + shell_line(command)]
     lines.append(f"next: {following}")
     data = {
@@ -2445,7 +2666,7 @@ def add_store(
     if after.events and name is not None:
         added_store, _ = _index(typed, after.names_from)
         read = newest_outcomes(added_store, added, quiet=True)
-        if not any(e in read.counts for e in after.events):
+        if not any(e in read.words for e in after.events):
             sentence += (
                 f"; {read.whose} {read.carry} none of the failures {', '.join(after.events)}, so "
                 f"give --event with --store {name}"

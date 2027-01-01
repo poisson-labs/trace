@@ -233,11 +233,14 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
                 "poisson-trace", "init", "--force", look.option("--store", store), *reach
             )
             return [_check("config", False, line, following), _names(indexes)]
+        following, _ = results_step(held)
         line = (
             f"{shown} names no store yet: make one with a Prove sweep, or import results another "
             "tool wrote (poisson-trace import --help), then set up again"
+            if following != again
+            else f"{shown} names no store yet: set Trace up with the results in this folder"
         )
-        return [_check("config", False, line, again), _names(indexes)]
+        return [_check("config", False, line, following), _names(indexes)]
     if held.store is None:
         line = f"{shown} names no store every verb reads ([store] has no path)"
         return [_check("config", False, line, again), _names(indexes)]
@@ -247,7 +250,7 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
     for name, store_path, index in indexes[1:]:
         if events and isinstance(index, names.Index):
             other = newest_outcomes(Store(store_path), index, quiet=True)
-            if not any(e in other.counts for e in events):
+            if not any(e in other.words for e in events):
                 notes.append(
                     f"store {name} carries none of the failures (give --event with --store {name})"
                 )
@@ -258,11 +261,11 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
         return [_check("config", events is not None, said, init), _names(indexes)]
     read = newest_outcomes(Store(held.store), first, quiet=True)
     if events is None:
-        if not read.counts:
+        if not read.counts and not read.failing:
             # no answer to the failure question exists: the runs carry no outcome
             line = f"{said}; {read.whose} {read.carry} no outcome, so there is no failure to set"
             return [_check("config", False, line, None), _names(indexes)]
-        if all(o in SUCCESS_WORDS for o in read.counts):
+        if all(o in SUCCESS_WORDS for o in read.counts) and not read.failing:
             # init has no failure to offer either, so it is not the command that mends this
             successes = sorted(read.counts)
             words = "a word" if len(successes) == 1 else "words"
@@ -279,7 +282,7 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
                 return [_check("config", False, line, _IMPORT_HELP), _names(indexes)]
             return [_check("config", False, line, None), _names(indexes)]
         return [_check("config", False, said, init), _names(indexes)]
-    missing = [e for e in events if e not in read.counts]
+    missing = [e for e in events if e not in read.words]
     if missing:
         outcomes = ", ".join(sorted(read.counts)) or "none"
         line = (
@@ -412,6 +415,22 @@ def config_step(held: config.Config | None) -> str:
     beside = None if held.named else _store_beside(held.path, held.names_from)
     store = [] if beside is None else [look.option("--store", beside[1])]
     return look.command("poisson-trace", "init", "--force", *store, *reach)
+
+
+def results_step(held: config.Config | None) -> tuple[str, bool]:
+    """The step a verb with no store ends on, and whether the folder was seen to hold no result.
+    ``init --force`` helps a config that names no store only where the folder holds results: in any
+    other it writes the same config again, so the step is the one ``init`` itself ends on there."""
+    from poisson_trace import imports
+    from poisson_trace.setup import GET_RESULTS, holds_results
+
+    step = config_step(held)
+    if held is None or held.named or _store_beside(held.path, held.names_from) is not None:
+        return step, False
+    if held.imports and imports.pending(held, imports.imports_store(held).path):
+        return step, False
+    found = holds_results()
+    return (step, False) if found else (GET_RESULTS, found is False)
 
 
 def _loaded(given: str | None) -> config.Config | None:
@@ -602,11 +621,14 @@ def _setup_config(
             f"{said}; [events] failed names the outcomes that count as a failure, and none is set"
         )
         return [_check("config", False, line, init), _names(indexes)], import_checks, bool(pending)
+    declared: set[str] = set()
     for _, store_path, index in indexes:
         if isinstance(index, names.Index):
-            carried.update(newest_outcomes(Store(store_path), index, quiet=True).counts)
+            read = newest_outcomes(Store(store_path), index, quiet=True)
+            carried.update(read.counts)
+            declared |= read.declared
     if every_read:
-        missing = [e for e in events if e not in carried]
+        missing = [e for e in events if e not in carried and e not in declared]
         if missing:
             whose = _whose(bool(indexes), bool(pending))
             outcomes = ", ".join(sorted(carried)) or "none"

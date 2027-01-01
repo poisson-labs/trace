@@ -156,7 +156,7 @@ def test_tf2_10_no_to_the_import_writes_a_config_with_no_store(tmp_path: Path) -
 # ---------- Ctrl-C ----------
 
 
-@pytest.mark.parametrize("at", ["the store question", "the failure question", "the import question", "a reader question", "the failure question after an import"])
+@pytest.mark.parametrize("at", ["the store question", "the failure question", "the import question", "a reader question", "the last reader question"])
 def test_tf2_13_ctrl_c_at_any_question_writes_nothing(tmp_path: Path, at: str) -> None:
     folder = work(tmp_path)
     if at in ("the store question", "the failure question"):
@@ -165,7 +165,8 @@ def test_tf2_13_ctrl_c_at_any_question_writes_nothing(tmp_path: Path, at: str) -
         deepeval_file(folder / "results" / "test_run_20261002_101500.json")
     answers = {
         "the store question": [], "the failure question": ["1"], "the import question": [], "a reader question": ["y", "Tests Passed"],
-        "the failure question after an import": ["y", "Tests Passed", "recorded", "name"],
+        # an import's runs say which outcome failed, so no question follows the reader's last one
+        "the last reader question": ["y", "Tests Passed", "recorded"],
     }[at]
     before = tree(folder)
     result = tty(["init"], answers, cwd=folder, interrupt=True)
