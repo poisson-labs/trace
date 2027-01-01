@@ -4738,16 +4738,29 @@ def _dead(pid: int) -> bool:
 _STAGING_PAGES = re.compile(r"^\.trace-(?:new|old)-(\d+)")
 
 
-def _clean_dead_page_builds(*folders: Path) -> None:
+def _clean_dead_page_builds(base: Path, ui: Path) -> None:
     """Staging and set-aside trees a build that died left behind in these folders; a live build's
-    are its own (Prove sweeps its own, ``.ui-*``, the same way)."""
+    are its own (Prove sweeps its own, ``.ui-*``, the same way). Where the store has no pages, the
+    last ones a dead build set aside are the store's own, and go back before the rest goes."""
     import shutil
 
-    for folder in folders:
+    left = []
+    for folder in (base, ui):
         for stale in folder.glob(".trace-*"):
             found = _STAGING_PAGES.match(stale.name)
             if stale.is_dir() and found and _dead(int(found.group(1))):
-                shutil.rmtree(stale, ignore_errors=True)
+                left.append(stale)
+    kept = [stale for stale in left if stale.name.startswith(".trace-old-")]
+    if kept:
+        _put_back(max(kept, key=lambda stale: (stale.stat().st_mtime_ns, stale.name)), ui / PAGES)
+    for stale in left:
+        shutil.rmtree(stale, ignore_errors=True)
+
+
+def _put_back(aside: Path, target: Path) -> None:
+    """The earlier pages, set ``aside``, back in their place where none stand there."""
+    if aside.exists() and not target.exists() and target.parent.is_dir():
+        os.replace(aside, target)
 
 
 # how often, and how far apart in seconds, the pages' last rename is tried
@@ -4758,8 +4771,8 @@ def _put_in_place(staging: Path, target: Path, aside: Path) -> None:
     """Rename the pages built in ``staging`` to ``target``, the pages there first set ``aside``.
     A rebuild of Prove's renames the whole of ``ui/`` at any moment: for an instant there is no
     ``ui/``, and it then moves ``trace/`` from its old tree into its new one. So a rename that
-    finds no folder, or finds the earlier pages back, is tried again for two seconds. The
-    earlier pages go back where the new ones could not be put in place."""
+    finds no folder, or finds the earlier pages back, is tried again for two seconds. Where the
+    new ones could not be put in place, ``build_store_pages`` puts the earlier ones back."""
     import shutil
 
     for tried in range(1, _SWAP_TRIES + 1):
@@ -4773,8 +4786,6 @@ def _put_in_place(staging: Path, target: Path, aside: Path) -> None:
         except OSError as e:
             moved = e.errno in (errno.ENOENT, errno.ENOTEMPTY, errno.EEXIST)
             if not moved or not staging.exists() or tried == _SWAP_TRIES:
-                if aside.exists() and not target.exists() and target.parent.is_dir():
-                    os.replace(aside, target)
                 raise
             time.sleep(_SWAP_PAUSE)
 
@@ -4820,6 +4831,8 @@ def build_store_pages(
             (staging / file_name).write_bytes(data)
         _put_in_place(staging, target, aside)
     finally:
+        # first, and whatever stopped the build, Ctrl-C between its two renames among them
+        _put_back(aside, target)
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
         if aside.exists() and target.exists():
