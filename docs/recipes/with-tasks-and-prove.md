@@ -82,8 +82,8 @@ done  5,300 rollouts in run "agent after" (complete) in …
 
 ## 3. Trace reads Prove's runs
 
-`init` finds the store Prove wrote and asks which outcomes are failures. The answer typed here
-takes the one it offers, `wrong_state`: the checker's label for a record left in the wrong place.
+`init` finds Prove's store and takes the failures from the runs' own record: every label Poisson
+Tasks may give a failed try. These ended in `wrong_state`: a record left in the wrong place.
 [Check a fix](check-a-fix.md) explains the two flags `fix-check` is given.
 
 <!-- command tty answers="1" -->
@@ -93,7 +93,7 @@ cd examples/three-tools && poisson-trace init
 
 <!-- excerpt exit=0 -->
 ```
-ok  wrote trace.toml: store prove-runs (2 runs), failures wrong_state
+ok  wrote trace.toml: store prove-runs (2 runs), failures wrong_state, api_error, collateral_mutation, malformed_call, overshoot, replay_mismatch, turn_limit, verifier_error, wall_timeout
 ```
 
 <!-- command -->

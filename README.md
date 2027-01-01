@@ -27,8 +27,9 @@ store, and the next step is to get results: `poisson-trace import` reads in the 
 holds, and a [Prove](https://github.com/poisson-labs/prove) sweep makes new ones. The comparison
 ends on that step too until there are some.
 
-- `poisson-trace init` finds the results in your folder, asks which outcomes count as a
-  failure, and writes `trace.toml`. It runs nothing.
+- `poisson-trace init` finds the results in your folder, takes which outcomes count as a failure
+  from the runs' own record, or asks you where the record does not say, and writes `trace.toml`.
+  It runs nothing.
 - `poisson-trace fix-check previous latest` compares your two newest runs, the old version
   beside the new one. `--inputs all` takes every input both runs hold, and `--max-mde 0.2`
   asks that the check be able to see a drop of 20 points in the share of tries that fail.

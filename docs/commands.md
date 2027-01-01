@@ -35,7 +35,7 @@ run's place, when no stored run answers to the word: a run Prove stored, a store
 or one tool's result files, read with the flags poisson-trace import takes for that tool.
 Nothing is written; the folder's name is the run's name in the report.
 
-To begin, run poisson-trace init: it finds the results already here, asks what counts as a
+To begin, run poisson-trace init: it finds the results already here, settles what counts as a
 failure and writes trace.toml, from which every verb then takes its store and its failures.
 Then poisson-trace doctor says whether this environment is ready.
 
@@ -225,9 +225,10 @@ options:
                         named by its folder; nothing else is asked or changed
                         (no default)
   --event NAME          an outcome that counts as a failure; repeatable
-                        (default: every outcome of the newest 20 runs whose
-                        name is not a word for success, shown for you to
-                        confirm)
+                        (default: the failures the newest 20 runs declare in
+                        their own record; for a run that declares none, every
+                        outcome whose name is not a word for success, shown
+                        for you to confirm)
   --names from=FORM     how a run with no name of yours is named: from=target,
                         from=date or from=target-date (default: from=target)
   --import              import the result files found when there is no store,

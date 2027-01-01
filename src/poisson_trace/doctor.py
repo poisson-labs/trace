@@ -250,7 +250,7 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
     for name, store_path, index in indexes[1:]:
         if events and isinstance(index, names.Index):
             other = newest_outcomes(Store(store_path), index, quiet=True)
-            if not any(e in other.counts for e in events):
+            if not any(e in other.words for e in events):
                 notes.append(
                     f"store {name} carries none of the failures (give --event with --store {name})"
                 )
@@ -261,11 +261,11 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
         return [_check("config", events is not None, said, init), _names(indexes)]
     read = newest_outcomes(Store(held.store), first, quiet=True)
     if events is None:
-        if not read.counts:
+        if not read.counts and not read.failing:
             # no answer to the failure question exists: the runs carry no outcome
             line = f"{said}; {read.whose} {read.carry} no outcome, so there is no failure to set"
             return [_check("config", False, line, None), _names(indexes)]
-        if all(o in SUCCESS_WORDS for o in read.counts):
+        if all(o in SUCCESS_WORDS for o in read.counts) and not read.failing:
             # init has no failure to offer either, so it is not the command that mends this
             successes = sorted(read.counts)
             words = "a word" if len(successes) == 1 else "words"
@@ -282,7 +282,7 @@ def _config_and_names(given: str | None, prove_ok: bool) -> list[dict[str, Any]]
                 return [_check("config", False, line, _IMPORT_HELP), _names(indexes)]
             return [_check("config", False, line, None), _names(indexes)]
         return [_check("config", False, said, init), _names(indexes)]
-    missing = [e for e in events if e not in read.counts]
+    missing = [e for e in events if e not in read.words]
     if missing:
         outcomes = ", ".join(sorted(read.counts)) or "none"
         line = (
@@ -621,11 +621,14 @@ def _setup_config(
             f"{said}; [events] failed names the outcomes that count as a failure, and none is set"
         )
         return [_check("config", False, line, init), _names(indexes)], import_checks, bool(pending)
+    declared: set[str] = set()
     for _, store_path, index in indexes:
         if isinstance(index, names.Index):
-            carried.update(newest_outcomes(Store(store_path), index, quiet=True).counts)
+            read = newest_outcomes(Store(store_path), index, quiet=True)
+            carried.update(read.counts)
+            declared |= read.declared
     if every_read:
-        missing = [e for e in events if e not in carried]
+        missing = [e for e in events if e not in carried and e not in declared]
         if missing:
             whose = _whose(bool(indexes), bool(pending))
             outcomes = ", ".join(sorted(carried)) or "none"

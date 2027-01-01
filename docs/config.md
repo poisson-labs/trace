@@ -75,6 +75,10 @@ adds one, named after its folder.
 is the word a try ended with: Prove records one for each try, and an import writes `met` or
 `missed`. A try whose outcome is in the list failed; a try with any other outcome did not.
 
+`poisson-trace init` fills the list in from the runs' own record where it says: a Prove sweep may
+declare which outcomes are failures. For a run that declares none it asks, and offers every outcome
+whose name is not a word for success.
+
 ### `[check]`: the sizes you ask about
 
 - `max_mde` is the `--max-mde` that `fix-check` takes when you give none: the smallest drop in
