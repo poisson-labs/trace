@@ -530,6 +530,16 @@ def _imported(record: Mapping[str, Any], signals: Mapping[str, Any]) -> Row:
     )
 
 
+def exported_jobs(frame: Any) -> list[tuple[str, int]]:
+    """Which job each row of a run exported by Poisson Tasks is: the digest of its setting, and
+    its seed. In such a run a seed names a job. In any other it names nothing, and no comparison
+    reads it."""
+    return [
+        (str(setting), int(seed))
+        for setting, seed in zip(frame["config_hash"], frame["seed"], strict=True)
+    ]
+
+
 def read_rows(
     root: Path,
     run_id: str,

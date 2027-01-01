@@ -218,6 +218,8 @@ def _from_config(ns: argparse.Namespace, *, folders: bool = False) -> None:
     ns.filled = False  # whether the join changed a row
     ns.known_events = frozenset()  # words taken as events though this run does not carry them
     ns.counted_again = {}  # by run name, the rows left out as counting the same jobs again
+    ns.not_judged = None  # the line that says which jobs only one of two runs could judge
+    ns.judged = None  # by run, whether each row stays once those jobs are left out
     ns.temp_store = False  # the runs were read from tool folders into a store that does not last
     ns.verdicts = getattr(ns, "verdicts", None)
     ns.measures = getattr(ns, "measures", False)
@@ -463,10 +465,10 @@ def run_verb(
     """The verb on its stored runs, or on the folders the plan found: Prove's where they are,
     a tool's through its reader with ``flags``, the reader's flags as its parser gives them."""
     counted = _planned(ns, verb, plan, flags)
-    left_out = _once_line(ns)
-    if left_out is not None:
-        # a note as well, for the JSON, which has no line of the text
-        ns.notes.append(left_out)
+    for left_out in (_once_line(ns), ns.not_judged):
+        if left_out is not None:
+            # a note as well, for the JSON, which has no line of the text
+            ns.notes.append(left_out)
     return counted
 
 
@@ -731,6 +733,76 @@ def _once_line(ns: argparse.Namespace) -> str | None:
         return None
     each = look.listed([f"{count(n)} rows of {look.shown(name)}" for name, n in held.items()])
     return f"leaves out {each}: Poisson Tasks counts the same jobs again there, as one whole set"
+
+
+def _judged_by_both(
+    ns: argparse.Namespace,
+    runs: Sequence[tuple[Any, Any]],
+    frames: Sequence[Any],
+    tallies: Sequence[Any],
+    signals: Any,
+) -> tuple[Sequence[Any], Sequence[Any], Any]:
+    """Two runs' frames, tallies and signals without the jobs only one of the two judged, where
+    both are exports of Poisson Tasks; ``runs`` is each run and its manifest. A job that could not
+    be judged has no outcome in its run and keeps one in the other, and to count it there alone is
+    to compare it with nothing. Setting and seed name one job in both runs where they hold one
+    ``run_salt``, the digest of the jobs exported; any other two runs are as they were. So is a
+    setting one run judged no job of, which is left out of the comparison for that."""
+    from poisson_trace.ingest.prove import exported_jobs
+
+    salts = {manifest.run_salt for _, manifest in runs}
+    if len(salts) > 1 or not all(run.exported for run, _ in runs):
+        return frames, tallies, signals
+    jobs = [exported_jobs(f) for f in frames]
+    lost = [
+        {job for job, o in zip(held, f["outcome"], strict=True) if _no_value(o)}
+        for held, f in zip(jobs, frames, strict=True)
+    ]
+    settings = [{h for h, _ in set(held) - gone} for held, gone in zip(jobs, lost, strict=True)]
+    both = settings[0] & settings[1]
+    lost = [{job for job in gone if job[0] in both} for gone in lost]
+    out = lost[0] | lost[1]
+    # a run's own jobs with no outcome stay, and are counted as those
+    keep = [
+        [job not in out or job in gone for job in held]
+        for held, gone in zip(jobs, lost, strict=True)
+    ]
+    if all(all(rows) for rows in keep):
+        return frames, tallies, signals
+    where = [
+        (len(gone), look.shown(run.name)) for (run, _), gone in zip(runs, lost, strict=True) if gone
+    ]
+    which = (
+        f"{'it' if len(out) == 1 else 'them'} in {where[0][1]}"
+        if len(where) == 1
+        else " and ".join(
+            f"{count(n)}{'' if i else ' of them'} in {name}" for i, (n, name) in enumerate(where)
+        )
+    )
+    ns.not_judged = (
+        f"leaves out {count(len(out))} {'job' if len(out) == 1 else 'jobs'} of both runs: "
+        f"Poisson Tasks could not judge {which}"
+    )
+    ns.judged = keep
+    frames = [f[held].reset_index(drop=True) for f, held in zip(frames, keep, strict=True)]
+    return frames, [_tally_of(f) for f in frames], _judged(ns, signals)
+
+
+def _judged(ns: argparse.Namespace, signals: Any) -> Any:
+    """Two runs' rows, before and after the ``--verdicts`` join, without the jobs
+    ``_judged_by_both`` left out."""
+    if ns.judged is None or signals is None:
+        return signals
+    held = [len(rows) for rows in ns.judged]
+    if any([len(rows) for rows in side.values()] != held for side in signals):
+        raise look.Failed(_MISALIGNED)
+    return tuple(
+        {
+            arm: tuple(row for row, kept in zip(rows, held, strict=True) if kept)
+            for (arm, rows), held in zip(side.items(), ns.judged, strict=True)
+        }
+        for side in signals
+    )
 
 
 def _store_shown(ns: argparse.Namespace) -> Any:
@@ -1989,7 +2061,7 @@ class Counted:
             return
         if self.signals is None:
             read = _signals(self.ns, _arm_runs(self), frozenset(self.ns.event))
-            self.signals = _kept(read, self.cells)
+            self.signals = _kept(_judged(self.ns, read), self.cells)
         manifests = {arm: manifest for arm, _run, manifest in self.runs}
         self.diff = _taxonomy_diff(
             self.arms, self.signals[1], manifests, _verdict_tries(self), *_team(self.ns)
@@ -2065,8 +2137,8 @@ def _arm_runs(c: Counted) -> list[tuple[str, Any]]:
 
 
 def _ahead(c: Counted) -> list[str]:
-    """The notes a save puts first: the rows left out, and the scenario read."""
-    said = (_once_line(c.ns), c.ns.passed_over, c.scenario_line)
+    """The notes a save puts first: the rows and the jobs left out, and the scenario read."""
+    said = (_once_line(c.ns), c.ns.not_judged, c.ns.passed_over, c.scenario_line)
     return [line for line in said if line is not None]
 
 
@@ -2974,6 +3046,13 @@ def compare(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], frozenset(ns.event))
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], frozenset(ns.event))
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], frozenset(ns.event))
+    (frame_a, frame_b), (tally_a, tally_b), signals = _judged_by_both(
+        ns,
+        ((run_a, manifest_a), (run_b, manifest_b)),
+        (frame_a, frame_b),
+        (tally_a, tally_b),
+        signals,
+    )
     # the outcomes --event is checked against: the whole runs', a scenario or not
     out_a, out_b = _outcomes(frame_a), _outcomes(frame_b)
     chosen: dict[str, Any] | None = None
@@ -3725,6 +3804,13 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("old", run_old), ("new", run_new)], events)
         frame_old = _filled(frame_old, signals[0]["old"], signals[1]["old"], events)
         frame_new = _filled(frame_new, signals[0]["new"], signals[1]["new"], events)
+    (frame_old, frame_new), (tally_old, tally_new), signals = _judged_by_both(
+        ns,
+        ((run_old, manifest_old), (run_new, manifest_new)),
+        (frame_old, frame_new),
+        (tally_old, tally_new),
+        signals,
+    )
     from poisson_trace.setup import SUCCESS_WORDS
 
     carried = {o for o in _outcomes(frame_old) | _outcomes(frame_new) if not _no_value(o)}
@@ -4161,6 +4247,13 @@ def changes(ns: argparse.Namespace) -> Counted:
         signals = _signals(ns, [("a", run_a), ("b", run_b)], events)
         frame_a = _filled(frame_a, signals[0]["a"], signals[1]["a"], events)
         frame_b = _filled(frame_b, signals[0]["b"], signals[1]["b"], events)
+    (frame_a, frame_b), (tally_a, tally_b), signals = _judged_by_both(
+        ns,
+        ((run_a, manifest_a), (run_b, manifest_b)),
+        (frame_a, frame_b),
+        (tally_a, tally_b),
+        signals,
+    )
     events = _take_events(ns, [(frame_a, manifest_a), (frame_b, manifest_b)])
     notes = _check_events(
         events,

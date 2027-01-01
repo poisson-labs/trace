@@ -421,6 +421,8 @@ class Named:
     hunt: bool = False
     # whether Poisson Tasks exported it with rows that count its jobs again, over the whole set
     whole_set: bool = False
+    # whether Poisson Tasks exported it, whatever rows it holds
+    exported: bool = False
 
     @property
     def target(self) -> str:
@@ -939,6 +941,7 @@ def index(
                 swept=swept_name(manifest),
                 hunt=_of_a_hunt(manifest),
                 whole_set=run_id in exported and manifest.environment["whole_set"] is True,
+                exported=run_id in exported,
             )
         )
     runs.sort(key=lambda r: (r.started, r.run_id))
