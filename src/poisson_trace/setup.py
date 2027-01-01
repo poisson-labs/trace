@@ -1309,12 +1309,14 @@ def no_failures_why(counts: Mapping[str, int]) -> str:
     return f"these runs carry only {', '.join(carried)}, {words} for success"
 
 
-def import_line(item: Imported, store: str) -> str:
-    """The import that writes one of the runs, as one command."""
+def import_line(item: Imported, store: str, *, several: bool = False) -> str:
+    """The import that writes one of the runs, as one command; with ``several``, its form for
+    the files of one version, read together as the run VERSION."""
     declared = dict(item.run.declared)
-    words = ["poisson-trace", "import", item.reader, look.beside(item.path)]
+    files = ["FILE", "FILE"] if several else [look.beside(item.path)]
+    words = ["poisson-trace", "import", item.reader, *files]
     words += _pair("--store", store)
-    words += _pair("--run", item.run.name)
+    words += _pair("--run", "VERSION" if several else item.run.name)
     if item.prompt is not None:
         words += _pair("--prompt", str(item.prompt))
     if item.reader == "inspect" and declared.get("scorer") is not None:
@@ -1929,6 +1931,8 @@ def init(ns: argparse.Namespace, written: Callable[[str], None] = _no_hook) -> D
                     ns, readers[0], answers, tables, found.files,
                     config.beside(path, IMPORTED_STORE), shown,
                 )
+            if len(found.files) > 2 and imported is not False:
+                look.err("  init makes one run of each file, as if each were a version.\n")
             if imported is None:
                 imported = not terminal or _yes_no(
                     "No store here, but these look like results another tool wrote. "
@@ -2493,6 +2497,13 @@ def _summary(
     lines.append("  prove    poisson-prove is installed at a version Trace reads")
     for item in made:
         lines.append(f"  import   {import_line(item, stores[0][1])}")
+    if len({item.path for item in made}) > 2:
+        lines += [
+            "  each file is a run of its own, as if it were a version. Where several files are one "
+            "version's,",
+            "  this reads them as one run (FILE, each of them, and VERSION are yours to fill in):",
+            f"    {import_line(made[0], stores[0][1], several=True)}",
+        ]
     if left:
         lines += _left_lines(ns, left, stores)
     taken = {n for n, _ in stores}

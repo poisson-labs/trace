@@ -188,7 +188,8 @@ outcome column it found as the default, and an answer that is not in the files i
 again. With `--yes` it takes them as `--case-column`, `--outcome-column` and `--failed` instead,
 and an answer that is not in the files ends the setup. Each file becomes one run, named after the file, in
 a store `trace-store` beside `trace.toml`, and `trace.toml` names that store with `missed` as
-the failure. Here it is on the two worked tables:
+the failure. With more than two files `init` says so, and gives the `import` line that reads the
+files of one version as one run. Here it is on the two worked tables:
 
 <!-- command -->
 ```
