@@ -272,8 +272,8 @@ def _validate(ns: argparse.Namespace) -> None:
     if ns.verb == "compare":
         if ns.max_mde_hr is None:
             raise _Refusal(
-                "--max-mde-hr is required: the largest minimum detectable hazard ratio you "
-                "accept, such as 1.5; it has no default"
+                "--max-mde-hr is required: the smallest change in the per-step failure rate that "
+                "would matter to you, as a ratio above 1, such as 1.5; it has no default"
             )
         if not _COMPARE_ALPHA[0] <= ns.alpha <= _COMPARE_ALPHA[1]:
             raise _Refusal(
