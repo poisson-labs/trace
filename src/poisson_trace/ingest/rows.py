@@ -128,6 +128,16 @@ def withheld(value: Any) -> str | None:
     return None
 
 
+# the seconds since the epoch at which the year 1 starts, and the year 10000, in UTC
+_YEARS = (-62_135_596_800, 253_402_300_800)
+
+
+def in_calendar(seconds: float) -> bool:
+    """Whether an instant, in seconds since the epoch, falls in the years 1 to 9999 in UTC. One
+    outside them cannot be written as a time."""
+    return _YEARS[0] <= seconds < _YEARS[1]
+
+
 def zone_of(started: str) -> dict[str, str]:
     """The name and the offset from UTC (``UTC+02:00``) of this machine's zone at the instant
     ``started``, an ISO-8601 time: the zone a time in a file's name is read in."""

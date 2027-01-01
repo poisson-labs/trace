@@ -165,11 +165,12 @@ def _started(path: Path, spec: Mapping[str, Any]) -> tuple[datetime, bool] | Non
         return None
     try:
         at = datetime.fromisoformat(stamp)
-    except ValueError:
+        zoned = at.tzinfo is not None and at.utcoffset() is not None
+        return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
+    except (ValueError, OverflowError):
+        # not a time, or one that falls outside the years 1 to 9999 once it is read as UTC
         said = withheld(stamp) or f'"{stamp}"'
         raise Refusal(f'{path} holds a spec created_at that is not a time: {said}') from None
-    zoned = at.tzinfo is not None and at.utcoffset() is not None
-    return at.astimezone(UTC) if zoned else at.replace(tzinfo=UTC), zoned
 
 
 def _file_time(path: Path) -> str:

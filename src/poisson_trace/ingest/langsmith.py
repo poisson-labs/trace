@@ -61,6 +61,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     source_id,
     summed_tokens,
 )
@@ -377,7 +378,10 @@ def nanoseconds(stamp: Any) -> int | None:
         at = datetime.fromisoformat(whole + offset)
     except ValueError:
         return None
-    return int(at.timestamp()) * 1_000_000_000 + int((fraction or "")[:9].ljust(9, "0"))
+    seconds = int(at.timestamp())
+    if not in_calendar(seconds):
+        return None
+    return seconds * 1_000_000_000 + int((fraction or "")[:9].ljust(9, "0"))
 
 
 def _count(value: Any) -> int | None:

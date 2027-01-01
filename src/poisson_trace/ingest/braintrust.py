@@ -68,6 +68,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     summed_tokens,
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
@@ -390,7 +391,7 @@ def nanoseconds(seconds: Any) -> int | None:
     None. It is rounded to the nearest microsecond: a float holds the microsecond a hair
     under, and cutting it would lose one."""
     value = _number(seconds)
-    if value is None or value < 0:
+    if value is None or value < 0 or not in_calendar(value):
         return None
     return round(value * 1_000_000) * 1000
 

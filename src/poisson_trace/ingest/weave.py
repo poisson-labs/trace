@@ -70,6 +70,7 @@ from poisson_trace.ingest.rows import (
     Run,
     ToolCallRecord,
     case_id,
+    in_calendar,
     summed_tokens,
 )
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
@@ -481,7 +482,7 @@ def nanoseconds(stamp: Any) -> int | None:
         at = at.replace(tzinfo=UTC)
     gone = at - _EPOCH
     micro = (gone.days * 86_400 + gone.seconds) * 1_000_000 + gone.microseconds
-    return micro * 1000 if micro >= 0 else None
+    return micro * 1000 if micro >= 0 and in_calendar(micro // 1_000_000) else None
 
 
 def _count(value: Any) -> int | None:
