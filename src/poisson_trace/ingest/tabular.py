@@ -25,7 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import (
     AMOUNT_SIGNALS,
     COUNT_SIGNALS,
@@ -230,10 +230,7 @@ def _jsonl(path: Path, body: bytes, wanted: tuple[str, ...]) -> Read:
     """One object a line. A line that is not one refuses the file: a line cut short is a table
     cut short, and the rows that happened to parse say nothing about the rest."""
     rows: list[Any] = []
-    # split on the line feed alone: a JSON string may hold other line separators as they are
-    for n, line in enumerate(_text(path, "jsonl", body).split("\n"), start=1):
-        if not line.strip():
-            continue
+    for n, line in json_lines(_text(path, "jsonl", body)):
         try:
             row = loads(line)
         except ValueError:

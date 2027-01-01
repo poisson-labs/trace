@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.look import why
 
@@ -81,9 +81,7 @@ def _load(path: Path) -> _Record:
     spec: Mapping[str, Any] | None = None
     matches: list[tuple[int, int, Mapping[str, Any]]] = []
     events: Counter[str] = Counter()
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
+    for number, line in json_lines(text):
         try:
             doc = loads(line)
         except RecursionError:

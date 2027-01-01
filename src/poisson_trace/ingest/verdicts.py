@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import FAILURE_KINDS, Refusal, Row, finite, withheld
 from poisson_trace.look import why
 
@@ -249,9 +249,7 @@ def _csv(path: Path) -> list[Verdict]:
 
 def _jsonl(path: Path) -> list[Verdict]:
     out: list[Verdict] = []
-    for line, text in enumerate(_text(path).split("\n"), start=1):
-        if not text.strip():
-            continue
+    for line, text in json_lines(_text(path)):
         try:
             doc = loads(text)
         except ValueError:

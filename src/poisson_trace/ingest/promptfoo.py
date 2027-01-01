@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import Refusal, Row, Run, case_id, withheld
 from poisson_trace.ingest.taxonomy import CONTEXT, RATE_LIMIT, TIMEOUT
 from poisson_trace.look import why
@@ -228,9 +228,7 @@ def _json_file(path: Path, digest: str, text: str) -> _File:
 
 def _jsonl_file(path: Path, digest: str, text: str) -> _File:
     results: list[Mapping[str, Any]] = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
+    for number, line in json_lines(text):
         try:
             result = loads(line)
         except RecursionError:

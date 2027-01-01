@@ -60,7 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from poisson_trace.ingest.cut import MET, MISSED, Cut
-from poisson_trace.ingest.otel_files import loads
+from poisson_trace.ingest.otel_files import json_lines, loads
 from poisson_trace.ingest.rows import (
     FAILURE_KINDS,
     Refusal,
@@ -534,9 +534,7 @@ def _load(path: Path) -> _File:
     if name.endswith(".csv"):
         _load_csv(held, text)
     elif name.endswith(".jsonl"):
-        for number, line in enumerate(text.splitlines(), start=1):
-            if not line.strip():
-                continue
+        for number, line in json_lines(text):
             try:
                 doc = loads(line)
             except RecursionError:
