@@ -968,11 +968,12 @@ def _with_outcome(run: Any, frame: Any) -> frozenset[str]:
 
 def _pair_of(
     store: Any, index: Any, run: Any, frame: Any, scenario: str | None
-) -> tuple[tuple[Any, Any], Any] | None:
-    """The two runs ``where`` offers to compare, the older first, and the rows of the one that is
-    not ``run``: ``run``, whose rows are ``frame``, and the one the index pairs it with, the run
-    before it where there is one. Where a scenario was asked for, a run that shares an input of
-    it goes ahead of the others. The other run is read once, with its traces, since each read
+) -> tuple[tuple[Any, Any], Any, bool] | None:
+    """The two runs ``where`` offers to compare, the older first, the rows of the one that is not
+    ``run``, and whether they are compared whole: ``run``, whose rows are ``frame``, and the one
+    the index pairs it with, the run before it where there is one. Where a scenario was asked for,
+    a run that shares an input of it goes ahead of the others, and the scenario is compared; where
+    none does, the whole runs are. The other run is read once, with its traces, since each read
     opens every file of a run; one whose rows cannot be read shares no input."""
     last: Any = None
 
@@ -991,10 +992,11 @@ def _pair_of(
         return pair
 
     pair = None if scenario is None else paired(scenario)
+    whole = scenario is not None and pair is None
     if pair is None:
         pair = paired(None)
     # the index asks one run after another and stops at the one it takes, so that one is the last
-    return None if pair is None else (pair, last)
+    return None if pair is None else (pair, last, whole)
 
 
 def _outcomes(frame: Any) -> set[str]:
@@ -2871,14 +2873,10 @@ def where(ns: argparse.Namespace) -> Counted:
         data["note"] = _no_traces(run)
     # the two runs share an input with an outcome, which each command that compares them needs
     found = _pair_of(store, index, run, run_frame, ns.scenario)
-    pair, others = (None, None) if found is None else found
-    # compare takes a scenario both runs hold; where the other run has none of it, the whole runs
-    whole = (
-        ns.scenario is not None
-        and others is not None
-        and ns.scenario not in _scenarios(others)
-    )
-    # compare reads the traces of both runs
+    pair, others, whole = (None, None, False) if found is None else found
+    if others is not None and ns.scenario is not None and not whole:
+        others = _in_scenario(others, ns.scenario)
+    # compare reads the traces of both runs, of the scenario alone where it is given that
     both_traced = traced and others is not None and _traced(others)
     unsure = None if pair is None else index.order_words(*pair)
     # what the words that stand for runs in the command under it are, where it holds any
