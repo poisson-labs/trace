@@ -44,7 +44,7 @@ from poisson_prove.trace import Trace, from_otel
 import poisson_trace
 from poisson_trace import saved
 from poisson_trace.ingest.cut import MET, MISSED
-from poisson_trace.ingest.rows import STARTED_FROM, Refusal, Row, Run, source_id, zone_of
+from poisson_trace.ingest.rows import STARTED_FROM, Refusal, Row, Run, kept_id, zone_of
 from poisson_trace.ingest.taxonomy import Budgets, Rule, classify, taxonomy_sha256
 from poisson_trace.kinds import without_content as _without_content
 from poisson_trace.look import why
@@ -173,7 +173,7 @@ def trace_signals(row: Row, repeat: int) -> dict[str, Any]:
     record["scores"] = dict(row.scores)
     record["feedback"] = dict(row.feedback)
     record["signals"] = list(row.signals)
-    record["source_id"] = None if row.source_id is None else source_id(row.source_id)
+    record["source_id"] = None if row.source_id is None else kept_id(row.source_id)
     record["started_at"] = row.started_at
     record["ended"] = row.ended
     record["service_name"] = row.service_name

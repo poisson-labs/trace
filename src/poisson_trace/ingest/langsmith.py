@@ -1414,7 +1414,8 @@ def _loaded(words: Sequence[str]) -> list[_File]:
 def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     """The conversation whose root run's id, as it is written, is ``asked``: its case, its
     customer's turns, its tool calls and whether it ended. ``conversation.NoSuch`` with the
-    count of traces read when the files hold none of that id.
+    count of traces read when the files hold none of that id, ``conversation.Several`` when it
+    could mean two.
 
     The files are read as the import reads them, up to the traces with one root run that
     ``--select`` keeps; what the import refuses after that (no status on any run, a case the
@@ -1432,10 +1433,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     if _addresses(words):
         raise Refusal("an address is pulled by the import; this reads files alone")
     picked = _picked(how, _runs_once(_loaded(words)), Counter())
-    found = [root for root, _ in picked if source_id(root.id) == asked]
-    if not found:
-        raise conversations.NoSuch(len(picked))
-    trace = found[0].trace
+    trace = picked[conversations.the_one([root.id for root, _ in picked], asked)][0].trace
     # the second read: the runs of the one trace, and nothing of any other
     held = [item for word in words for item in _load(Path(word)).runs if item.trace == trace]
     (root,) = [item for item in held if item.parent is None]
@@ -1476,7 +1474,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     )
     stamped = any(INPUT_CHARS in item.doc for item in held)
     return conversations.Read(
-        id=source_id(root.id),
+        id=asked,
         case=how.case(root.doc.get("reference_example_id"), root.meta, _keyed_input(root)),
         turns=tuple(turns),
         calls=calls,

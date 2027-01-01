@@ -104,9 +104,10 @@ from poisson_trace.ingest.rows import (
     finite,
     handoff_agent,
     handoff_named,
+    in_digest_form,
     is_handoff,
     source_id,
-    written_name,
+    source_name,
 )
 from poisson_trace.ingest.taxonomy import STEP_LIMIT
 from poisson_trace.look import option, why, word
@@ -965,12 +966,16 @@ def _kept_name(text: str) -> str:
 def _typed(text: str) -> str:
     """An error's type or a code location: as written, or its digest when it is longer than a
     type is or not printable."""
-    return text if text.isprintable() and len(text) <= _TYPE_MAX else _digest(text)
+    return _typed_to(text, _TYPE_MAX)
+
+
+def _typed_to(text: str, most: int) -> str:
+    return text if text.isprintable() and len(text) <= most else _digest(text)
 
 
 def _own(text: str) -> str:
-    """A value of a key the command line names: as written up to 80 printable characters."""
-    return text if text.isprintable() and len(text) <= 80 else _digest(text)
+    """A value of a key the command line names, in its one written form (``rows.source_id``)."""
+    return _digest(text) if in_digest_form(text) else _typed_to(text, 80)
 
 
 def _origin(url: str) -> str | None:
@@ -1229,7 +1234,7 @@ def _service_said(attrs: Mapping[str, Any]) -> dict[str, str]:
     for key in _SERVICE_KEYS:
         value = _lookup(key, attrs)
         if value is not None:
-            said[key] = written_name(_spelt(value)) or ""
+            said[key] = source_name(_spelt(value)) or ""
     return said
 
 
@@ -2134,10 +2139,9 @@ class _Conversation:
         return sorted((s for t in self.traces for s in t.spans), key=lambda s: (s.start, s.id))
 
     @property
-    def source_id(self) -> str:
-        """The conversation's id in the files, in its one written form: its trace's id, or the
-        value its traces share."""
-        return source_id(self.first.id if self.episode is None else self.episode)
+    def own_id(self) -> str:
+        """The conversation's id in the files: its trace's id, or the value its traces share."""
+        return self.first.id if self.episode is None else self.episode
 
     @property
     def started_on(self) -> list[_Span]:
@@ -2787,7 +2791,7 @@ def _row(
         retries=retries,
         scores=scores,
         feedback=feedback,
-        source_id=conversation.source_id,
+        source_id=source_id(conversation.own_id),
         started_at=_instant(conversation.first.start),
         ended=ended,
         service_name=service_name,
@@ -3390,7 +3394,8 @@ def _lists(
 def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     """The conversation whose id in the files, as it is written, is ``asked``: its case, its
     customer's turns, its tool calls and whether it ended. ``conversation.NoSuch`` with the
-    count of conversations read when the files hold none of that id.
+    count of conversations read when the files hold none of that id, ``conversation.Several``
+    when it could mean two.
 
     The files are read as the import reads them, up to the list of conversations ``--select``
     keeps, with no text kept; what the import refuses after that (an outcome, a score, two
@@ -3405,10 +3410,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
     paths = [Path(str(f)) for f in ns.files]
     reading, _ = _read_files(paths, how)
     kept = _selected(_conversations(_traces(reading), reading), how)
-    found = [held for held in kept if held.source_id == asked]
-    if not found:
-        raise conversations.NoSuch(len(kept))
-    held = found[0]
+    held = kept[conversations.the_one([c.own_id for c in kept], asked)]
     read = _read_back(held.spans)
     closing = held.agent_last(read.agent).root
     ended = closing is not None and closing.end is not None
@@ -3455,7 +3457,7 @@ def conversation(ns: argparse.Namespace, asked: str) -> conversations.Read:
             )
         )
     return conversations.Read(
-        id=held.source_id,
+        id=asked,
         case=case,
         turns=tuple(turns),
         calls=tuple(printed),

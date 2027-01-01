@@ -437,10 +437,11 @@ version has none of `service_name`, `service_namespace`, `service_version`,
 has no `source_id`, `started_at` or `ended` either; it reads as it did, and Trace does not
 rewrite it. Import the files again to write them, or to name a conversation back from a row.
 
-An id is written whole when it is printable and at most 80 characters long, and as `sha256:`
-and 16 hex digits otherwise, so the word a row holds is always a word the command takes. The four
-of a service are written the same way, on the row and on the span: one with a space at either end is
-a digest too, and one that is only spaces is null.
+An id is written whole when it is printable, at most 80 characters long and not itself in the
+written form, `sha256:` and 16 hex digits; any other is written in that form, from its digest. So
+each id of a file is written its own way, and the word a row holds is always a word the command
+takes. The four of a service are written the same way, on the row and on the span: one with a space
+at either end is a digest too, and one that is only spaces is null.
 
 ## Checking a bundle
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any
@@ -150,6 +151,7 @@ def zone_of(started: str) -> dict[str, str]:
 
 # The longest text that is its own case id.
 _OWN_ID = 80
+_DIGEST = re.compile(r"sha256:[0-9a-f]{16}")
 
 
 class Refusal(Exception):
@@ -572,24 +574,38 @@ def digest_id(text: str) -> str:
     return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
 
 
+def in_digest_form(text: str) -> bool:
+    """Whether a text reads as a digest Trace writes: ``sha256:`` and 16 hex characters."""
+    return _DIGEST.fullmatch(text) is not None
+
+
 def source_id(text: str) -> str:
     """A conversation's id in its source, in its one written form: the text itself when it is
-    printable and at most 80 characters, else its digest, the empty text's included. A text that
-    cannot be encoded as UTF-8 (it holds a lone surrogate) is not printable, and its digest is
-    taken over the bytes the surrogate would be written as."""
-    if text and len(text) <= _OWN_ID and text.isprintable():
-        return text
-    return "sha256:" + hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+    printable, at most 80 characters and not itself in the form of a digest, else its digest, the
+    empty text's included, so that no two ids are written alike. What this returns is not given
+    to it again (``kept_id``). A text that cannot be encoded as UTF-8 (it holds a lone surrogate)
+    is not printable, and its digest is taken over the bytes the surrogate would be written as."""
+    return digest_id(text) if in_digest_form(text) else kept_id(text)
+
+
+def kept_id(text: str) -> str:
+    """An id as a record holds it: one already written (``source_id``) as it is, and any other
+    text that is not printable, or is over 80 characters, as its digest."""
+    return text if text and len(text) <= _OWN_ID and text.isprintable() else digest_id(text)
+
+
+def could_mean(text: str, asked: str) -> bool:
+    """Whether the id ``asked`` could mean the conversation whose id in its source is ``text``:
+    it is that id as it is written, or as a run imported by an earlier version holds it."""
+    return source_id(text) == asked or (text == asked and in_digest_form(text))
 
 
 def case_id(text: str) -> str:
-    """The text itself when it is printable and at most 80 characters, else its digest. An
-    empty text identifies nothing and raises ``ValueError``."""
+    """A case in its one written form, by the rule of ``source_id``. An empty text identifies
+    nothing and raises ``ValueError``."""
     if text == "":
         raise ValueError("an empty text is not a case")
-    if len(text) <= _OWN_ID and text.isprintable():
-        return text
-    return digest_id(text)
+    return source_id(text)
 
 
 # ---------- a stored span: whose it is, what it is, and its name ----------
@@ -669,6 +685,15 @@ def is_handoff(span: Mapping[str, Any], *, named: bool | None = None) -> bool:
         and not isinstance(_attrs(span).get("tool.name"), str)
         and (handoff_named(span.get("name")) if named is None else named)
     )
+
+
+def source_name(value: Any) -> str | None:
+    """A name read from a source, as ``written_name`` writes it and by the rule of ``source_id``:
+    ``written_name`` itself leaves a name already written as it is, since a stored span holds
+    such names."""
+    if isinstance(value, str) and in_digest_form(value):
+        return digest_id(value)
+    return written_name(value)
 
 
 def written_name(value: Any) -> str | None:
