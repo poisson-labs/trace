@@ -272,8 +272,8 @@ def _validate(ns: argparse.Namespace) -> None:
     if ns.verb == "compare":
         if ns.max_mde_hr is None:
             raise _Refusal(
-                "--max-mde-hr is required: the largest minimum detectable hazard ratio you "
-                "accept, such as 1.5; it has no default"
+                "--max-mde-hr is required: the smallest change in the per-step failure rate that "
+                "would matter to you, as a ratio above 1, such as 1.5; it has no default"
             )
         if not _COMPARE_ALPHA[0] <= ns.alpha <= _COMPARE_ALPHA[1]:
             raise _Refusal(
@@ -2367,6 +2367,11 @@ def _plural(n: int, one: str, many: str) -> str:
 FILE_MARK = "(file): the start is when the file was written or copied, not when the run ran"
 
 
+def start_marked(start: str, filed: bool) -> str:
+    """A run's start as a listing shows it, marked where it is its file's modification time."""
+    return f"{start} (file)" if filed else start
+
+
 def _utc_minute(run: Any) -> str:
     return str(run.started.strftime("%Y-%m-%d %H:%M"))
 
@@ -2380,6 +2385,21 @@ class Listed:
     text: str
     sentence: str = ""
     following: str = ""
+    # of ``runs``: the order its rows stand in, in words, and the ids of the listed runs whose
+    # start is their file's modification time
+    order: str = ""
+    filed: frozenset[str] = frozenset()
+
+    def for_page(self) -> dict[str, Any]:
+        """The listing as the store's page takes it: its document, the order in words, which
+        starts are a file's, and the sentence that says so."""
+        assert self.data is not None
+        return {
+            **self.data,
+            "order": self.order,
+            "filed": self.filed,
+            "file_mark": FILE_MARK if self.filed else None,
+        }
 
 
 def runs(ns: argparse.Namespace) -> Listed:
@@ -2412,6 +2432,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     again: dict[str, int] = {}
     held_outcomes: dict[str, frozenset[str]] = {}
     held_declared: dict[str, frozenset[str]] = {}
+    held_failures: dict[str, frozenset[str]] = {}
     records: list[tuple[Any, Any]] = []
     read: list[Any] = []
     for run in listed:
@@ -2438,6 +2459,7 @@ def runs(ns: argparse.Namespace) -> Listed:
                 # a manifest that cannot be read declares nothing; the run still lists
                 manifest = None
             held_declared[run.run_id] = _declared(manifest)
+            held_failures[run.run_id] = _said_failures(manifest)
             records.append((run, manifest))
             declared.update(held_declared[run.run_id])
         rows.append(
@@ -2483,7 +2505,9 @@ def runs(ns: argparse.Namespace) -> Listed:
         pairs = (index.pair_with(run, with_outcome) for run in read if run.complete)
         pair = next((found for found in pairs if found is not None), None)
         failed = _events_to_check(pair, events) if pair is not None else None
-        taken = _events_taken(events, pair or (), held_outcomes, held_declared, "fix-check")
+        taken = _events_taken(
+            events, pair or (), held_outcomes, held_declared, held_failures, "fix-check"
+        )
         if pair is not None and failed is not None and (taken or not events):
             size = look.size_words("fix-check", ns.settings)
             following = _next_pair(
@@ -2492,7 +2516,9 @@ def runs(ns: argparse.Namespace) -> Listed:
             )
             order = index.order_words(*pair)
     elif events:
-        taken = _events_taken(events, (traced,), held_outcomes, held_declared, "where")
+        taken = _events_taken(
+            events, (traced,), held_outcomes, held_declared, held_failures, "where"
+        )
         if taken:
             following = _next(
                 index, "where", (traced,), ns, events=None if taken == events else taken
@@ -2518,7 +2544,7 @@ def runs(ns: argparse.Namespace) -> Listed:
     filed = [run.started_from == FILE_TIME for run in read]
     lines = _runs_table(
         rows,
-        [_utc_minute(run) + (" (file)" if f else "") for run, f in zip(read, filed, strict=True)],
+        [start_marked(_utc_minute(run), f) for run, f in zip(read, filed, strict=True)],
     )
     if any(filed):
         lines.append(FILE_MARK)
@@ -2548,7 +2574,22 @@ def runs(ns: argparse.Namespace) -> Listed:
         ns.notes.append(order)
         lines += ["", order]
     report = "\n".join(lines) + "\n\n" if lines else ""
-    return Listed(doc, f"ok  {sentence}\n\n{report}next: {following}\n", sentence, following)
+    return Listed(
+        doc,
+        f"ok  {sentence}\n\n{report}next: {following}\n",
+        sentence,
+        following,
+        listed_by,
+        frozenset(run.run_id for run, f in zip(read, filed, strict=True) if f),
+    )
+
+
+def _no_try_failed(outcomes: Collection[str], failures: Collection[str]) -> bool:
+    """Whether no try failed under any name, by the outcomes the runs carry and those any of them
+    declares a failure: each outcome is a word for success, and no run declares it a failure."""
+    from poisson_trace.setup import SUCCESS_WORDS
+
+    return all(o in SUCCESS_WORDS and o not in failures for o in outcomes)
 
 
 def _events_taken(
@@ -2556,15 +2597,15 @@ def _events_taken(
     runs: Sequence[Any],
     outcomes: Mapping[str, frozenset[str]],
     declared: Mapping[str, frozenset[str]],
+    failures: Mapping[str, frozenset[str]],
     verb: str,
 ) -> list[str]:
-    """The events a command on these runs takes, by the outcomes each carries and declares: those
-    one of them has, since a verb refuses any other; and to the fix check all of them where every
-    outcome is a word for success (``_check_fix_events``)."""
-    from poisson_trace.setup import SUCCESS_WORDS
-
+    """The events a command on these runs takes, by the outcomes each carries, declares and
+    declares a failure: those one of them has, since a verb refuses any other; and to the fix
+    check all of them where no try failed under any name (``_check_fix_events``)."""
     held = {o for r in runs for o in outcomes.get(r.run_id, ())}
-    if verb == "fix-check" and held and all(o in SUCCESS_WORDS for o in held):
+    failing = {o for r in runs for o in failures.get(r.run_id, ())}
+    if verb == "fix-check" and held and _no_try_failed(held, failing):
         return list(events)
     known = held.union(*(declared.get(r.run_id, ()) for r in runs))
     return [e for e in events if e in known]
@@ -3552,6 +3593,12 @@ def _by_input(frame: Any, events: frozenset[str]) -> dict[str, _Input]:
     return arm
 
 
+def _said_failures(manifest: Any) -> frozenset[str]:
+    """The outcome words a run's own record declares failures; none where it declares nothing."""
+    declared = getattr(getattr(manifest, "declared", None), "failures", None) or ()
+    return frozenset(w for w in declared if isinstance(w, str))
+
+
 def _declared_failures(runs: Iterable[tuple[Any, Any]]) -> list[str]:
     """What the records of runs say a failure is: each failure word a run declares, and the
     import's own word for a run Trace imported, whose record declares none. The run's other
@@ -3679,19 +3726,19 @@ def _check_fix_events(
     frame_old: Any,
     frame_new: Any,
     declared: frozenset[str] = frozenset(),
+    failures: frozenset[str] = frozenset(),
     right: Sequence[str] = (),
 ) -> list[str]:
     """The fix check's rule for a name neither run carries. Where every outcome
-    the two runs carry is a word for success, no run failed under any name, and the fix check
-    answers that: the name counts no failure and is noted. Where a run carries an outcome that
-    is no word for success, a name neither carries may be that outcome misspelt, and it is
-    refused as every verb refuses it. A name either run declares is known, carried or not."""
-    from poisson_trace.setup import SUCCESS_WORDS
-
+    the two runs carry is a word for success, and neither declares it one of its ``failures``, no
+    run failed under any name, and the fix check answers that: the name counts no failure and is
+    noted. Where a run carries any other outcome, a name neither carries may be that outcome
+    misspelt, and it is refused as every verb refuses it. A name either run declares is known,
+    carried or not."""
     out_old, out_new = _outcomes(frame_old), _outcomes(frame_new)
     present = {o for o in out_old | out_new if not _no_value(o)}
     missing = sorted(events - present - declared)
-    if not missing or not all(o in SUCCESS_WORDS for o in present):
+    if not missing or not _no_try_failed(present, failures):
         return _check_events(events, frame_old, frame_new, "old", "new", declared, right)
     carried = _check_events(events - set(missing), frame_old, frame_new, "old", "new", declared)
     return sorted([*carried, *(f"event {e}: carried by neither run" for e in missing)])
@@ -3809,10 +3856,9 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         (tally_old, tally_new),
         signals,
     )
-    from poisson_trace.setup import SUCCESS_WORDS
-
     carried = {o for o in _outcomes(frame_old) | _outcomes(frame_new) if not _no_value(o)}
-    if not all(o in SUCCESS_WORDS for o in carried):
+    failures = _said_failures(manifest_old) | _said_failures(manifest_new)
+    if not _no_try_failed(carried, failures):
         # where no try failed under any name, every word given is answered and noted instead
         events = _take_events(ns, [(frame_old, manifest_old), (frame_new, manifest_new)])
     notes = _check_fix_events(
@@ -3820,6 +3866,7 @@ def fix_check(ns: argparse.Namespace) -> Counted:
         frame_old,
         frame_new,
         _declared(manifest_old) | _declared(manifest_new),
+        failures,
         _declared_failures([(run_old, manifest_old), (run_new, manifest_new)]),
     )
     arm_old, arm_new = _by_input(frame_old, events), _by_input(frame_new, events)
@@ -4684,6 +4731,7 @@ def runs_view(
                 "failed": run["failed"],
                 "traced": run["traced"],
                 "created_at": run["created_at"],
+                "started": start_marked(str(run["created_at"]), run["run_id"] in listing["filed"]),
                 "status": run["status"],
                 "where": None if where is None else f"where/{where[1]}.html",
             }
@@ -4697,6 +4745,8 @@ def runs_view(
         "sentence": sentence,
         "store": name,
         "events": list(events) if events else None,
+        "order": listing["order"],
+        "file_mark": listing["file_mark"],
         "runs": rows,
         "saved": saved,
         "others": [{"name": n, "href": h} for n, h in others],
@@ -4874,7 +4924,7 @@ def other_pages(root: Path, held: Any) -> list[tuple[str, str]]:
 
 
 def store_listing(store: str, events: Sequence[str] | None) -> dict[str, Any]:
-    """``runs`` on a store, as its JSON gives it, with the failures given counted, for a page
+    """``runs`` on a store, as its page takes it, with the failures given counted, for a page
     built from inside the core."""
     ns = argparse.Namespace(
         verb="runs",
@@ -4888,9 +4938,7 @@ def store_listing(store: str, events: Sequence[str] | None) -> dict[str, Any]:
     ns.typed_flags = set()
     ns.notes = []
     prepare(ns)
-    listed = runs(ns)
-    assert listed.data is not None
-    return listed.data
+    return runs(ns).for_page()
 
 
 def report_page(bundle: Path, store: str) -> str:

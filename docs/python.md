@@ -56,8 +56,9 @@ The examples below run from inside a folder holding: `store`, a copy of the Prov
 tests use (the runs `agent before` and `agent after`); `tables`, two table imports named `old`
 and `new`; `jstore`, two JUnit imports; `grades.csv`, verdicts for two unscored cases; `files/`,
 one result file of each reader's (`humaneval-a.xml` among them); and `conf/trace.toml`, a config
-naming `store` and `tables`, the failures `violated` and `timeout`, and both ceilings. Each
-prints exactly what is shown under it.
+naming `store` and `tables`, the failures `violated` and `timeout`, and both ceilings. The
+repository's tests make this folder (`workspace` in `tests/api_support.py`); it does not come with
+the package. Each prints exactly what is shown under it.
 
 ## api.open_store
 

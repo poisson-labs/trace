@@ -751,7 +751,7 @@ def _no_difference(p: _Pair, changes: str) -> tuple[str, str, str, str | None, l
     return sentence, answer, nxt, MORE_TRIES, caveats
 
 
-def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
+def _too_small(p: _Pair, changes: str) -> tuple[str, str, str, str | None, list[str]]:
     d = p.d
     diff, limits, g = d["difference"], d["limits"], d["guidance"]
     held = d["inputs"]
@@ -794,8 +794,10 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
         )
     elif ruled_out:
         sentence = (
-            f"too few tries to see {article} {asked}-point drop by Trace's rule; a drop that size "
-            "does not fit the results"
+            f"the results still fit {article} {asked}-point rise"
+            if d["_tries_enough"]
+            else f"too few tries to see {article} {asked}-point drop by Trace's rule; a drop that "
+            "size does not fit the results"
         )
         answer = (
             f"Can't tell yet. {p.counts}; {fit}: a drop of {asked} points or more does not "
@@ -855,6 +857,11 @@ def _too_small(p: _Pair) -> tuple[str, str, str, str | None, list[str]]:
             )
             plan = f"{design}, then run `poisson-trace fix-check` on it."
             follows = f"{design}, {AGAIN}"
+        elif d["decided_by"] == "range" and d["_tries_enough"]:
+            # the report offers no plan for more tries here: the drop limit is already under the
+            # size asked, and the range reads the answer
+            follows = changes
+            plan = f"see which inputs moved: `{changes}`."
         else:
             follows = MORE_TRIES
             plan = (
@@ -938,7 +945,7 @@ def fix_check(d: Mapping[str, Any], verdict: str, changes: str) -> Plain:
     elif verdict == "no significant difference":
         sentence, answer, nxt, follows, last = _no_difference(p, changes)
     else:
-        sentence, answer, nxt, follows, last = _too_small(p)
+        sentence, answer, nxt, follows, last = _too_small(p, changes)
     question = (
         "Did the new version fail more or less often than the old? You asked that the run be able "
         f"to catch {a_or_an(p.asked)} {p.asked}-point drop in how often it fails."

@@ -909,7 +909,7 @@ def _runs_page(v: Mapping[str, Any], store: str) -> str:
                 fact(f"{p}/rows", run["rows"], look.count(run["rows"])),
                 fact(f"{p}/failed", failed, "–" if failed is None else look.count(failed)),
                 fact(f"{p}/traced", run["traced"], "yes" if run["traced"] else "no"),
-                fact(f"{p}/created_at", run["created_at"]),
+                fact(f"{p}/created_at", run["created_at"], run["started"]),
                 fact(f"{p}/status", run["status"]),
             ]
         )
@@ -921,9 +921,12 @@ def _runs_page(v: Mapping[str, Any], store: str) -> str:
             counted = f"failed counts the outcomes {', '.join(str(e) for e in events)}."
         else:
             counted = "No failures were given, so the failed column is not counted."
+        if v["file_mark"]:
+            parts.append(f'<p class="note">{esc(v["file_mark"])}</p>')
+        order = str(v["order"])
         parts.append(
-            f'<p class="note">Newest first. {esc(counted)} A run with a saved where verdict links '
-            "its newest; one without has no page of its own.</p>"
+            f'<p class="note">{esc(order[:1].upper() + order[1:])}. {esc(counted)} A run with a '
+            "saved where verdict links its newest; one without has no page of its own.</p>"
         )
     else:
         parts.append('<p class="note">No complete run is listed in this store.</p>')

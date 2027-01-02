@@ -730,6 +730,8 @@ class RunsResult:
     notes: tuple[str, ...]
     exit_code: int
     _text: str = field(repr=False, compare=False)
+    # the listing itself, for the pages and the app: its order, and which starts are a file's
+    _listed: core.Listed = field(repr=False, compare=False)
 
     def to_json(self) -> str:
         from poisson_trace import report
@@ -1070,6 +1072,7 @@ def runs(
         notes=tuple(ns.notes),
         exit_code=look.DONE,
         _text=listed.text,
+        _listed=listed,
     )
 
 
@@ -1336,13 +1339,7 @@ def build_pages(store: Any, *, config: Any = None) -> PagesResult:
                 for _other_name, other in stores
                 if other != path
             ]
-            doc = {
-                "verdict": listed.verdict,
-                "sentence": listed.sentence,
-                "store": listed.store,
-                "runs": listed.runs,
-            }
-            core.build_store_pages(Path(path), doc, counted, links)
+            core.build_store_pages(Path(path), listed._listed.for_page(), counted, links)
     except look.Refused as e:
         raise Refusal(str(e), next=e.nexts) from None
     except OSError as e:
